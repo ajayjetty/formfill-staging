@@ -32,7 +32,9 @@
     "demo": "tsx examples/demo.ts",
     "web": "tsx src/cli.ts web",
     "cli": "tsx src/cli.ts",
-    "scan": "sh scripts/scan.sh"
+    "scan": "sh scripts/scan.sh",
+    "pack-check": "sh scripts/pack-check.sh",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",

@@ -21,9 +21,9 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [ ] **13.** BLOCKED on task 12: add a recorded-answer test for the model path from that live run. *Proof:* test replays it with no key.
 - [x] **14.** Add `docs/USE-CASES.md`: letters, contracts, applications, each a short walk-through with the commands. *Proof:* each walk-through runs as a script in CI.
 - [x] **15.** Add `docs/FOR-BUILDERS.md`, `docs/FOR-STARTUPS.md`, `docs/FOR-ENTERPRISES.md`. *Proof:* each has one runnable example.
-- [ ] **16.** Draft launch post in the owner's voice at `docs/blog/launch-post.md` (not published). *Proof:* owner reads it.
-- [ ] **17.** Add a GitHub Actions workflow file: typecheck, tests, scan, on Node 22 and 24 (runs when the repo has Actions). *Proof:* workflow file passes `actionlint` or a dry read.
-- [ ] **18.** Add `npm pack` check: the packed files install and `formfill help` runs. *Proof:* test script passes.
+- [x] **16.** Draft launch post in the owner's voice at `docs/blog/launch-post.md` (not published). *Proof:* owner reads it.
+- [x] **17.** Add a GitHub Actions workflow file: typecheck, tests, scan, on Node 22 and 24 (runs when the repo has Actions). *Proof:* workflow file passes `actionlint` or a dry read.
+- [x] **18.** Add `npm pack` check: the packed files install and `formfill help` runs. *Proof:* test script passes.
 - [ ] **19.** OWNER: hand test with `MANUAL_TEST.md`, including one of your own forms saved by Word and one by Google Docs, each with a table, and write findings into `KNOWN_ISSUES.md`. *Proof:* owner's yes.
 - [ ] **20.** Tag v0.1.0 in the private repo and write `CHANGELOG.md`. *Proof:* tag exists; changelog lists what is proven and what is not.
 
