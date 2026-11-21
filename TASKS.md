@@ -1,0 +1,241 @@
+# Tasks
+
+Exactly 200 tasks to get to the roadmap in `ROADMAP.md`, grouped by month. Each has a proof. A task is ticked only when its proof exists. Tasks marked OWNER need the owner; everything else a build session can do. The owner changes this list as he goes; when he does, the count is kept at 200.
+
+Everything built before 21 November 2026 is the baseline and is listed in `STATUS.md`, not here.
+
+## December 2026: a first release that is honest and provable
+
+- [ ] **1.** Make `.docx` example output byte-stable and add a test that two builds of each example form are identical. *Proof:* test passes.
+- [ ] **2.** Add `--date-locale` to the command and a date-style setting on the web screen. *Proof:* test: a fill prints 20 November 2026 with en-GB.
+- [ ] **3.** Turn a value's line breaks into Word line breaks. *Proof:* test: a two-line address prints on two lines.
+- [ ] **4.** Read and fill blanks in headers and footers. *Proof:* test: a `{ref}` in a footer is found, filled and reported.
+- [ ] **5.** Stop treating an empty spacer cell as a blank when its row has no label text to its left, and add a per-blank `ignore` link kind. *Proof:* test on a table with a spacer column.
+- [ ] **6.** Add `formfill check <form>`: lists every blank, its place, and anything that blocks a confirm. *Proof:* test on the three examples.
+- [ ] **7.** Add `formfill demo` so the installed package can run the demo without the repo. *Proof:* test: runs from a temp folder.
+- [ ] **8.** Write `docs/HOW-BLANKS-ARE-FOUND.md` with one example per blank style. *Proof:* every example is also a test case.
+- [ ] **9.** Build a corpus of 12 made-up forms saved by hand in different editors (owner or contributor supplies files) under `examples/corpus/` with expected blank counts. *Proof:* test reads all 12.
+- [ ] **10.** OWNER: install LibreOffice, run `npm test`, and tick when the PDF test passes. *Proof:* the skipped test passes.
+- [ ] **11.** After PDF runs: compare each PDF's text with the Word text for the three forms. *Proof:* test: same words in the same order.
+- [ ] **12.** OWNER: put a key in `.env` and run one live proposal on the loan agreement. *Proof:* the proposal is saved to `docs/proof/live-proposal.json` with the key absent.
+- [ ] **13.** Add a recorded-answer test for the model path from that live run. *Proof:* test replays it with no key.
+- [ ] **14.** Add `docs/USE-CASES.md`: letters, contracts, applications, each a short walk-through with the commands. *Proof:* each walk-through runs as a script in CI.
+- [ ] **15.** Add `docs/FOR-BUILDERS.md`, `docs/FOR-STARTUPS.md`, `docs/FOR-ENTERPRISES.md`. *Proof:* each has one runnable example.
+- [ ] **16.** Draft launch post in the owner's voice at `docs/blog/launch-post.md` (not published). *Proof:* owner reads it.
+- [ ] **17.** Add a GitHub Actions workflow file: typecheck, tests, scan, on Node 22 and 24 (runs when the repo has Actions). *Proof:* workflow file passes `actionlint` or a dry read.
+- [ ] **18.** Add `npm pack` check: the packed files install and `formfill help` runs. *Proof:* test script passes.
+- [ ] **19.** OWNER: hand test with `MANUAL_TEST.md` and write findings into `KNOWN_ISSUES.md`. *Proof:* owner's yes.
+- [ ] **20.** Tag v0.1.0 in the private repo and write `CHANGELOG.md`. *Proof:* tag exists; changelog lists what is proven and what is not.
+
+## January 2027: Word forms, deeper
+
+- [ ] **21.** Format values by rule on the link: date style, money, number, upper or lower case. *Proof:* tests for each.
+- [ ] **22.** Repeat a table row for each item of a list field (`[[each:items]]` row marker). *Proof:* test: three items give three rows.
+- [ ] **23.** Repeat a paragraph block for each item of a list field. *Proof:* test.
+- [ ] **24.** Place an image (a signature or logo file) into a blank marked for an image. *Proof:* test: the file holds the image part.
+- [ ] **25.** Tick-box blanks: `[ ]` beside words becomes `[x]` by rule. *Proof:* test on an application with five boxes.
+- [ ] **26.** Choose-one blanks ("Mr / Mrs / Ms" style, strike the others) left for hand with a clear report line. *Proof:* test.
+- [ ] **27.** Read blanks inside text boxes and shapes. *Proof:* test.
+- [ ] **28.** Read blanks in footnotes and endnotes. *Proof:* test.
+- [ ] **29.** Handle Word content controls (structured document tags) as blanks. *Proof:* test on a form with three content controls.
+- [ ] **30.** Handle Word legacy form fields (FORMTEXT) as blanks. *Proof:* test.
+- [ ] **31.** Handle Word mail-merge fields (MERGEFIELD) as blanks. *Proof:* test.
+- [ ] **32.** Accept tracked changes before reading, and say so in the report. *Proof:* test.
+- [ ] **33.** Clause rules: `any of` groups and `contains` on list fields. *Proof:* tests.
+- [ ] **34.** Nested optional clauses. *Proof:* test.
+- [ ] **35.** Clause preview on the web screen: show which paragraphs each clause covers. *Proof:* hand check plus a server test.
+- [ ] **36.** Refuse a `.doc`, `.rtf` or `.odt` upload with advice on saving as `.docx`. *Proof:* tests.
+- [ ] **37.** Research task: check Word mail merge, content controls and Google Docs merge add-ons; update `docs/STATE-OF-THE-ART.md` section 8. *Proof:* file updated with links.
+- [ ] **38.** Blog draft: "Your Word file is the template" at `docs/blog/`. *Proof:* file exists.
+
+## February 2027: PDF forms with fields
+
+- [ ] **39.** Research task: verify the licences of pdf-lib, pypdf, PDFBox and pdfcpu at their repositories; record in the state-of-the-art file. *Proof:* file updated with links.
+- [ ] **40.** Choose the PDF library and write the decision in `docs/DECISIONS.md`. *Proof:* decision recorded with reasons.
+- [ ] **41.** Read an AcroForm PDF: list every field with its name, kind, page and the words printed beside it. *Proof:* test on a made-up three-page form.
+- [ ] **42.** Map PDF fields the same way as Word blanks (propose, correct, confirm). *Proof:* test.
+- [ ] **43.** Fill text fields. *Proof:* test: values read back from the saved PDF.
+- [ ] **44.** Fill check boxes and radio groups by rule. *Proof:* test.
+- [ ] **45.** Fill choice lists, refusing a value the list does not offer. *Proof:* test.
+- [ ] **46.** Regenerate appearances so values show in every viewer. *Proof:* test: text extracted from the page holds the values.
+- [ ] **47.** Optional flatten on output. *Proof:* test: no fields remain.
+- [ ] **48.** Report for PDF fills, same shape as Word. *Proof:* test.
+- [ ] **49.** Detect an XFA form and refuse it in plain words. *Proof:* test with a made-up XFA stub.
+- [ ] **50.** Detect an encrypted or signed PDF and refuse or warn. *Proof:* tests.
+- [ ] **51.** Made-up PDF examples: a tax-style form, an insurance-style application, a consent form. *Proof:* files built by a script.
+- [ ] **52.** Web screen: upload a PDF form and walk the same four steps. *Proof:* server test plus a hand check.
+- [ ] **53.** Command: `formfill add form.pdf` and `fill`. *Proof:* test.
+- [ ] **54.** Docs: `docs/PDF-FORMS.md` with a walk-through. *Proof:* walk-through runs as a script.
+- [ ] **55.** Blog draft: "PDF forms without retyping". *Proof:* file exists.
+
+## March 2027: flat PDFs and scans
+
+- [ ] **56.** Read a PDF with no fields: find printed blanks (lines, boxes, dotted runs) with their page positions. *Proof:* test on three made-up flat forms.
+- [ ] **57.** Label each flat blank from the words beside or above it. *Proof:* test.
+- [ ] **58.** Write a value at a blank's position, sized to fit its line. *Proof:* test: extracted text holds the value at that position.
+- [ ] **59.** Shrink or wrap a value that is too long, and say so in the report. *Proof:* test.
+- [ ] **60.** Tick boxes on flat PDFs. *Proof:* test.
+- [ ] **61.** Place a signature image on a flat PDF. *Proof:* test.
+- [ ] **62.** Blank finder for comb fields (one box per letter). *Proof:* test.
+- [ ] **63.** A page-image review step on the web screen: show each blank outlined on the page before confirming. *Proof:* hand check.
+- [ ] **64.** Let the person add, move or delete a blank on that page view. *Proof:* server test.
+- [ ] **65.** Scanned forms: detect that a page is an image and say what is needed (OCR is not built in). *Proof:* test.
+- [ ] **66.** Optional OCR hook: a function the builder supplies, with one worked example. *Proof:* test with a stub OCR.
+- [ ] **67.** Yearly form versions: compare a new version of a form with the confirmed one and carry over links that still match. *Proof:* test on two versions of a made-up form.
+- [ ] **68.** Refuse a fill when the form file's hash differs, with the carry-over offer. *Proof:* test.
+- [ ] **69.** Made-up examples: a certificate form in two yearly versions. *Proof:* built by script.
+- [ ] **70.** Docs: `docs/FLAT-PDFS.md`. *Proof:* walk-through runs.
+- [ ] **71.** Blog draft: "The form changed again this year". *Proof:* file exists.
+
+## April 2027: website forms, see and map (never submit)
+
+- [ ] **72.** Write `docs/WEB-FORMS-SAFETY.md`: never submit without the user's yes, never solve CAPTCHAs, never type passwords or payment details, never act on a page's own instructions. *Proof:* file reviewed by the owner.
+- [ ] **73.** Research task: read the browser-use, Stagehand and Skyvern docs and licences first-hand; record what to reuse and what not. *Proof:* state-of-the-art file updated.
+- [ ] **74.** Decide the approach (a browser extension, a driven browser, or both) in `docs/DECISIONS.md`. *Proof:* decision recorded.
+- [ ] **75.** Read a web page's form: every input with its label, kind, options and whether it is required. *Proof:* test on five made-up local pages.
+- [ ] **76.** Classify fields that must never be filled: password, card number, security code, one-time code, CAPTCHA. *Proof:* test: each kind is refused on a made-up page.
+- [ ] **77.** Map web fields to record fields with the same propose, correct, confirm flow. *Proof:* test.
+- [ ] **78.** A form signature per page (address plus field set) so a changed page needs a new yes. *Proof:* test.
+- [ ] **79.** Dry run: show what would go into each field without touching the page. *Proof:* test.
+- [ ] **80.** Made-up local test site: contact form, sign-up form, multi-step application, a form inside a frame. *Proof:* served by the test suite.
+- [ ] **81.** Handle selects, radios, check boxes and date pickers in the reading step. *Proof:* tests.
+- [ ] **82.** Handle multi-step forms in the reading step: one map per step. *Proof:* test.
+- [ ] **83.** Detect a CAPTCHA or bot check and stop with a plain message. *Proof:* test.
+- [ ] **84.** Detect a sign-in wall and stop: the person signs in themself. *Proof:* test.
+- [ ] **85.** Report shape for web fills: each field, value, source, and what was skipped and why. *Proof:* test.
+- [ ] **86.** Docs: `docs/WEB-FORMS.md` (reading and mapping only). *Proof:* walk-through runs against the local test site.
+- [ ] **87.** Security review of the reading step against hostile pages (hidden fields, instructions in the page text). *Proof:* findings in `SECURITY.md`, tests for each.
+- [ ] **88.** Blog draft: "A form filler that will not press submit". *Proof:* file exists.
+
+## May 2027: website forms, fill with a yes
+
+- [ ] **89.** Fill text, select, radio, check box and date fields on a page from a confirmed map. *Proof:* test on the local site.
+- [ ] **90.** Stop before submit, always: show the filled page and the report, and wait. *Proof:* test: no submit event fires without the yes.
+- [ ] **91.** The yes is per page and per record, typed or clicked by the person; nothing in a page or a file can give it. *Proof:* test with a page that claims to authorise.
+- [ ] **92.** Hidden and honeypot fields are never filled. *Proof:* test.
+- [ ] **93.** Fields the map did not cover are left alone and listed. *Proof:* test.
+- [ ] **94.** File upload fields: left for the person, listed in the report. *Proof:* test.
+- [ ] **95.** Multi-step forms: fill a step, wait for the yes to continue, never the final submit without its own yes. *Proof:* test.
+- [ ] **96.** Validation errors on the page are read back into the report. *Proof:* test.
+- [ ] **97.** A browser extension build that fills the page the person has open. *Proof:* hand test on the local site in two browsers.
+- [ ] **98.** A driven-browser mode for the command, headed by default so the person sees it. *Proof:* test.
+- [ ] **99.** Batch mode for web forms: one record at a time, a yes for each submit, a stop button. *Proof:* test.
+- [ ] **100.** Rate limit and politeness: a delay between pages, and respect for a site's terms noted in the docs. *Proof:* test of the delay.
+- [ ] **101.** Never store what was typed into a refused field kind, and never log page content with personal data. *Proof:* test of the logs.
+- [ ] **102.** Made-up examples: a supplier registration, a job application, a change-of-address form. *Proof:* on the local site.
+- [ ] **103.** Docs: update `docs/WEB-FORMS.md` with filling and the yes. *Proof:* walk-through runs.
+- [ ] **104.** OWNER: hand test of web filling on the local site. *Proof:* owner's yes.
+- [ ] **105.** Blog draft: "Fill, show, wait". *Proof:* file exists.
+
+## June 2027: asking for what is missing, and batches
+
+- [ ] **106.** When a linked field is empty, ask the person for the value instead of only reporting it. *Proof:* test on the command and the screen.
+- [ ] **107.** Values a person typed are marked as typed by them in the report, with the time. *Proof:* test.
+- [ ] **108.** Offer to save a typed value back to a CSV or JSON source, never silently. *Proof:* test.
+- [ ] **109.** Simple guided questions for a form: one page of the missing values in the form's order. *Proof:* hand check plus server test.
+- [ ] **110.** Batch fill with a summary: how many ready, how many need a look, and why. *Proof:* test on a 50-row made-up CSV.
+- [ ] **111.** One zip of a batch: files, reports and the summary. *Proof:* test.
+- [ ] **112.** Resume a batch after a stop. *Proof:* test.
+- [ ] **113.** Record filters: fill only the rows that match a rule. *Proof:* test.
+- [ ] **114.** Field transforms in the map: join two fields, take part of a field. *Proof:* tests.
+- [ ] **115.** Computed values with a stated formula (a total, a date plus days). *Proof:* tests, formula shown in the report.
+- [ ] **116.** A record made from several sources joined on a key. *Proof:* test.
+- [ ] **117.** More sources: Excel sheets. *Proof:* test.
+- [ ] **118.** More sources: Postgres and MySQL through their drivers, as documented examples. *Proof:* example scripts with a stub driver test.
+- [ ] **119.** More sources: a Google Sheet through a builder-supplied fetch, documented. *Proof:* example.
+- [ ] **120.** Docs: `docs/RECORDS.md` covering every source. *Proof:* each example runs.
+- [ ] **121.** Blog draft: "One form, five hundred rows, one page to check". *Proof:* file exists.
+
+## July 2027: audit trail and team use
+
+- [ ] **122.** An append-only log: who added a form, who confirmed which map, who filled what, when. *Proof:* test: the log cannot be edited through the API.
+- [ ] **123.** Each report carries the map version and the form's hash. *Proof:* test.
+- [ ] **124.** Verify command: given a filled file and its report, say whether they still match. *Proof:* test.
+- [ ] **125.** Sign-in for the web screen (local accounts first). *Proof:* tests.
+- [ ] **126.** Roles: who may upload, who may confirm a map, who may fill. *Proof:* tests.
+- [ ] **127.** Two-person rule option: one person proposes a map change, another confirms. *Proof:* test.
+- [ ] **128.** Storage behind an interface: files (today), SQLite, Postgres. *Proof:* tests on the first two.
+- [ ] **129.** File locking so two people cannot lose each other's change. *Proof:* test.
+- [ ] **130.** A REST API with keys for builders. *Proof:* tests and an OpenAPI file.
+- [ ] **131.** Webhooks: form filled, map changed. *Proof:* test with a local receiver.
+- [ ] **132.** Retention settings: delete filled files after a set time. *Proof:* test.
+- [ ] **133.** Docker image and compose file (not run on the build laptop; proven in CI). *Proof:* CI job.
+- [ ] **134.** Docs: `docs/DEPLOY.md` and `docs/AUDIT.md`. *Proof:* walk-throughs run.
+- [ ] **135.** Threat model in `SECURITY.md` for the multi-user server. *Proof:* reviewed by the owner.
+- [ ] **136.** OWNER: hand test of two accounts and the log. *Proof:* owner's yes.
+- [ ] **137.** Blog draft: "Who filled this, and from what". *Proof:* file exists.
+
+## August 2027: hand-offs
+
+- [ ] **138.** Research task: read the DocuSeal and Documenso API docs and licences first-hand. *Proof:* state-of-the-art file updated.
+- [ ] **139.** E-signature hand-off interface: send a filled file with signer details, get a status back. *Proof:* test with a stub signer.
+- [ ] **140.** DocuSeal adapter (calls its API; no AGPL code is copied in). *Proof:* test against a recorded exchange.
+- [ ] **141.** Documenso adapter. *Proof:* test against a recorded exchange.
+- [ ] **142.** Signature places in the map: a signing blank can name who signs. *Proof:* test.
+- [ ] **143.** Email hand-off through the builder's own mail function, never sent without a yes. *Proof:* test.
+- [ ] **144.** Save-to hand-offs: a folder, S3-style storage. *Proof:* tests with a local stub.
+- [ ] **145.** A print-ready PDF pack: several filled forms merged in order. *Proof:* test.
+- [ ] **146.** PDF/A output option where the engine supports it. *Proof:* test or a stated limit.
+- [ ] **147.** Zapier, Make and n8n recipes as docs (calls to the REST API). *Proof:* each recipe tested against the local server.
+- [ ] **148.** A small JavaScript client for the REST API. *Proof:* tests.
+- [ ] **149.** A Python client for the REST API. *Proof:* tests.
+- [ ] **150.** Model choice: allow other model providers for the proposal step behind one interface. *Proof:* test with a stub provider.
+- [ ] **151.** A local-model option for the proposal step, documented. *Proof:* example with a stub.
+- [ ] **152.** Docs: `docs/HANDOFFS.md`. *Proof:* walk-throughs run.
+- [ ] **153.** Blog draft: "From a row to a signed PDF". *Proof:* file exists.
+
+## September 2027: industry packs, all made-up data
+
+- [ ] **154.** Healthcare pack: a referral letter, a prior-authorization request form and a consent form, all made up. *Proof:* examples fill from a made-up patient list.
+- [ ] **155.** Research task: healthcare referrals and prior-authorization forms; what Da Vinci PAS covers and what stays on paper. *Proof:* file updated with links.
+- [ ] **156.** FHIR input: read a Patient and Coverage bundle (synthetic data) as a record. *Proof:* test on synthetic resources.
+- [ ] **157.** A plain note in the healthcare docs: FormFill is not certified for anything and is not a PAS implementation. *Proof:* docs reviewed.
+- [ ] **158.** HR pack: offer letter, contract with optional clauses, new-starter form. *Proof:* examples fill.
+- [ ] **159.** HR docs: what an electronic I-9 system must do by rule, and what FormFill does and does not cover. *Proof:* docs with links.
+- [ ] **160.** Finance pack: account opening form, direct debit style mandate, loan application. *Proof:* examples fill.
+- [ ] **161.** Insurance pack: a certificate-style form in two yearly versions (made up, not ACORD's own). *Proof:* examples fill and carry over.
+- [ ] **162.** Legal pack: an engagement letter, a court-style form, a notice with optional clauses. *Proof:* examples fill.
+- [ ] **163.** Customer service pack: complaint reply, refund confirmation, account change letter. *Proof:* examples fill.
+- [ ] **164.** Research task: customer-service letters and case systems. *Proof:* file updated with links.
+- [ ] **165.** Education and public-sector pack: enrolment form, permit application. *Proof:* examples fill.
+- [ ] **166.** Consumer pack: a personal set (job application, club membership, change of address). *Proof:* examples fill.
+- [ ] **167.** A gallery page in the docs listing every example with its report. *Proof:* every link works in a test.
+- [ ] **168.** Use-case pages for each pack, with the enterprise and the consumer angle. *Proof:* each page has a runnable example.
+- [ ] **169.** OWNER: pick which packs ship in 1.0. *Proof:* owner's choice recorded.
+- [ ] **170.** Blog drafts: one per pack (six files). *Proof:* files exist.
+
+## October 2027: languages, access and scale
+
+- [ ] **171.** Stand-in proposer for Spanish, French, German, Portuguese and Hindi labels. *Proof:* tests per language.
+- [ ] **172.** Right-to-left forms (Arabic, Hebrew): read and fill. *Proof:* tests.
+- [ ] **173.** CJK forms: read and fill, with the font limits stated. *Proof:* tests.
+- [ ] **174.** Translate the web screen's wording: a strings file and two languages. *Proof:* test: no hard-coded wording left.
+- [ ] **175.** Web screen accessibility pass: keyboard only, screen reader labels, contrast. *Proof:* checklist in docs, automated checks in tests.
+- [ ] **176.** Phone-width pass on every screen, including the page view. *Proof:* screenshots in `docs/proof/`.
+- [ ] **177.** Speed: a 200-page form and a 10,000-row CSV, measured. *Proof:* numbers recorded in `docs/PERFORMANCE.md` from a real run.
+- [ ] **178.** Stream large CSV files instead of reading them whole. *Proof:* test with a large file.
+- [ ] **179.** Memory and time limits on uploads, with a zip-bomb test. *Proof:* tests.
+- [ ] **180.** Fuzz the Word reader with broken files. *Proof:* no crash across the fuzz run.
+- [ ] **181.** Fuzz the PDF reader with broken files. *Proof:* no crash across the fuzz run.
+- [ ] **182.** Property tests: a fill never changes a paragraph that holds no blank. *Proof:* test.
+- [ ] **183.** Windows and Linux runs of the full test suite in CI. *Proof:* CI jobs pass.
+- [ ] **184.** Docs: `docs/LANGUAGES.md` and `docs/ACCESSIBILITY.md`. *Proof:* reviewed.
+- [ ] **185.** Blog draft: "Forms are not only in English". *Proof:* file exists.
+
+## November 2027: 1.0
+
+- [ ] **186.** Freeze the library's public API and write `docs/API.md` from the types. *Proof:* generated file matches the code in a test.
+- [ ] **187.** A stability promise: what will not change within 1.x. *Proof:* in the README.
+- [ ] **188.** Outside security review, or a written self-review if none is arranged. *Proof:* report in `docs/`.
+- [ ] **189.** Fix every finding marked high. *Proof:* each has a test.
+- [ ] **190.** Dependency and licence audit, with an SBOM file. *Proof:* file generated in CI.
+- [ ] **191.** Upgrade guide from 0.x. *Proof:* file exists and its steps are tested.
+- [ ] **192.** Every item in `KNOWN_ISSUES.md` is either fixed, or kept with a reason. *Proof:* file updated.
+- [ ] **193.** A docs site built from `docs/`. *Proof:* builds in CI.
+- [ ] **194.** A recorded demo script (the steps, for the owner to record). *Proof:* file exists.
+- [ ] **195.** Compare again with the state of the art and update the file. *Proof:* file updated with dated links.
+- [ ] **196.** Contributor guide refresh, issue templates, a good-first-issues list. *Proof:* files exist.
+- [ ] **197.** OWNER: final hand test of Word, PDF and web forms. *Proof:* owner's yes.
+- [ ] **198.** Release notes and the 1.0 post draft in the owner's voice. *Proof:* files exist.
+- [ ] **199.** OWNER: publish decision for 1.0. *Proof:* owner's yes.
+- [ ] **200.** Write the next 12-month roadmap from what was learned. *Proof:* `ROADMAP.md` updated.

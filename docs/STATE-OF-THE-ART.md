@@ -1,0 +1,96 @@
+# State of the art: form filling and document automation
+
+Researched 2026-11-21 by web search. Every claim has a link. Where a search did not turn up a first-hand source, the line says **unknown** or names the source as second-hand. No figure here is our own. Star counts, ratings and prices are left out on purpose: they change and most come from aggregator sites.
+
+This was a paced pass (about a dozen searches), not a full survey. Section 8 lists what was not checked.
+
+## 1. Word and Office templates (open source)
+
+| Library | What it does | Licence | Source |
+|---|---|---|---|
+| docxtemplater | Fills `.docx` and `.pptx` templates that carry tags the author typed in (Mustache style). Paid modules add spreadsheets, HTML, images, charts and sub-templates | Core: MIT or GPL-3.0 at the user's choice, per its FAQ and cdnjs. Modules are commercial | [FAQ](https://www.docxtemplater.com/faq), [cdnjs](https://cdnjs.com/libraries/docxtemplater/3.55.0), [repo](https://github.com/open-xml-templating/docxtemplater) |
+| docx-templates | Template-based `.docx` reports with commands written in the document | MIT, per its npm listing as shown by Snyk | [Snyk listing](https://dev.snyk.io/advisor/npm-package/docx-templates) |
+| Carbone | Report generator from templates. Community Edition is free under its own CCL terms, which bar offering it as a hosted document-generation service. More features in a paid Enterprise Edition | CCL (not a standard open-source licence) | [README](https://raw.githubusercontent.com/carboneio/carbone/master/README.md) |
+| docassemble | Guided interviews that assemble documents. Built by a lawyer for legal work; used by Upsolve (bankruptcy forms) and by Suffolk LIT Lab's Document Assembly Line to turn court forms into step-by-step web interviews | MIT (code), CC BY 3.0 (docs) | [licence page](https://docassemble.org/docs/license.html), [LawNext](https://lawnext.com/2022/04/lawnext-podcast-jonathan-pyle-on-why-he-developed-docassemble-and-made-it-open-source.html), [Assembly Line](https://pypi.org/project/docassemble-assemblyline/) |
+
+**What they share:** the template author must first put the tool's own tags into the document. None of the sources found describes finding the blanks of an untouched form from its layout. Whether any of them does is **unknown**; it was not found.
+
+## 2. PDF forms (open source and paid)
+
+| Library | What it does | Limits stated by the source | Source |
+|---|---|---|---|
+| pdf-lib (JavaScript) | Reads and fills AcroForm fields: `form.getTextField(name).setText(...)` | Does not create, change or read XFA fields. Licence: **unknown** from this pass (check the repo) | [PDFForm docs](https://pdf-lib.js.org/docs/api/classes/pdfform) |
+| pypdf (Python) | `PdfWriter.update_page_form_field_values(page, {name: value})`, with a `flatten` option | A `None` value can break writing, per a user report. Licence: **unknown** from this pass | [forms guide](https://pypdf.readthedocs.io/en/latest/user/forms.html) |
+| acroform (Rust) | Lists, reads and updates AcroForm fields | Calls itself experimental; XFA is a stated non-goal; does not generate appearances | [README](https://docs.rs/crate/acroform/0.0.8/source/README.md) |
+| plusforta/pdf-forms (PHP) | Fills AcroForm fields, can flatten | No XFA mention | [Packagist](https://packagist.org/packages/plusforta/pdf-forms) |
+| xfa.js | Parses and renders XFA forms in the browser | Rendering, not a full filler; early | [author's post](https://dev.to/danuxbe/i-built-xfajs-the-first-open-source-xfa-forms-renderer-for-the-web-2beb) |
+| Apryse, Datalogics, Qoppa jPDFFields (paid) | Commercial SDKs; Datalogics and Qoppa state XFA support | Paid | [Apryse on XFA](https://apryse.com/blog/xfa-options-alternatives-by-apryse), [Datalogics](https://www.datalogics.com/pdf-form-functions), [Qoppa](https://www.qoppa.com/?p=178) |
+
+**The shape of it:** filling AcroForm PDFs is well served by open-source libraries in several languages. XFA is the weak spot: Apryse's own page says XFA was removed from the PDF 2.0 specification, and the open-source XFA work found is rendering only. A PDF with **no** form fields (a scan, or a flat page with printed lines) is a different problem: the value has to be drawn at a position. No open-source tool that finds those blanks from layout was found in this pass (**unknown**, not "none").
+
+## 3. Filling forms on websites
+
+| Tool | What it does | Licence | Source |
+|---|---|---|---|
+| browser-use | A Python library that lets a model drive a browser | MIT, per its repository | [repo](https://github.com/Browser-Use/browser-use) |
+| Stagehand | A browser automation framework built on Playwright, with model-driven steps | MIT, per its repository | [repo listing](https://github.com/CodebuffAI/stagehand), [comparison](https://www.agenticwire.news/article/browser-use-vs-stagehand) |
+| Skyvern | Model-driven browser workflows, with a managed cloud | Reported as AGPL-3.0 by a comparison site; **not verified** against its LICENSE file | [comparison](https://openalternative.co/compare/browser-use/vs/skyvern) |
+| Chrome enhanced autofill | Fills forms from saved data; since October 2026 it can also suggest values drawn from Gmail ("Suggested by Gemini"), US rollout, with a setting to turn it off and admin policies | Proprietary | [Google blog](https://blog.google/products-and-platforms/products/chrome/enhanced-autofill-gmail/), [admin help](https://support.google.com/chrome/a/answer/16278400), [9to5Google](https://9to5google.com/2026/10/28/chrome-autofill-gemini) |
+| Password managers (1Password and others) | Autofill of logins, identities and cards | **Unknown**: the search returned nothing usable | none |
+
+**The shape of it:** the open-source agents are general "do this task in a browser" tools. Their published benchmark scores are not comparable with each other (different task counts, vendor-published), so none is quoted here; see [this note on the denominators](https://www.digitalapplied.com/blog/open-source-browser-computer-use-agents-2026). Browser autofill fills from a person's own profile, one person at a time. Nothing found fills a website form **from a row of the user's own records, with a per-field report of where each value came from, and stops for a yes before submitting**. Whether such a tool exists is **unknown**.
+
+## 4. E-signature hand-off
+
+| Tool | What it does | Licence | Source |
+|---|---|---|---|
+| DocuSeal | Open-source signing. Its API creates a submission from a template and pre-fills field values per signer | AGPL-3.0 | [pre-fill guide](https://www.docuseal.com/guides/pre-fill-pdf-document-form-fields-with-api), [repo](https://github.com/docusealco/docuseal) |
+| Documenso | Open-source signing. Its v2 API pre-fills fields from a template; documents and templates are being replaced by "envelopes" | **Unknown** from this pass | [API docs](https://docs.documenso.com/docs/developers/api/templates) |
+| DocuSign, PandaDoc | Paid signing with templates and pre-fill | Proprietary | [PandaDoc overview](https://www.pandadoc.com/blog/document-automation-software/) |
+
+A filled form usually needs signing next. The hand-off is an API call that takes a finished file or field values.
+
+## 5. Paid document generation
+
+PandaDoc (documents, proposals, signing), Conga Composer (merges CRM and ERP data into controlled templates), Templafy (brand-controlled Office templates), Formstack Documents (template merge with conditional logic) and DocuSign Gen (generation from Salesforce). Sources: [G2 comparison](https://www.g2.com/compare/conga-composer-vs-templafy-vs-pandadoc), [PandaDoc's own list](https://www.pandadoc.com/blog/11-best-document-automation-software-platforms/), [Capterra category](https://www.capterra.com/document-generation-software/?page=2). These are vendor or aggregator pages, so no feature claim beyond the one-line description is repeated here. How each handles a customer's untouched Word form is **unknown**.
+
+## 6. Enterprise use cases, with the library and the proof
+
+| Area | The form-filling job | Library or standard that does it today | Proof |
+|---|---|---|---|
+| **Healthcare: prior authorization** | A provider's system sends a request and supporting documents to a payer and gets a decision back | HL7 Da Vinci PAS (request and response over FHIR), with CRD and DTR for coverage rules and documentation. Conformance tested with the Inferno PAS Test Kit | CMS rule CMS-0057-F requires impacted payers to run a Prior Authorization API from **1 January 2027**: [CMS rule page](https://www.cms.gov/priorities/burden-reduction/overview/interoperability/policies-regulations/cms-interoperability-prior-authorization-final-rule-cms-0057-f), [workflow](https://www.cms.gov/files/document/prior-authorization-api-workflow-cms-0057-f.pdf), [adopted guides](https://www.cms.gov/priorities/burden-reduction/overview/interoperability/implementation-guides-standards/application-programming-interfaces-apis-relevant-standards-implementation-guides-igs) |
+| **Healthcare: referrals** | A referral letter or form filled from the patient record | **Unknown**: not searched in this pass | none |
+| **HR: Form I-9** | Employer and employee complete the form within set days of hire; it may be electronic | Any system that meets 8 C.F.R. 274a.2(e) to (i): integrity, accuracy, an audit trail of who did what | [regulation](https://www.law.cornell.edu/cfr/text/8/274a.2), [SHRM](https://shrm.org/topics-tools/tools/toolkits/what-you-need-to-know-about-electronic-i9s), [DOJ fact sheet](https://www.justice.gov/crt/media/1329701/dl) |
+| **HR: onboarding packs** | Offer letters and contracts merged from a new-hire record, then sent for signature | ServiceNow HR document generation; Adobe Document Generation API; Gusto's HR document generator | [ServiceNow docs](https://www.servicenow.com/docs/r/SogDT~k7ktsbe1ZYegnaLg/WXsjAVHLpl0VnUMguGEkcg), [Adobe use case](https://developer.adobe.com/document-services/use-cases/page-content/content-publishing/employee-onboarding-materials/), [Gusto help](https://support.gusto.com/article/300824150000004/create-and-send-hr-documents-with-hr-document-generator) |
+| **Finance and insurance: ACORD forms** | Standard insurance applications and certificates, as fillable PDFs | ACORD's own forms programme (subscription needed to download). Vendors note the forms change yearly, which breaks automation | [ACORD forms](https://acord.org/forms-pages/acord-forms), [Accusoft note](https://www.accusoft.com/?p=9776) |
+| **Legal: court forms** | A person answers questions; the court's form comes out filled | docassemble with Suffolk LIT Lab's Assembly Line | [Assembly Line package](https://pypi.org/project/docassemble-assemblyline/), [State Justice Institute project](https://www.sji.gov/national-document-assembly-hosting-and-e-filing-initiative/) |
+| **Legal: bankruptcy** | Chapter 7 forms assembled for people without a lawyer | docassemble (Upsolve) | [LawNext](https://lawnext.com/2022/04/lawnext-podcast-jonathan-pyle-on-why-he-developed-docassemble-and-made-it-open-source.html) |
+| **Customer service** | Letters and confirmations filled from a case record | **Unknown**: not searched in this pass | none |
+
+Two things stand out. In regulated work the rule is often about the **record of what was done** (the I-9 audit trail, the PAS request and response), which is what FormFill's report is for. And several of these forms are **PDFs that change every year** (ACORD), where a map confirmed against one version must refuse the next; FormFill already refuses a file that differs from the one confirmed.
+
+## 7. The gap list against FormFill
+
+What FormFill has today that the sources above do not show: blanks found from an untouched Word form's layout; a map a person confirms once; fills with no model call; a per-blank report of source; refusal of a changed form file.
+
+What others have and FormFill lacks:
+
+1. **PDF forms.** AcroForm filling is standard elsewhere (pdf-lib, pypdf). FormFill fills none.
+2. **Flat PDFs** (no fields): nobody found does it openly; FormFill does not either.
+3. **Website forms.** browser-use, Stagehand and Skyvern drive browsers. FormFill does not touch a browser.
+4. **PDF output that works out of the box.** FormFill needs LibreOffice or Gotenberg and has not proven a conversion.
+5. **Guided questions for missing values.** docassemble asks the person; FormFill only reports a blank as missing.
+6. **Loops and tables.** docxtemplater and docx-templates repeat a row per item; FormFill fills one value per blank.
+7. **Images and signatures in the file.** docxtemplater (paid module) and the signing tools place images; FormFill places text only.
+8. **Value formatting.** Dates, money and numbers go in as typed.
+9. **E-signature hand-off.** DocuSeal and Documenso take pre-filled fields by API; FormFill stops at the file.
+10. **Headers, footers and text boxes** in Word are not read.
+11. **An audit trail** fit for regulated use (who confirmed which map, who filled what, when) beyond the single report.
+12. **Many languages.** The stand-in proposer reads English labels only.
+13. **Hosted or team use.** The web screen is for one person on one machine.
+14. **Healthcare standards.** No FHIR input or output.
+15. **Spreadsheets and slides** as forms.
+
+## 8. Not checked in this pass
+
+Licences of pdf-lib, pypdf, Documenso and Skyvern at their repositories. Apache PDFBox, pdfcpu and PDFtk. Password-manager autofill. Healthcare referrals. Customer-service letters. Prices of any paid tool. Microsoft Word's own mail merge and content controls. Google Docs and Workspace merge add-ons. Each is a task in `TASKS.md`.
