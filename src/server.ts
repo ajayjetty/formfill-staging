@@ -5,6 +5,7 @@
  * Records reach it only as CSV or JSON text sent from the page. It never fetches a URL or opens a
  * database on a browser's say-so; those sources are for the library and the command.
  */
+import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -18,7 +19,7 @@ import { may, type Account, type Role } from "./auth.js";
 import { addFlatBlank, moveFlatBlank, pdfPages, removeFlatBlank } from "./pdfform.js";
 import type { ClauseRule } from "./clauses.js";
 import type { RecordSet } from "./model.js";
-import { docxPdfEngine, docxToPdf } from "./pdf.js";
+import { docxPdfEngine, docxToPdf, PdfFailed } from "./pdf.js";
 import { proposeMap } from "./propose.js";
 import { fromCsvText, fromJsonValue } from "./records.js";
 import { reportMarkdown } from "./report.js";
@@ -93,7 +94,10 @@ export async function startServer(opts: { port: number; store: Store; host?: str
     // A program sends a key; a person's browser sends a session cookie.
     const bearer = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ""))?.[1];
     const account: Pick<Account, "name" | "roles"> | null = authOn ? (await base.keys.who(bearer)) ?? (await base.accounts.who(token)) : null;
-    const store = base.as(account?.name ?? "web screen");
+    // One id per request: every log line the request causes carries it, and so does the answer.
+    const requestId = randomUUID();
+    res.setHeader("x-request-id", requestId);
+    const store = base.as(account?.name ?? "web screen", requestId);
     const need = (role: Role) => { if (authOn && (!account || !may(account, role))) throw new HttpError(403, `Your account may not do this. It needs the "${role}" role.`); };
 
     const url = new URL(req.url ?? "/", `http://${host}:${port}`);
@@ -210,9 +214,13 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       await store.keep(id, `${base}.report.md`, reportMarkdown(filled.report));
       await store.keep(id, `${base}.report.json`, `${JSON.stringify(filled.report, null, 2)}\n`);
       await store.filled(form, `${set.source}, ${set.where(i)}`, filled.report);
-      const pdf = b.pdf === true && filled.ext === "docx" ? await docxToPdf(filled.file, `${base}.docx`) : null;
+      // The fill is done and kept. A PDF that could not be made is said in the answer; it does not undo the fill.
+      let pdf: Buffer | null = null, pdfProblem: string | undefined;
+      if (b.pdf === true && filled.ext === "docx") {
+        try { pdf = await docxToPdf(filled.file, `${base}.docx`); } catch (e) { if (!(e instanceof PdfFailed)) throw e; pdfProblem = e.message; }
+      }
       if (pdf) await store.keep(id, `${base}.pdf`, pdf);
-      return send(200, { report: filled.report, missing: missingFields(form, set.records[i]).filter((m) => !(b.typed as Record<string, string> | undefined)?.[m.field]), files: { docx: `${base}.${filled.ext}`, kind: filled.ext, report: `${base}.report.md`, pdf: pdf ? `${base}.pdf` : null }, pdfEngine: docxPdfEngine() });
+      return send(200, { report: filled.report, ...(pdfProblem ? { pdfProblem } : {}), missing: missingFields(form, set.records[i]).filter((m) => !(b.typed as Record<string, string> | undefined)?.[m.field]), files: { docx: `${base}.${filled.ext}`, kind: filled.ext, report: `${base}.report.md`, pdf: pdf ? `${base}.pdf` : null }, pdfEngine: docxPdfEngine() });
     }
     if (parts[3] === "out" && parts[4] && method === "GET") {
       let path;

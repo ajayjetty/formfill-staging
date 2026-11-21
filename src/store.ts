@@ -40,6 +40,7 @@ export class Store {
   readonly log: AuditLog;
   /** Who is acting, for the log: a name the caller sets. */
   who = "unknown";
+  private request?: string;
   /**
    * Say in the log that a model was asked for a proposal: which model, how many tokens went in and came
    * out, and how long it took. FormFill holds no price list, so it records the counts a bill is made from, not a cost.
@@ -73,7 +74,7 @@ export class Store {
   settled(): Promise<unknown> { return this.outbox.sending; }
 
   private async note(what: LogEntry["what"], form: Form, detail?: string): Promise<void> {
-    const entry = { who: this.who, what, form: form.id, formHash: form.fileHash, mapHash: mapHashOf(form), ...(detail ? { detail } : {}) };
+    const entry = { who: this.who, what, form: form.id, formHash: form.fileHash, mapHash: mapHashOf(form), ...(detail ? { detail } : {}), ...(this.request ? { request: this.request } : {}) };
     await this.log.add(entry);
     const hook = this.webhook;
     if (!hook || !["form.filled", "map.changed", "map.confirmed", "form.added", "form.replaced"].includes(what)) return;
@@ -96,10 +97,11 @@ export class Store {
   readonly keys: ApiKeys;
   constructor(private readonly dataDir: string) { this.log = new AuditLog(join(dataDir, "log.jsonl")); this.accounts = new Accounts(join(dataDir, "accounts.json")); this.keys = new ApiKeys(join(dataDir, "keys.json")); }
 
-  /** The same store, acting as one named person: what they do is logged under their name. */
-  as(who: string): Store {
+  /** The same store, acting as one named person: what they do is logged under their name, with the id of the request that asked when one is given. */
+  as(who: string, request?: string): Store {
     const view = Object.create(this) as Store;
     view.who = who;
+    view.request = request;
     return view;
   }
 
@@ -167,7 +169,7 @@ export class Store {
   async get(id: string): Promise<Form> {
     const path = join(this.dir(id), "form.json");
     if (!existsSync(path)) throw new Error(`There is no form "${id}" on file.`);
-    return JSON.parse(await readFile(path, "utf8")) as Form;
+    return storedForm(JSON.parse(await readFile(path, "utf8")), id);
   }
 
   file(id: string): Promise<Buffer> {
@@ -232,7 +234,7 @@ export class Store {
         const info = await stat(path);
         if (info.isFile() && now - info.mtimeMs > olderThanDays * 86_400_000) { await rm(path); here++; }
       }
-      if (here) await this.log.add({ who: this.who, what: "files.swept", form: form.id, detail: `${here} filled files and reports older than ${olderThanDays} days removed` });
+      if (here) await this.log.add({ who: this.who, what: "files.swept", form: form.id, detail: `${here} filled files and reports older than ${olderThanDays} days removed`, ...(this.request ? { request: this.request } : {}) });
       removed += here;
     }
     return removed;
@@ -251,4 +253,38 @@ export class Store {
     if (!/^[\w.-]+$/.test(name) || name.startsWith(".")) throw new Error("Not a file name.");
     return join(this.dir(id), "out", name);
   }
+}
+
+
+const LINK_KINDS = ["record", "tick", "image", "join", "sum", "dateplus", "today", "fixed", "by_hand", "signing", "ignore"];
+
+/**
+ * A form read back from disk is checked before anything uses it: the file may have been edited by hand,
+ * cut short, or written by another version. A form that is not in shape is refused in words, never
+ * taken on trust. Fields this version does not know are kept as they are.
+ */
+export function storedForm(value: unknown, id: string): Form {
+  const bad = (what: string): never => { throw new Error(`The stored form "${id}" cannot be read: ${what}. Nothing was changed. Its files are in the data folder as they were.`); };
+  if (!value || typeof value !== "object" || Array.isArray(value)) bad("form.json does not hold a form");
+  const f = value as Record<string, unknown>;
+  for (const key of ["id", "name", "fileName", "fileHash", "createdAt"]) if (typeof f[key] !== "string" || !f[key]) bad(`"${key}" is missing or is not text`);
+  if (f.kind !== undefined && f.kind !== "pdf" && f.kind !== "web") bad(`"kind" is "${String(f.kind)}", which is not a kind of form`);
+  if (!Array.isArray(f.blanks)) bad(`"blanks" is not a list`);
+  const ids = new Set<string>();
+  for (const b of f.blanks as unknown[]) {
+    const blank = b as Record<string, unknown> | null;
+    if (!blank || typeof blank.id !== "string" || typeof blank.label !== "string") bad("a blank has no id or no label");
+    else ids.add(blank.id);
+  }
+  if (!Array.isArray(f.clauses) || (f.clauses as unknown[]).some((c) => typeof c !== "string")) bad(`"clauses" is not a list of names`);
+  if (!f.map || typeof f.map !== "object" || Array.isArray(f.map)) bad(`"map" is not a map`);
+  for (const [blank, link] of Object.entries(f.map as Record<string, unknown>)) {
+    if (!ids.has(blank)) bad(`the map links "${blank}", which is not a blank of this form`);
+    const fill = (link as Record<string, unknown> | null)?.fill;
+    if (typeof fill !== "string" || !LINK_KINDS.includes(fill)) bad(`the link on "${blank}" is of a kind this version does not know ("${String(fill)}")`);
+  }
+  if (!Array.isArray(f.rules)) bad(`"rules" is not a list`);
+  if (f.confirmedAt !== null && typeof f.confirmedAt !== "string") bad(`"confirmedAt" is neither a time nor empty`);
+  if (f.rev !== undefined && !Number.isInteger(f.rev)) bad(`"rev" is not a whole number`);
+  return value as Form;
 }

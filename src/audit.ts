@@ -24,6 +24,8 @@ export type LogEntry = {
   formHash?: string;
   mapHash?: string;
   detail?: string;
+  /** The id of the request that asked for this, when it came through the web server. The answer to that request carries the same id. */
+  request?: string;
   /** The fingerprint of the line before this one ("start" for the first). */
   prev: string;
 };

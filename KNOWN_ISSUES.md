@@ -38,3 +38,45 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 - **Forms are kept as plain files.** A save made from a copy older than the one on file is refused ("changed by someone else"), so one person's change cannot silently overwrite another's; there is no merging. Filled files stay until you remove them: `formfill sweep --days N` removes old ones.
 - **Uploads are limited to 25 MB.**
 - **Node 22 prints an "experimental" warning** when the built-in SQLite source is used.
+
+## Checks of the quality standard that fail today
+
+The project is checked against an 84-point standard. Each check, its evidence and where it stands is in [quality/EVIDENCE.md](quality/EVIDENCE.md); the audit is in [QUALITY-AUDIT.md](QUALITY-AUDIT.md). Every check that is not a full pass is listed here by its id. "Part" means some of it is met and the rest is not.
+
+Rules of the code:
+
+- **A4, fails. Words decide meaning in three files.** The stand-in proposer (`src/propose.ts`) matches the words of a blank's label against field names to suggest a link. The never-fill rules for web pages (`src/web.ts`, `src/inpage.ts`) read a field's name and label for words like "password" and "card number". The first only suggests and a person confirms; the second only ever refuses a field. Both are still word matching. What to do: nothing to work around; whether to replace them is the owner's decision.
+- **A3, fails. Unused code has not been looked for with a tool.** What to do: run `npx knip` yourself.
+- **A7, part.** Settings come from the environment and are read in one file. But forms and the log are kept in a folder on the server's own disk, and the log is a file, not standard output. What to do: put the data folder on a disk that is backed up; run one server per data folder.
+- **B4 and B6, part.** Bad input is refused in plain words where it has been tested (uploads, records, damaged files, a model's answer). There is no written schema per route, not every route has its own bad-input test, and nothing tests what an unexpected failure shows.
+- **J1, part.** The log says what changed, from what, to what, who and when, and a line caused through the web server carries its request's id. A change made with the command or the library carries no request id: there is no request.
+- **J2 and J3, part.** Each model call is logged with the model, the size of the request and answer, and the time taken. No cost in money is recorded, because no price is on file and none is invented. No real call has been made, so no real figure exists. Fill times are in `docs/PERFORMANCE.md`; the median and slow end per task are not.
+- **J5, part.** `/api/health` answers, and a PDF conversion and an API read each have a time limit. Nothing tests a model call that hangs.
+- **J6, fails.** There is no trace export.
+- **K1 and K2, part and fails.** A data folder saved on 2026-11-21 is kept in the tests and must stay readable. Nothing older is tested, the stored form carries no format number, and there is no `UPGRADING.md`. Nothing has been released, so there is nothing yet to upgrade from.
+- **K4 and K5, fail.** No restore drill has been run and there is no release to roll back. What to do: back up the data folder; it is plain files.
+- **H6, fails.** There is no export or erase of one person's data. FormFill keeps forms, maps, filled files and a log; your records stay where they are. Filled files older than a number of days can be swept (`sweep`), and that is a true delete.
+
+The model:
+
+- **C6, D1, D2, D3, D4, D5, D6, D7, F7, fail; E3 and F1, part. Nothing here has been run against a real model.** There is no eval set, no recorded run, and no test of a real model being told to misbehave by the words of a form. What is tested is what would be sent (blank labels and field names, never values) and that whatever comes back is checked before use. What to do: treat a model's proposal as a draft, which the confirm step already makes you do.
+
+Secrets, names, supply chain:
+
+- **H1, fails.** The history has not been scanned with a secrets tool (`gitleaks` is not installed on the build machine). The project's own scan of the working files is clean.
+- **H4 and C5, fail and part.** There is no name check with a word list kept outside the repository. The in-repo scan for real-looking names, phone numbers and keys passes.
+- **H5, part.** The log never holds a record's values and a key in an address is not repeated in an error. Nothing tests everything the server prints.
+- **I4, part; I5, I6, I7, fail.** A list of what ships (SBOM) is made in CI. Nothing has been released, signed or scored.
+
+Docs and the screen:
+
+- **L5, part.** Links between this repository's own files are checked by a test. Links to outside sites are not.
+- **L6, part.** No maintainer is named yet.
+- **M1, M2, M3, fail.** The web screen has not been run through an accessibility checker. Its tests drive it in a simulated page; it was looked at by hand in a browser once, with no keyboard walk written down and no contrast measured. See `docs/ACCESSIBILITY.md`.
+- **N3, fails.** The owner has not yet read this file against the full list.
+
+Two things that pass with a stated exception:
+
+- **F4.** Every hand-off needs a person's yes for that file and that destination. A webhook, if the operator sets one up, is told of each fill without a yes per message. It carries the log line and never a record's values.
+- **K3.** Removing a form moves it aside and can be undone. `sweep` truly deletes filled files older than the number of days the operator gives, and logs that it did.
+

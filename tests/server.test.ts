@@ -65,7 +65,7 @@ test("bad input is refused in plain words, and nothing reaches outside the data 
   assert.equal((await call("POST", "/api/records", { kind: "csv", text: "a,a\n1,2" })).status, 400);
 });
 
-test("PDF: a converter's answer is passed through, and no converter means null, not a made-up file", async () => {
+test("PDF: a converter's answer is passed through, a converter that fails says so, and only no converter means null", async () => {
   const fake = createServer((req, res) => { req.resume(); req.on("end", () => { res.writeHead(200); res.end(req.url === "/forms/libreoffice/convert" ? "%PDF-1.7 fake" : ""); }); });
   await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
   const saved = { g: process.env.GOTENBERG_URL, s: process.env.SOFFICE_PATH };
@@ -73,6 +73,11 @@ test("PDF: a converter's answer is passed through, and no converter means null, 
     process.env.GOTENBERG_URL = `http://127.0.0.1:${(fake.address() as { port: number }).port}/`;
     assert.equal(docxPdfEngine(), "gotenberg");
     assert.equal((await docxToPdf(loanAgreement()))?.toString(), "%PDF-1.7 fake");
+    // A converter that is set up and fails is an error that says so, never "no PDF" as if none were set up.
+    process.env.GOTENBERG_URL = `http://127.0.0.1:${(fake.address() as { port: number }).port}/broken`;
+    await assert.rejects(docxToPdf(loanAgreement()), /The PDF was not made: the Gotenberg service sent back an empty file\. The filled Word file is as it should be\./);
+    process.env.GOTENBERG_URL = "http://127.0.0.1:9/";
+    await assert.rejects(docxToPdf(loanAgreement()), /The PDF was not made: the Gotenberg service could not be reached/);
     delete process.env.GOTENBERG_URL; process.env.SOFFICE_PATH = "/nonexistent/soffice";
     assert.equal(docxPdfEngine(), null);
     assert.equal(await docxToPdf(loanAgreement()), null);

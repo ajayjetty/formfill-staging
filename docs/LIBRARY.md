@@ -96,6 +96,7 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 |---|---|---|
 | `docxToPdf` | function | A PDF of a Word file, made by LibreOffice or a Gotenberg service. |
 | `docxPdfEngine` | function | Which PDF converter a conversion would use right now, or null when none is set up. |
+| `PdfFailed` | class | Thrown when a PDF converter is set up and the conversion failed. |
 
 ## src/store.ts
 

@@ -4,10 +4,12 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fill } from "../src/any.js";
+import { textOf } from "../src/docx.js";
+import { fromCsvFile } from "../src/records.js";
 import { confirmMap, newForm, setLinks } from "../src/form.js";
 import { AlreadySent, approve, memoryLedger, NotApproved, saveToFolder, sendByEmail } from "../src/handoff.js";
 import { proposeWith } from "../src/propose.js";
@@ -189,4 +191,77 @@ test("E5: what a model answers is treated as untrusted. Markup, a made-up field,
   assert.equal(applied.confirmedAt, null, "a proposal can never confirm a map");
   const out = await fill({ form: applied, file: docx(p("Name: ____") + p("Plan: ____")), record: { name: "Ada" }, recordFrom: "x", preview: true });
   assert.equal(out.report.rows.every((r) => r.state === "not_linked"), true);
+});
+
+test("K1: a data folder saved on 2026-11-21 is still read, verified and filled by today's code", async () => {
+  // tests/fixtures/data-2026-11-21 is frozen: it is never rewritten. A change to the stored format that
+  // cannot read it turns this test red, which is the moment to write the step that brings old data forward.
+  const dir = mkdtempSync(join(tmpdir(), "formfill-q-"));
+  cpSync("tests/fixtures/data-2026-11-21", dir, { recursive: true });
+  const store = new Store(dir);
+  const form = await store.get("loan-agreement");
+  assert.deepEqual([form.name, form.blanks.length, form.confirmedBy, typeof form.confirmedAt], ["Loan agreement", 9, "Ada Example", "string"]);
+  assert.deepEqual(await store.log.verify(), { ok: true, lines: 3 }, "added, map changed, confirmed");
+  const records = await fromCsvFile("examples/records/members.csv");
+  const out = await fill({ form, file: await store.file("loan-agreement"), record: records.records.find((r) => r.full_name === "Carlos Sample & Sons")!, recordFrom: "members.csv, row 3", today: new Date("2026-11-21T12:00:00Z") });
+  assert.match(textOf(out.file), /Carlos Sample & Sons/);
+  assert.match(out.report.rows.find((r) => r.label === "borrower name")!.source, /members\.csv, row 3, field "full_name"/);
+});
+
+test("B3: a stored form is checked when it is read back. One that is not in shape is refused in words, never taken on trust", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "formfill-q-"));
+  cpSync("tests/fixtures/data-2026-11-21", dir, { recursive: true });
+  const path = join(dir, "forms", "loan-agreement", "form.json");
+  const good = JSON.parse(readFileSync(path, "utf8"));
+  const store = new Store(dir);
+  const broken: Array<[string, (f: Record<string, unknown>) => void, RegExp]> = [
+    ["no blanks", (f) => { delete f.blanks; }, /"blanks" is not a list/],
+    ["a link of an unknown kind", (f) => { (f.map as Record<string, unknown>).b1 = { fill: "guess" }; }, /of a kind this version does not know \("guess"\)/],
+    ["a link to a blank that is not there", (f) => { (f.map as Record<string, unknown>).b99 = { fill: "today" }; }, /links "b99", which is not a blank of this form/],
+    ["a yes that is not a time", (f) => { f.confirmedAt = true; }, /"confirmedAt" is neither a time nor empty/],
+    ["no fingerprint", (f) => { f.fileHash = ""; }, /"fileHash" is missing/],
+  ];
+  for (const [name, spoil, says] of broken) {
+    const f = structuredClone(good);
+    spoil(f);
+    writeFileSync(path, JSON.stringify(f));
+    await assert.rejects(store.get("loan-agreement"), says, name);
+  }
+  writeFileSync(path, "[1, 2");
+  await assert.rejects(store.get("loan-agreement"));
+  // A field a later version might add is kept, not refused and not dropped.
+  writeFileSync(path, JSON.stringify({ ...good, addedLater: { a: 1 } }));
+  assert.deepEqual((await store.get("loan-agreement") as unknown as { addedLater: unknown }).addedLater, { a: 1 });
+});
+
+test("J1: every log line a web request causes carries that request's id, and the answer carries the same id", async () => {
+  const store = new Store(mkdtempSync(join(tmpdir(), "formfill-q-")));
+  const port = 41898;
+  const server = await startServer({ port, store });
+  try {
+    const up = await fetch(`http://127.0.0.1:${port}/api/forms?fileName=note.docx`, { method: "POST", body: new Uint8Array(docx(p("Note: ____"))) });
+    const id = ((await up.json()) as { id: string }).id;
+    const put = await fetch(`http://127.0.0.1:${port}/api/forms/${id}/map`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ records: { kind: "csv", name: "r.csv", text: "id,note\n1,x\n" }, links: { b1: { fill: "record", field: "note" } } }) });
+    const log = await store.log.read();
+    const [added, changed] = [log.find((e) => e.what === "form.added")!, log.find((e) => e.what === "map.changed")!];
+    assert.match(added.request!, /^[0-9a-f-]{36}$/);
+    assert.equal(added.request, up.headers.get("x-request-id"));
+    assert.equal(changed.request, put.headers.get("x-request-id"));
+    assert.notEqual(added.request, changed.request, "two requests, two ids");
+    assert.deepEqual(await store.log.verify(), { ok: true, lines: log.length });
+  } finally { server.close(); }
+});
+
+test("the evidence file has one line for each of the 84 checks, and every test it names exists", () => {
+  const rows = readFileSync("quality/EVIDENCE.md", "utf8").split("\n").filter((l) => /^\| [A-N]\d \|/.test(l));
+  const want = { A: 8, B: 6, C: 7, D: 7, E: 5, F: 8, G: 4, H: 6, I: 8, J: 6, K: 5, L: 6, M: 4, N: 4 };
+  const ids = rows.map((r) => r.split(" | ")[0].slice(2));
+  assert.deepEqual(ids, Object.entries(want).flatMap(([letter, n]) => Array.from({ length: n }, (_, i) => `${letter}${i + 1}`)));
+  for (const row of rows) {
+    assert.match(row.split(" | ")[2], /^(PASS|PART|FAIL|N\/A)$/);
+    for (const m of row.matchAll(/`tests\/(\w+)\.test\.ts`: "([^"]+)"/g)) assert.ok(readFileSync(`tests/${m[1]}.test.ts`, "utf8").includes(`test("${m[2]}`), `${ids[rows.indexOf(row)]} names a test that does not exist: ${m[2]}`);
+  }
+  // Every check that is not a pass, and not set aside as not applying, is in KNOWN_ISSUES.md by its id.
+  const known = readFileSync("KNOWN_ISSUES.md", "utf8");
+  for (const row of rows) if (/^(PART|FAIL)$/.test(row.split(" | ")[2])) assert.match(known, new RegExp(`\\b${row.split(" | ")[0].slice(2)}\\b`), `${row.split(" | ")[0].slice(2)} is not in KNOWN_ISSUES.md`);
 });

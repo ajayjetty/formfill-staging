@@ -9,7 +9,7 @@ import { isPdf, readPdfBlanks } from "./pdfform.js";
 import { fetchWebPage, newWebForm, planWebFill, planWebFills, readWebPage, type WebPage } from "./web.js";
 import type { ClauseCondition } from "./clauses.js";
 import type { Form, Link, RecordSet } from "./model.js";
-import { docxPdfEngine, docxToPdf } from "./pdf.js";
+import { docxPdfEngine, docxToPdf, PdfFailed } from "./pdf.js";
 import { proposeMap } from "./propose.js";
 import { csvWithValues, fromApi, fromCsvFile, fromJsonFile, fromSqlite, fromSqliteTable, fromXlsxFile, joinRecordSets, jsonWithValues, pickRecord } from "./records.js";
 import { batchZip, fillBatch, summaryMarkdown } from "./batch.js";
@@ -476,9 +476,11 @@ async function main(): Promise<void> {
       await store.filled(form, `${set.source}, ${set.where(i)}`, report);
       let pdfSaid = "";
       if (a.flags.pdf && ext === "docx") {
-        const pdf = await docxToPdf(made, `${basename(base)}.docx`);
-        if (pdf) await writeFile(`${base}.pdf`, pdf);
-        pdfSaid = pdf ? "  + PDF" : docxPdfEngine() ? "  (the PDF converter failed; no PDF)" : "  (no PDF: no converter is set up, see README)";
+        try {
+          const pdf = await docxToPdf(made, `${basename(base)}.docx`);
+          if (pdf) await writeFile(`${base}.pdf`, pdf);
+          pdfSaid = pdf ? "  + PDF" : "  (no PDF: no converter is set up, see README)";
+        } catch (e) { if (!(e instanceof PdfFailed)) throw e; pdfSaid = `  (${e.message})`; }
       }
       const stillMissing = missingFields(form, set.records[i]).filter((m) => !typed[m.field]?.trim());
       if (stillMissing.length) console.log(`  ${set.where(i)} has nothing in: ${stillMissing.map((m) => m.field).join(", ")}. Give them with --answers file.json (or --ask).`);

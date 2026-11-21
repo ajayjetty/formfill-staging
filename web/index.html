@@ -300,7 +300,7 @@ async function fill(preview, typed) {
     out.replaceChildren(
       h("div", { class: r.problems ? "note" : "ok" }, r.headline),
       h("div", { class: "row" }, h("a", { href: base + d.files.docx }, d.files.kind === "pdf" ? "Download the filled PDF" : "Download the Word file"), d.files.pdf ? h("a", { href: base + d.files.pdf }, "Download the PDF") : null, h("a", { href: base + d.files.report }, "Download the report"),
-        $("wantPdf").checked && !d.files.pdf ? h("span", { class: "small" }, d.pdfEngine ? "The PDF converter failed, so no PDF was made." : "No PDF: no converter is set up on this machine (see the README).") : null),
+        $("wantPdf").checked && !d.files.pdf ? h("span", { class: "small" }, d.pdfProblem ? d.pdfProblem : "No PDF: no converter is set up on this machine (see the README).") : null),
       h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, "Blank"), h("th", {}, "Status"), h("th", {}, "What went in"), h("th", {}, "Where it came from"))),
         h("tbody", {}, ...r.rows.map((x) => h("tr", {}, h("td", {}, x.label), h("td", {}, h("span", { class: "tag" + (x.problem ? " bad" : "") }, WORDS[x.state])), h("td", { "data-h": "Went in" }, x.value || ""), h("td", { "data-h": "From" }, x.source, x.note ? h("div", { class: "small" }, x.note) : null)))))),
       r.clauses.length ? h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, "Optional clause"), h("th", {}, "In the form?"), h("th", {}, "Why"))),

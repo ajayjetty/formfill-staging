@@ -9,7 +9,7 @@ import type { ClauseRule } from "./clauses.js";
 import { EXAMPLE_CSV, EXAMPLE_FORMS } from "./examples.js";
 import { confirmMap, fillForm, newForm, setLinks, setRules } from "./form.js";
 import type { Link } from "./model.js";
-import { docxPdfEngine, docxToPdf } from "./pdf.js";
+import { docxPdfEngine, docxToPdf, PdfFailed } from "./pdf.js";
 import { proposeStandIn } from "./propose.js";
 import { fromCsvFile } from "./records.js";
 import { reportMarkdown } from "./report.js";
@@ -69,9 +69,10 @@ export async function runDemo(dir: string, log: (line: string) => void = console
   // One PDF, when a converter is set up, to show the path. Without one this says so and moves on.
   if (docxPdfEngine()) {
     const first = join(out, "welcome-letter-row-2");
-    const pdf = await docxToPdf(readFileSync(`${first}.docx`), "welcome-letter-row-2.docx");
-    if (pdf) { writeFileSync(`${first}.pdf`, pdf); log(`\nPDF made with ${docxPdfEngine()}: ${first}.pdf`); }
-    else log("\nThe PDF converter is set up but the conversion failed.");
+    try {
+      const pdf = await docxToPdf(readFileSync(`${first}.docx`), "welcome-letter-row-2.docx");
+      if (pdf) { writeFileSync(`${first}.pdf`, pdf); log(`\nPDF made with ${docxPdfEngine()}: ${first}.pdf`); }
+    } catch (e) { if (!(e instanceof PdfFailed)) throw e; log(`\n${e.message}`); }
   } else log("\nNo PDF made: no converter is set up on this machine (install LibreOffice or set GOTENBERG_URL; see README).");
   log(`\nFilled forms and reports are in ${out}`);
   return { filled, needALook, out };

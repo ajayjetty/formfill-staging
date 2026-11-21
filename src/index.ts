@@ -5,7 +5,7 @@ export { proposeMap, proposeWith, type Proposer, proposeStandIn, proposeWithAnth
 export { fromCsvText, fromCsvFile, fromJsonValue, fromJsonFile, fromApi, fromQuery, fromSqlite, fromSqliteTable, csvWithValues, jsonWithValues, joinRecordSets, fromXlsxFile, fromFhirBundle, pickRecord, parseCsv, type ApiSource } from "./records.js";
 export { decideClauses, evaluateCondition, type ClauseRule, type ClauseCondition, type ClauseDecision } from "./clauses.js";
 export { buildReport, reportMarkdown, type FillReport, type ReportRow, type ClauseRow, type RowState } from "./report.js";
-export { docxToPdf, docxPdfEngine } from "./pdf.js";
+export { docxToPdf, docxPdfEngine, PdfFailed } from "./pdf.js";
 export { Store, StaleForm } from "./store.js";
 export { config, type Config } from "./config.js";
 /** The lower-level Word engine, for builders who want to work on the file directly. */

@@ -2,6 +2,12 @@
 
 Updated: 2026-11-21. Private staging repo: `ajayjetty/formfill-staging`. Nothing is published.
 
+## Quality (the owner's order of 2026-11-21: quality outranks task count)
+
+Audited against the 84-check standard. **FormFill does not hold level 1 yet.** Of 84 checks: 34 pass, 15 part, 25 fail, 10 do not apply. Level 1: 14 of 19 pass; A4 fails (word matching decides meaning in three files, an owner decision); J1, J2 and K1 are part. The audit, what was fixed, and what waits for the owner: [QUALITY-AUDIT.md](QUALITY-AUDIT.md). One line of evidence per check: [quality/EVIDENCE.md](quality/EVIDENCE.md). Each README claim and its proof: [quality/CLAIMS.md](quality/CLAIMS.md).
+
+No new features are being added. 159 of 200 tasks are ticked, each with evidence a script resolves (`npm run evidence`); tasks 16, 72, 114 and 135 were unticked.
+
 ## How to run it
 
 ```bash
@@ -25,7 +31,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - An append-only log of who added, changed, confirmed and filled what (never a record's values), with a check that finds a changed line; every report carries the form's, the map's and its own file's fingerprints; `formfill verify` checks a file against its report. Tests in `tests/audit.test.ts`; see `docs/AUDIT.md`.
 - Sign-in for the web screen (local accounts, roles: editor, confirmer, filler, admin) and an optional two-person rule. Server side proven by `tests/auth.test.ts`; the sign-in form itself has NOT been looked at in a browser.
 - Keys for programs (roles, shown once, hashed), an API reference with an OpenAPI file whose every route is checked, signed webhooks, a refused stale save, a sweep of old filled files. All with tests.
-- Hand-offs, library only: for signature (through a service object the builder writes), by email, to a folder or storage, each needing a named approver and logged; signer names on signing places; a merged PDF pack; a proposer of the builder's own (any model). Tests in `tests/handoff.test.ts`. No adapter for a named signing service exists.
+- Hand-offs, library only: for signature (through a service object the builder writes), by email, to a folder or storage, each needing a person's yes made for that file and that destination, refused if the same file already went there, and logged; signer names on signing places; a merged PDF pack; a proposer of the builder's own (any model). Tests in `tests/handoff.test.ts`. No adapter for a named signing service exists.
 - The container image is proven in CI (job `docker`, run 44944180556): it builds, fills the example forms to Word and PDF inside the container, and refuses to listen with no account.
 - Seven industry packs of made-up forms and records (healthcare administration, HR, finance, legal, customer service, education and public services, personal): 20 forms, each filled in a test, with a gallery page written from the packs themselves (`docs/PACKS.md`).
 - Word extras, each with a test: value formats, repeating rows and blocks, tick boxes, pictures, footnotes, Word's own fields, tracked changes, nested clauses.

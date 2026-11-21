@@ -1,0 +1,147 @@
+{
+  "id": "loan-agreement",
+  "name": "Loan agreement",
+  "fileName": "loan-agreement.docx",
+  "fileHash": "c4f285beaab6a5370503fc425ea3c490a597417a6aba06da18eccb093d92d59c",
+  "blanks": [
+    {
+      "id": "b1",
+      "token": "This agreement is made on <date>",
+      "part": "<date>",
+      "label": "date",
+      "line": "This agreement is made on <date> between Example Tool Library",
+      "trailingWords": "between Example Tool Library"
+    },
+    {
+      "id": "b2",
+      "token": "between Example Tool Library (\"the Library\") and <borrower name>",
+      "part": "<borrower name>",
+      "label": "borrower name",
+      "line": "Example Tool Library (\"the Library\") and <borrower name> of <borrower address> (\"the",
+      "trailingWords": "of <borrower address>"
+    },
+    {
+      "id": "b3",
+      "token": "of <borrower address>",
+      "part": "<borrower address>",
+      "label": "borrower address",
+      "line": "(\"the Library\") and <borrower name> of <borrower address> (\"the Borrower\")."
+    },
+    {
+      "id": "b4",
+      "token": "1. Item. The Library lends the Borrower the following item: {item_description}",
+      "part": "{item_description}",
+      "label": "item description",
+      "line": "lends the Borrower the following item: {item_description} ."
+    },
+    {
+      "id": "b5",
+      "token": "2. Term. The loan runs for ____",
+      "part": "____",
+      "label": "2. Term. The loan runs for",
+      "line": "2. Term. The loan runs for ____ days from the date",
+      "trailingWords": "days from the date above"
+    },
+    {
+      "id": "b6",
+      "token": "3. Deposit. The Borrower pays a refundable deposit of $______",
+      "part": "______",
+      "label": "3. Deposit. The Borrower pays a refundable deposit of $",
+      "line": "pays a refundable deposit of $ ______ before taking the item.",
+      "leadingMark": "$",
+      "trailingWords": "before taking the item"
+    },
+    {
+      "id": "b7",
+      "token": "Late return. If the item comes back after the term ends, the Borrower pays [      ]",
+      "part": "[      ]",
+      "label": "Late return. If the item comes back after the term ends, the Borrower pays",
+      "line": "the term ends, the Borrower pays [      ] for each day it",
+      "trailingWords": "for each day it is late",
+      "clause": "late_fee"
+    },
+    {
+      "id": "b8",
+      "token": "Signed for the Library: ______________",
+      "part": "______________",
+      "label": "Signed for the Library",
+      "line": "Signed for the Library: ______________ Signed by the Borrower:",
+      "trailingWords": "Signed by the Borrower"
+    },
+    {
+      "id": "b9",
+      "token": "Signed by the Borrower: ______________",
+      "part": "______________",
+      "label": "Signed by the Borrower",
+      "line": "Library: ______________ Signed by the Borrower: ______________"
+    }
+  ],
+  "clauses": [
+    "late_fee",
+    "power_tool_safety"
+  ],
+  "map": {
+    "b1": {
+      "fill": "today"
+    },
+    "b2": {
+      "fill": "record",
+      "field": "full_name"
+    },
+    "b3": {
+      "fill": "record",
+      "field": "street_address"
+    },
+    "b4": {
+      "fill": "record",
+      "field": "item_description"
+    },
+    "b5": {
+      "fill": "record",
+      "field": "loan_days"
+    },
+    "b6": {
+      "fill": "record",
+      "field": "deposit"
+    },
+    "b8": {
+      "fill": "signing"
+    },
+    "b9": {
+      "fill": "signing"
+    },
+    "b7": {
+      "fill": "record",
+      "field": "late_fee_per_day"
+    }
+  },
+  "rules": [
+    {
+      "clauseId": "late_fee",
+      "describedAs": "a late fee is set for this loan",
+      "when": [
+        {
+          "field": "late_fee_per_day",
+          "op": "exists"
+        }
+      ]
+    },
+    {
+      "clauseId": "power_tool_safety",
+      "describedAs": "the item is powered",
+      "when": [
+        {
+          "field": "item_powered",
+          "op": "equals",
+          "value": "yes"
+        }
+      ]
+    }
+  ],
+  "proposedBy": null,
+  "confirmedAt": "2026-11-21T22:10:04.319Z",
+  "createdAt": "2026-11-21T22:10:04.301Z",
+  "rev": 2,
+  "changedBy": "Ada Example",
+  "confirmedBy": "Ada Example"
+}

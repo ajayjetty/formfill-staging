@@ -4,6 +4,13 @@
 
 First cut of FormFill as a tool of its own.
 
+**Changed by the quality audit of 2026-11-21** (see `QUALITY-AUDIT.md`)
+- A hand-off takes only an `approval` made with `approve(who, file, destination)`; the name-only `approvedBy` is gone. Every hand-off needs a `ledger`, and the same file cannot go to the same place twice.
+- Removing a form moves it aside; `restore` brings it back.
+- `docxToPdf` throws `PdfFailed` when a converter is set up and fails. Null now means only that none is set up.
+- A stored form is checked when it is read back; a typed value over the limit is refused, not cut.
+- The log lists what changed in a map, records each model call, and carries a request id for changes made through the web server.
+
 **Proven by tests**
 - Reads a Word form and finds its blanks from the layout: underscores, boxes, names in brackets or braces, empty table cells beside a label. Body, headers and footers.
 - Proposes a map with a stand-in matcher (no key). A person confirms it once; a fill is refused until then, after any change, and for any file that is not the one confirmed.
