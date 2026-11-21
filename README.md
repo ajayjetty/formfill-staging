@@ -197,7 +197,12 @@ A PDF is made by a Word engine, so the form keeps its layout. Install [LibreOffi
 - **Applications and intake forms.** A form with a table of labelled cells, filled from what you already hold.
 - **Anything you must be able to stand behind.** The report shows a reviewer where every value came from before the form goes out.
 
+Worked examples for letters, contracts and applications: [docs/USE-CASES.md](docs/USE-CASES.md). How blanks are found, style by style: [docs/HOW-BLANKS-ARE-FOUND.md](docs/HOW-BLANKS-ARE-FOUND.md). Where this is going: [ROADMAP.md](ROADMAP.md).
+
 ## For builders
+
+More, with a runnable example: [docs/FOR-BUILDERS.md](docs/FOR-BUILDERS.md).
+
 
 - A TypeScript library with one runtime dependency for Word files, and an optional model call.
 - Forms and maps are plain JSON; record sources are functions that return rows. Wire it into your own app, queue or script.
@@ -206,11 +211,15 @@ A PDF is made by a Word engine, so the form keeps its layout. Install [LibreOffi
 
 ## For startups
 
+More, with a runnable example: [docs/FOR-STARTUPS.md](docs/FOR-STARTUPS.md).
+
 - Give your users "upload your own form" without building a template designer. Their Word file is the template.
 - The model is asked once per form, not once per document, and never sees record values.
 - The report is a ready-made answer to "why does this document say that?".
 
 ## For enterprises
+
+More, with a runnable example: [docs/FOR-ENTERPRISES.md](docs/FOR-ENTERPRISES.md).
 
 - Runs on your own machines. Records are read where they are and are not sent anywhere by a fill.
 - Deterministic after the map is confirmed: the same form, map and record give the same document.

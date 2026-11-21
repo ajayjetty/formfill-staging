@@ -32,3 +32,11 @@ test("docs/USE-CASES.md: every command runs, and the three walk-throughs make th
   assert.equal(r.files.filter((f) => f.endsWith(".report.md")).length, 7);
   assert.match(r.lastOut, /1 blank had nothing in the record/);
 });
+
+for (const [who, expects] of [["builders", /problems: 0/], ["startups", /found 12 blanks[\s\S]*still to settle before a yes: 0[\s\S]*Filled 11 blanks/], ["enterprises", /2 of 3 ready to send/]] as const) {
+  test(`docs/FOR-${who.toUpperCase()}.md: its example runs and says what the page says`, { timeout: 60_000 }, () => {
+    const out = execFileSync("node", ["--import", "tsx", `examples/for-${who}.ts`], { env: { ...process.env, NODE_NO_WARNINGS: "1" }, encoding: "utf8" });
+    assert.match(out, expects);
+    assert.match(readFileSync(`docs/FOR-${who.toUpperCase()}.md`, "utf8"), new RegExp(`examples/for-${who}\\.ts`));
+  });
+}

@@ -35,9 +35,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 10 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 14).
+- Ticked: 11 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15).
 - Waiting on the owner (or blocked behind an owner task) before this point: 10, 11, 12, 13.
-- Next task for a build session: 15. Add `docs/FOR-BUILDERS.md`, `docs/FOR-STARTUPS.md`, `docs/FOR-ENTERPRISES.md`.
+- Next task for a build session: 16. Draft launch post in the owner's voice at `docs/blog/launch-post.md` (not published).
 
 ## Rules for whoever continues
 
