@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** FormFill as a command. Run `formfill help`. */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { config } from "./config.js";
 import { checkFile, confirmMap, fillForm, mapProblems, setLinks, setRules } from "./form.js";
@@ -24,12 +24,13 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill link <form> <blank> <target>         Set one link by hand. Target: a field name, @today, @hand, @sign, @ignore, or =fixed text
                                                 With a field, add --as date:long | date:short | date:iso | money:USD | number:2 | upper | lower
                                                 For a tick box: <field> --tick Monthly (ticked when the field is Monthly)
+                                                For a picture: <field> --picture 40 (width in mm); give fill --pictures <folder>
   formfill rule <form> <clause> <field> <op> [value] [--why "text"]
                                                 Include an optional clause when the rule holds.
                                                 op: equals, notEquals, greaterThan, lessThan, exists, missing
   formfill rule <form> <clause> --clear         Remove the rules for a clause
   formfill confirm <form> [<records>]           Say yes to the map as shown. Needed once before filling
-  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB]
+  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB] [--pictures folder]
                                                 Fill the form. No model is called
   formfill web [--port N]                       Open the small web screen on this machine
 
@@ -42,7 +43,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -72,7 +73,7 @@ async function loadRecords(file: string | undefined, f: Args["flags"]): Promise<
 }
 
 const linkSaid = (l: Link | undefined): string =>
-  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : "left for signing";
+  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "image" ? `a picture named in "${l.field}", ${l.widthMm ?? 40} mm wide` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : "left for signing";
 
 function show(form: Form): string {
   const lines = [
@@ -160,6 +161,15 @@ async function main(): Promise<void> {
     const target = t.join(" ");
     if (!blank || !target) throw new Error("formfill link <form> <blank> <field | @today | @hand | @sign | @ignore | =fixed text>");
     const link: Link = target === "@today" ? { fill: "today" } : target === "@hand" ? { fill: "by_hand" } : target === "@sign" ? { fill: "signing" } : target === "@ignore" ? { fill: "ignore" } : target.startsWith("=") ? { fill: "fixed", value: target.slice(1) } : { fill: "record", field: target };
+    if (a.flags.picture !== undefined) {
+      if (link.fill !== "record") throw new Error("--picture goes with a field: formfill link <form> <blank> <field> --picture [width in mm]");
+      const pic: Link = { fill: "image", field: link.field, ...(Number(str(a.flags.picture)) ? { widthMm: Number(str(a.flags.picture)) } : {}) };
+      const done = setLinks(form, { [blank]: pic });
+      if (done.refused.length) throw new Error(done.refused.join("; "));
+      await store.save(done.form);
+      console.log(`${blank}: ${linkSaid(pic)}. The map needs confirming again.`);
+      return;
+    }
     if (a.flags.tick !== undefined) {
       if (link.fill !== "record") throw new Error("--tick goes with a field: formfill link <form> <blank> <field> --tick [value]");
       const tick: Link = { fill: "tick", field: link.field, ...(str(a.flags.tick) ? { equals: str(a.flags.tick)! } : {}) };
@@ -207,11 +217,16 @@ async function main(): Promise<void> {
     const where = str(a.flags.where);
     const picks = a.flags.all ? set.records.map((_, i) => i)
       : [where ? pickRecord(set, { field: where.split("=")[0], equals: where.split("=").slice(1).join("=") }).index : pickRecord(set, (Number(str(a.flags.row)) || 1) - 1).index];
+    const pictures: Record<string, Buffer> = {};
+    if (str(a.flags.pictures)) {
+      const dir = resolve(str(a.flags.pictures)!);
+      for (const name of await readdir(dir)) if (/\.(png|jpe?g)$/i.test(name)) pictures[name] = await readFile(join(dir, name));
+    }
     const outDir = resolve(str(a.flags.out) ?? join(c.dataDir, "forms", form.id, "out"));
     await mkdir(outDir, { recursive: true });
     let problems = 0;
     for (const i of picks) {
-      const { docx, report } = fillForm({ form, file, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview, dateLocale: str(a.flags["date-locale"]) });
+      const { docx, report } = fillForm({ form, file, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview, pictures, dateLocale: str(a.flags["date-locale"]) });
       const base = join(outDir, `${form.id}-${set.where(i).replace(/[^\w]+/g, "-")}`);
       await writeFile(`${base}.docx`, docx);
       await writeFile(`${base}.report.md`, reportMarkdown(report));

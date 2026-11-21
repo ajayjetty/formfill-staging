@@ -45,5 +45,14 @@ test(`PDF: the three filled example forms convert with a real engine (${engine ?
       compared++;
     }
   }
+  // A form with a picture set into it must still be a file the engine opens and converts.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const { docx: makeDocx, p } = await import("../examples/make-forms.js");
+  const signedFile = makeDocx(p("Signed: ____________") + p("Name: ____"));
+  const signedForm = confirmMap(setLinks(newForm(signedFile, "Signed"), { b1: { fill: "image", field: "sig" }, b2: { fill: "record", field: "name" } }).form);
+  const signed = fillForm({ form: signedForm, file: signedFile, record: { sig: "s.png", name: "Ada Example" }, recordFrom: "x", pictures: { "s.png": png } });
+  const signedPdf = await docxToPdf(signed.docx, "signed.docx");
+  assert.ok(signedPdf && signedPdf.subarray(0, 5).toString("latin1") === "%PDF-", "a form with a picture converts");
+  if (hasPdfToText) { writeFileSync("examples/out/signed.pdf", signedPdf); assert.match(execFileSync("pdftotext", ["examples/out/signed.pdf", "-"], { encoding: "utf8" }), /Name: Ada Example/); }
   console.log(`# PDF text compared with Word text for ${compared} of ${EXAMPLE_FORMS.length} forms${hasPdfToText ? "" : " (pdftotext is not installed here)"}`);
 });

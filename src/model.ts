@@ -35,6 +35,8 @@ export type Link =
   | { fill: "record"; field: string; format?: Format }
   /** A tick box: "[ ]" becomes "[x]" when the field equals `equals` (case aside), or, with no `equals`, when it says yes, true, x or 1. */
   | { fill: "tick"; field: string; equals?: string }
+  /** A picture (a signature, a logo) set where the blank stood. The field holds a picture's name, or a data URI. Width in millimetres; default 40. */
+  | { fill: "image"; field: string; widthMm?: number }
   /** The date of the fill. */
   | { fill: "today" }
   /** The same text every time. */

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { checkFile, confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLinks, setRules } from "../src/form.js";
 import { proposeStandIn } from "../src/propose.js";
 import { formatValue, parseFormat } from "../src/format.js";
+import { readPicture } from "../src/image.js";
+import PizZip from "pizzip";
 import { fromCsvFile } from "../src/records.js";
 import { reportMarkdown } from "../src/report.js";
 import { letterheadParts, textOf, xmlToText } from "../src/docx.js";
@@ -300,4 +302,32 @@ test("tick boxes: ticked by rule, left unticked when the rule is not met, flagge
   assert.equal(b.report.rows.filter((r) => r.state === "missing").length, 2, "an empty field never unticks a box quietly");
   const wrong = confirmMap(setLinks(form, { b4: { fill: "tick", field: "plan" } }).form);
   assert.equal(fillForm({ form: wrong, file, record: { plan: "yes", newsletter: "no" }, recordFrom: "x" }).report.rows.find((r) => r.blank === "b4")!.state, "not_placed");
+});
+
+test("a picture is set where its blank stood: the file holds it, the report says which, and a missing one is flagged", () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  assert.deepEqual([readPicture(png)?.kind, readPicture(png)?.width, readPicture(png)?.height], ["png", 1, 1]);
+  assert.equal(readPicture(Buffer.from("not a picture")), null);
+  const file = docx(p("Signed: ____________") + p("Stamp: [   ]") + p("Name: ____"));
+  let form = newForm(file, "Signed");
+  assert.equal(setLinks(form, { b1: { fill: "image", field: "signature", widthMm: 900 } }).refused.length, 1);
+  form = confirmMap(setLinks(form, { b1: { fill: "image", field: "signature", widthMm: 50 }, b2: { fill: "image", field: "stamp" }, b3: { fill: "record", field: "name" } }).form);
+  const { docx: out, report } = fillForm({ form, file, record: { signature: "ada-signature.png", stamp: `data:image/png;base64,${png.toString("base64")}`, name: "Ada" }, recordFrom: "x", pictures: { "ada-signature.png": png } });
+  const zip = new PizZip(out);
+  assert.ok(zip.file("word/media/formfill1.png") && zip.file("word/media/formfill2.png"));
+  assert.ok(zip.file("word/media/formfill1.png")!.asNodeBuffer().equals(png));
+  const xml = zip.file("word/document.xml")!.asText();
+  assert.equal((xml.match(/<w:drawing>/g) ?? []).length, 2);
+  assert.match(xml, /<wp:extent cx="1800000" cy="1800000"\/>/, "50 mm wide, height in proportion");
+  assert.match(zip.file("word/_rels/document.xml.rels")!.asText(), /rIdFormFill1.*media\/formfill1\.png/);
+  assert.match(zip.file("[Content_Types].xml")!.asText(), /Extension="png"/);
+  assert.equal(textOf(out).trim(), "Signed: \nStamp: \nName: Ada");
+  assert.doesNotMatch(xml, /FORMFILL-PICTURE/);
+  assert.equal(report.problems, 0);
+  assert.equal(report.stillBlankOnPage, 0);
+  assert.equal(report.rows.find((r) => r.blank === "b1")!.value, "[picture, 50 mm wide]");
+
+  const lost = fillForm({ form, file, record: { signature: "someone-else.png", stamp: "", name: "Ada" }, recordFrom: "x", pictures: { "ada-signature.png": png } });
+  assert.match(textOf(lost.docx), /Signed: _{5,}/, "a picture that was not supplied leaves the blank standing");
+  assert.deepEqual(lost.report.rows.slice(0, 2).map((r) => r.state).sort(), ["missing", "not_placed"]);
 });

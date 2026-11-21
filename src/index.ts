@@ -13,3 +13,4 @@ export * as docx from "./docx.js";
 export { runDemo } from "./demo.js";
 export { formatValue, parseFormat, asFormat, type Format } from "./format.js";
 export { findRepeats, expandRepeats, type Repeat } from "./repeat.js";
+export { readPicture, pictureFromDataUri, type Picture } from "./image.js";

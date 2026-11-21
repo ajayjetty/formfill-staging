@@ -13,6 +13,8 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 
 ## Things that can surprise you
 
+- **Pictures** (signatures, logos) go into body blanks only, as PNG or JPEG, at a set width. The web screen cannot supply them yet: use `fill --pictures <folder>` or the library. The result is checked by its structure and by a LibreOffice conversion in CI; nobody has looked at one in Word.
+- **Tick boxes** are set from the command (`--tick`) or the library; the web screen shows such a link but cannot create one yet.
 - **Repeating parts take their values from the list's items by name**, not from the map, so they are not formatted and have no per-value line in the report (the report says how many were written and from which field). A blank that sits straight under a repeating table and is named only by the line above it may not be found again after the table has grown; give it words of its own.
 - **Two blanks that read the same** ("Days: ____" on two lines with nothing else to tell them apart) cannot be confirmed. Give each different words beside it and upload again.
 - **In a table, only the empty cell straight after a cell with text is a blank.** A second empty cell in the same row is taken as a spacer, so a row with one label and two value cells gives one blank. An unfilled cell prints a line of underscores; mark a cell "not a blank" to keep it empty.

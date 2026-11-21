@@ -11,6 +11,7 @@ import { decideClauses, type ClauseRule } from "./clauses.js";
 import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, letterheadParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { asFormat, formatSaid, formatValue } from "./format.js";
+import { pictureFromDataUri, placePictures, readPicture, type Picture } from "./image.js";
 import { expandRepeats, findRepeats, withoutRepeats, type Repeat } from "./repeat.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
 
@@ -135,7 +136,7 @@ export function newForm(file: Buffer, name: string, fileName = "form.docx"): For
   return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
-const LINK_KINDS = ["record", "tick", "today", "fixed", "by_hand", "signing", "ignore"];
+const LINK_KINDS = ["record", "tick", "image", "today", "fixed", "by_hand", "signing", "ignore"];
 
 /** A link as given by a person, a file or a model, checked. Null for anything that is not one. */
 export function asLink(v: unknown): Link | null {
@@ -149,6 +150,12 @@ export function asLink(v: unknown): Link | null {
     return format ? { fill: "record", field: o.field.trim(), format } : null;
   }
   if (o.fill === "tick") return typeof o.field === "string" && o.field.trim() ? { fill: "tick", field: o.field.trim(), ...(typeof o.equals === "string" && o.equals.trim() ? { equals: o.equals.trim() } : {}) } : null;
+  if (o.fill === "image") {
+    if (typeof o.field !== "string" || !o.field.trim()) return null;
+    const w = o.widthMm === undefined ? undefined : Number(o.widthMm);
+    if (w !== undefined && !(w >= 5 && w <= 200)) return null;
+    return { fill: "image", field: o.field.trim(), ...(w ? { widthMm: w } : {}) };
+  }
   if (o.fill === "fixed") return typeof o.value === "string" && o.value.trim() ? { fill: "fixed", value: o.value } : null;
   return { fill: o.fill } as Link;
 }
@@ -167,7 +174,7 @@ export function setLinks(form: Form, links: Record<string, unknown>, fields?: re
     if (raw === null) { delete map[blankId]; continue; }
     const link = asLink(raw);
     if (!link) { refused.push(`${blank.label}: not a link (${JSON.stringify(raw)})`); continue; }
-    if ((link.fill === "record" || link.fill === "tick") && fields && !fields.includes(link.field)) { refused.push(`${blank.label}: the records have no field "${link.field}"`); continue; }
+    if ((link.fill === "record" || link.fill === "tick" || link.fill === "image") && fields && !fields.includes(link.field)) { refused.push(`${blank.label}: the records have no field "${link.field}"`); continue; }
     map[blankId] = link;
   }
   const changed = JSON.stringify(map) !== JSON.stringify(form.map);
@@ -185,7 +192,7 @@ export function mapProblems(form: Form, fields?: readonly string[]): string[] {
   for (const b of form.blanks) {
     const link = form.map[b.id];
     if (!link) out.push(`"${b.label}" (${b.line}) is not linked. Link it to a field, or mark it by hand or for signing.`);
-    else if ((link.fill === "record" || link.fill === "tick") && fields && !fields.includes(link.field)) out.push(`"${b.label}" is linked to "${link.field}", which the records do not have.`);
+    else if ((link.fill === "record" || link.fill === "tick" || link.fill === "image") && fields && !fields.includes(link.field)) out.push(`"${b.label}" is linked to "${link.field}", which the records do not have.`);
   }
   for (const b of form.blanks) if (b.ambiguous) out.push(`"${b.label}" (${b.line}) reads the same as another place on the form, so it cannot be told apart. Give it different words beside it in the Word file and upload it again.`);
   for (const r of form.repeats ?? []) if (fields && !fields.includes(r.list)) out.push(`The form repeats a ${r.kind} for each item of "${r.list}", which the records do not have.`);
@@ -244,6 +251,8 @@ export type FillInput = {
   today?: Date;
   /** How that date is written. Default "en-US": "November 20, 2026". */
   dateLocale?: string;
+  /** Pictures a record may name (a signature, a logo), by the name the record uses: "ada-signature.png". PNG or JPEG bytes. */
+  pictures?: Record<string, Buffer>;
 };
 
 export type Filled = { docx: Buffer; report: FillReport };
@@ -283,6 +292,7 @@ export function fillForm(input: FillInput): Filled {
   const naming: Record<string, BlankNaming> = {};
   const pending = new Map<string, ReportRow>();
   const cleared = new Set<string>();
+  const pictureMarks: Record<string, { picture: Picture; widthMm: number }> = {};
   /** Values for header and footer parts, by the part's name in the file. */
   const partValues: Record<string, Record<string, string>> = {};
   const rows: ReportRow[] = form.blanks.map((b) => {
@@ -292,6 +302,22 @@ export function fillForm(input: FillInput): Filled {
     if (!link) return { ...base, state: "not_linked", value: null, source: "No link in the map.", problem: true };
     if (link.fill === "by_hand") return { ...base, state: "left", value: null, source: "Left to be written in by hand.", problem: false };
     if (link.fill === "signing") return { ...base, state: "left", value: null, source: "Left empty for signing.", problem: false };
+    if (link.fill === "image") {
+      const named = String(record[link.field] ?? "").trim();
+      const from = `${input.recordFrom}, field "${link.field}"`;
+      if (!named) return { ...base, state: "missing", value: null, source: `${from} is empty.`, problem: true };
+      if (b.where) return { ...base, state: "not_placed", value: null, source: from, note: "Not written: a picture can go in the body only, not a header or footer.", problem: true };
+      const picture = pictureFromDataUri(named) ?? (input.pictures?.[named] ? readPicture(input.pictures[named]) : null);
+      const shown = named.startsWith("data:") ? "a picture held in the record" : `"${named.slice(0, 60)}"`;
+      if (!picture) return { ...base, state: "not_placed", value: null, source: from, note: `Not written: ${shown} is not a PNG or JPEG picture that was supplied.`, problem: true };
+      const widthMm = link.widthMm ?? 40;
+      const mark = `@@FORMFILL-PICTURE-${Object.keys(pictureMarks).length + 1}@@`;
+      pictureMarks[mark] = { picture, widthMm };
+      const row: ReportRow = { ...base, state: "filled", value: `[picture, ${widthMm} mm wide]`, source: `${from}: ${shown}`, problem: false };
+      values[b.token] = mark; naming[b.token] = { part: b.part };
+      pending.set(b.id, row);
+      return row;
+    }
     if (link.fill === "tick") {
       const has = String(record[link.field] ?? "").trim();
       const from = `${input.recordFrom}, field "${link.field}"`;
@@ -328,6 +354,7 @@ export function fillForm(input: FillInput): Filled {
   const expanded = form.repeats?.length ? expandRepeats(bodyXml(prepared), record) : null;
   const result = fillDocx(expanded ? withBodyXml(prepared, expanded.xml) : prepared, values, include, form.blanks.filter((b) => !b.where).map((b) => b.token), undefined, naming);
   let filledFile = cleared.size ? withoutClearedMarks(result.buffer) : result.buffer;
+  if (Object.keys(pictureMarks).length) filledFile = placePictures(filledFile, pictureMarks).buffer;
   const filledIn: Record<string, string[]> = {};
   for (const [part, vals] of Object.entries(partValues)) {
     const partNaming = Object.fromEntries(form.blanks.filter((b) => b.where?.includes(part) && vals[b.token] !== undefined).map((b) => [b.token, { part: b.part }]));
