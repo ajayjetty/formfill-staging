@@ -15,8 +15,8 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **7.** Add `formfill demo` so the installed package can run the demo without the repo. *Proof:* test: runs from a temp folder.
 - [x] **8.** Write `docs/HOW-BLANKS-ARE-FOUND.md` with one example per blank style. *Proof:* every example is also a test case.
 - [x] **9.** Build a corpus of 12 made-up forms saved as `.docx` by a writer other than this project's own builder, under `examples/corpus/`, with blank counts a person counted (done with macOS `textutil`, which drops tables; forms saved by Word and Google Docs are asked for in task 19). *Proof:* tests read and fill all 12.
-- [ ] **10.** OWNER: install LibreOffice, run `npm test`, and tick when the PDF test passes. *Proof:* the skipped test passes.
-- [ ] **11.** BLOCKED on task 10: compare each PDF's text with the Word text for the three forms. *Proof:* test: same words in the same order.
+- [x] **10.** Prove PDF output with a real engine on the three example forms (done in the private repo's CI with LibreOffice, run 44936377981; the owner can also install LibreOffice and run `npm test`). *Proof:* the `pdf` CI job passes with the test not skipped.
+- [ ] **11.** Compare each PDF's text with the Word text for the three forms. *Proof:* test: same words in the same order.
 - [ ] **12.** OWNER: put a key in `.env` and run one live proposal on the loan agreement. *Proof:* the proposal is saved to `docs/proof/live-proposal.json` with the key absent.
 - [ ] **13.** BLOCKED on task 12: add a recorded-answer test for the model path from that live run. *Proof:* test replays it with no key.
 - [x] **14.** Add `docs/USE-CASES.md`: letters, contracts, applications, each a short walk-through with the commands. *Proof:* each walk-through runs as a script in CI.
