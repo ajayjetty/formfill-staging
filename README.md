@@ -1,0 +1,244 @@
+# FormFill
+
+**Fill your own forms from your own records.**
+
+You upload a Word form you already use: a letter, a contract, an application. FormFill finds the blanks from the layout. A model proposes which field each blank wants, and you confirm that map once. After that the form is filled from your records with no model call, optional clauses are switched by plain rules, and every filled form comes with a report: each blank, what went in, and where the value came from.
+
+- Output: Word (`.docx`), and PDF when a converter is set up.
+- Records: CSV, JSON, an API call, or a database.
+- Use it as a library, a command, or a small web screen.
+- MIT licence. Runs on your machine. The demo needs no key.
+
+**Known limit: Word forms only.** A PDF form or an old `.doc` file cannot be filled. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for the full list.
+
+## Quick start
+
+Needs Node 22 or later.
+
+```bash
+sh setup.sh
+```
+
+That installs, builds, and runs the demo: three made-up forms filled from a made-up CSV, with a report for each. The filled files land in `examples/out/`.
+
+Then open the web screen:
+
+```bash
+npm run web
+```
+
+It listens on `http://127.0.0.1:4173`, on this machine only.
+
+## A walk-through
+
+The example is a made-up tool library. Its loan agreement ([examples/forms/loan-agreement.docx](examples/forms/loan-agreement.docx)) reads like this:
+
+```text
+This agreement is made on <date> between Example Tool Library ("the Library")
+and <borrower name> of <borrower address> ("the Borrower").
+1. Item. The Library lends the Borrower the following item: {item_description}.
+2. Term. The loan runs for ____ days from the date above.
+3. Deposit. The Borrower pays a refundable deposit of $______ before taking the item.
+[[clause:late_fee]]
+Late return. If the item comes back after the term ends, the Borrower pays [      ] for each day it is late.
+[[/clause]]
+[[clause:power_tool_safety]]Powered equipment. The Borrower confirms ...[[/clause]]
+Signed for the Library: ______________    Signed by the Borrower: ______________
+```
+
+Its records are a CSV ([examples/records/members.csv](examples/records/members.csv)) with columns such as `full_name`, `street_address`, `loan_days`, `deposit`, `late_fee_per_day` and `item_powered`.
+
+**1. Read the form.** No model is involved. Nine blanks are found, and two optional clauses.
+
+```bash
+npm run cli -- add examples/forms/loan-agreement.docx --name "Loan agreement"
+```
+
+**2. Propose the map.** With no key, the stand-in proposer compares the words beside each blank with your column names. With your key, a model reads the blanks and the column names (never the rows).
+
+```bash
+npm run cli -- propose loan-agreement examples/records/members.csv
+```
+
+Each blank is shown with the line it stands on and what it would be filled from. Here the stand-in links eight of nine and leaves the late fee unlinked.
+
+**3. Correct and confirm.** Link what was missed, set the clause rules, and say yes.
+
+```bash
+npm run cli -- link loan-agreement b7 late_fee_per_day
+```
+
+```bash
+npm run cli -- rule loan-agreement late_fee late_fee_per_day exists --why "a late fee is set for this loan"
+```
+
+```bash
+npm run cli -- rule loan-agreement power_tool_safety item_powered equals yes --why "the item is powered"
+```
+
+```bash
+npm run cli -- confirm loan-agreement examples/records/members.csv
+```
+
+A map cannot be confirmed while any blank is unlinked. Changing a link or a rule later clears the yes, so a changed map is always confirmed again.
+
+**4. Fill.** No model call from here on.
+
+```bash
+npm run cli -- fill loan-agreement examples/records/members.csv --all
+```
+
+For the second record the filled agreement reads:
+
+```text
+This agreement is made on November 20, 2026 between Example Tool Library ("the Library")
+and Carlos Sample & Sons of 9 Demo Street ("the Borrower").
+1. Item. The Library lends the Borrower the following item: Cordless drill with two batteries.
+2. Term. The loan runs for 7 days from the date above.
+3. Deposit. The Borrower pays a refundable deposit of $50.00 before taking the item.
+Powered equipment. The Borrower confirms ...
+Signed for the Library: ______________    Signed by the Borrower: ______________
+```
+
+The late fee clause is gone because that record has no late fee. The safety clause is in because the item is powered. The signature lines are left alone.
+
+**5. Read the report.** It comes as Markdown and JSON beside every filled file. Anything that needs a look is listed first.
+
+| Blank | Status | What went in | Where it came from |
+|---|---|---|---|
+| Signed for the Library | Left on purpose | | Left empty for signing. |
+| borrower name | Filled | Carlos Sample & Sons | members.csv, row 3, field "full_name" |
+| 3. Deposit. ... deposit of $ | Filled | 50.00 | members.csv, row 3, field "deposit" (shortened: the form prints "$" itself) |
+| Late return. ... the Borrower pays | Clause left out | | The clause "late_fee" was left out. |
+
+| Clause | In the form? | Why |
+|---|---|---|
+| late_fee | Out | Rule not met: a late fee is set for this loan |
+| power_tool_safety | In | Rule met: the item is powered |
+
+For the third record `item_powered` is empty. The rule cannot be decided, so the clause is kept in, flagged, and the report says "Not ready to send". An empty field is never quietly read as a no.
+
+## How blanks are found
+
+By how the form prints them, never by reading its words:
+
+- three or more underscores: `________`
+- square brackets or round brackets holding only spaces: `[   ]`, `(     )`
+- a name in angle brackets or braces: `<date>`, `<<city>>`, `{client}`, `{{start_date}}`
+- an empty table cell to the right of a cell with text in it
+
+Each blank is one place. Two blanks on one line are two blanks. Word often splits a blank across several runs of text; FormFill handles that, and writes each value into the blank's own letters so the rest of the line keeps its formatting.
+
+A blank with no value is **left standing** on the page. A blank still showing is the correct failure; an empty space that looks finished is not.
+
+## Optional clauses
+
+Mark a clause in the Word file itself, on its own lines or inside one line:
+
+```text
+[[clause:late_fee]]
+Late return. The Borrower pays ...
+[[/clause]]
+```
+
+Then give it a rule over the record. Operators: `equals`, `notEquals`, `greaterThan`, `lessThan`, `exists`, `missing`. All conditions of one rule must hold. A clause with no rule is always in. The markers never appear in a filled form. A clause that is opened and never closed is an error, not a guess.
+
+## Records
+
+| Source | Library | Command |
+|---|---|---|
+| CSV file | `fromCsvFile(path)` | `records.csv` |
+| JSON file | `fromJsonFile(path, "data.items")` | `records.json --path data.items` |
+| API call | `fromApi({ url, headers, path })` | `--api https://... --path data.items --auth-env NAME` |
+| SQLite | `fromSqlite(file, sql, { key })` | `--sqlite file.db --sql "select ..." --key id` |
+| Any other database | `fromQuery(() => yourDriver.query(...), { source, key })` | library only |
+
+Every source says where each record sits ("row 3", "id 41"), and the report repeats it beside every value.
+
+## As a library
+
+```ts
+import { readFile, writeFile } from "node:fs/promises";
+import { newForm, proposeMap, setLinks, confirmMap, fillForm, fromCsvFile, reportMarkdown } from "formfill";
+
+const file = await readFile("loan-agreement.docx");
+const records = await fromCsvFile("members.csv");
+
+let form = newForm(file, "Loan agreement");              // finds the blanks, no model
+const proposal = await proposeMap(form, records.fields); // stand-in, or a model on your key
+form = setLinks(form, proposal.links, records.fields).form;
+// Show form.blanks and form.map to a person. On their yes:
+form = confirmMap(form, records.fields);
+
+const { docx, report } = fillForm({ form, file, record: records.records[0], recordFrom: `${records.source}, ${records.where(0)}` });
+await writeFile("filled.docx", docx);
+await writeFile("filled.report.md", reportMarkdown(report));
+```
+
+`form` is plain JSON. Keep it wherever you keep things. The lower-level Word engine is exported as `docx` for anyone who wants to work on the file directly.
+
+## The model, and your key
+
+The only step that asks a model anything is the proposal of the map, and its answer is only ever a proposal that a person confirms.
+
+- **Stand-in mode** (the default with no key): a word matcher. No key, no network. Good for the demo and the tests.
+- **Your own key**: copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. That file is the one place a key goes. The model is sent the form's blanks (their labels and the lines they stand on) and the column names of your records. It is never sent a record's values.
+
+Filling never calls a model, with or without a key.
+
+## PDF
+
+A PDF is made by a Word engine, so the form keeps its layout. Install [LibreOffice](https://www.libreoffice.org/), or point `GOTENBERG_URL` at a [Gotenberg](https://gotenberg.dev/) service, then add `--pdf` to `fill` or tick the box on the web screen. With neither set up, FormFill says so and makes no PDF.
+
+## Use cases
+
+- **Letters from a list.** Welcome letters, renewal notices, reference letters: one form, one row per person.
+- **Contracts with optional parts.** A loan, hire or service agreement where some clauses apply only to some records.
+- **Applications and intake forms.** A form with a table of labelled cells, filled from what you already hold.
+- **Anything you must be able to stand behind.** The report shows a reviewer where every value came from before the form goes out.
+
+## For builders
+
+- A TypeScript library with one runtime dependency for Word files, and an optional model call.
+- Forms and maps are plain JSON; record sources are functions that return rows. Wire it into your own app, queue or script.
+- The pieces are separate and pure: reading (`readBlanks`), proposing (`proposeMap`), filling (`fillForm`), clause rules (`decideClauses`), the report (`buildReport`).
+- Tests run with no key and no network: `npm test`.
+
+## For startups
+
+- Give your users "upload your own form" without building a template designer. Their Word file is the template.
+- The model is asked once per form, not once per document, and never sees record values.
+- The report is a ready-made answer to "why does this document say that?".
+
+## For enterprises
+
+- Runs on your own machines. Records are read where they are and are not sent anywhere by a fill.
+- Deterministic after the map is confirmed: the same form, map and record give the same document.
+- A fill refuses a form file that differs from the one the map was confirmed on, and refuses an unconfirmed map.
+- Read [SECURITY.md](SECURITY.md) before putting it in front of users: the web screen has no sign-in and is for one person on one machine.
+
+## Commands
+
+```bash
+npm run cli -- help
+```
+
+After `npm run build` the same command is `node dist/cli.js`, or `formfill` when the package is installed.
+
+## Testing
+
+```bash
+npm test
+```
+
+No key and no network needed. See [MANUAL_TEST.md](MANUAL_TEST.md) for a hand test.
+
+## Where this came from
+
+FormFill is the form-filling part of the OpenJetty engine, cut out to stand alone. The Word engine, the clause rules and the report were lifted from it; the data model, the record sources, the stand-in proposer, the command and the web screen were written for this tool.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
+
+Runtime dependencies and their licences: `pizzip` (MIT or GPL-3.0 at your choice; used here under MIT) with `pako` (MIT and Zlib), and `@anthropic-ai/sdk` (Apache-2.0), which brings in packages under MIT, Apache-2.0 and the Unlicense. None is copyleft-only.
