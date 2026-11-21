@@ -202,7 +202,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **167.** A gallery page in the docs listing every example with its report. *Proof:* every link works in a test.
 - [x] **168.** Use-case pages for each pack, with the enterprise and the consumer angle. *Proof:* each page has a runnable example.
 - [ ] **169.** OWNER: pick which packs ship in 1.0. *Proof:* owner's choice recorded.
-- [ ] **170.** Blog drafts: one per pack (six files). *Proof:* files exist.
+- [x] **170.** Blog drafts: one per pack (six files). *Proof:* files exist.
 
 ## October 2027: languages, access and scale
 

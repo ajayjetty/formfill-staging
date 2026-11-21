@@ -38,6 +38,7 @@
     "packs": "tsx examples/packs.ts",
     "measure": "tsx examples/measure.ts",
     "docs:packs": "tsx examples/make-packs-doc.ts",
+    "docs:posts": "tsx examples/make-pack-posts.ts",
     "extension": "npm run build && cp dist/inpage.js extension/inpage.js",
     "pack-check": "sh scripts/pack-check.sh",
     "prepack": "npm run build"

@@ -41,3 +41,12 @@ test("packs: the clauses go the way the record says, and worked-out values show 
   assert.match(textOf(find("public", "Enrolment form").docx), /Photographs may be taken: \[ \]\nMay go on local trips: \[x\]/);
   assert.match(textOf(find("public", "Permit application").docx), /Valid until: March 30, 2028/);
 });
+
+test("each pack has a draft post, marked as a draft, that shows its form before and after", () => {
+  for (const pack of PACKS) {
+    const post = readFileSync(`docs/blog/pack-${pack.id}.md`, "utf8");
+    assert.match(post, /^# DRAFT, not published: /);
+    assert.match(post, /## The same form, filled from one record/);
+    assert.doesNotMatch(post, /\u2014/, "no em dash");
+  }
+});
