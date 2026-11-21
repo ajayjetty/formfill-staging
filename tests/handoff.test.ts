@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { fill } from "../src/any.js";
 import { confirmMap, newForm, setLinks } from "../src/form.js";
-import { mergePdfs, NotApproved, saveToFolder, saveWith, sendByEmail, sendForSignature, signersOf, type SignatureRequest, type SigningService } from "../src/handoff.js";
+import { approve, destination, mergePdfs, NotApproved, saveToFolder, saveWith, sendByEmail, sendForSignature, signersOf, type SignatureRequest, type SigningService } from "../src/handoff.js";
 import { consentForm, taxStyleReturn } from "../src/pdfexamples.js";
 import { newPdfForm, fillPdfForm } from "../src/pdfform.js";
 import { proposeMap, type Proposer } from "../src/propose.js";
@@ -30,34 +30,34 @@ test("sending for signature needs a person's yes, and a signer named on every si
   const form = ready();
   const out = await fill({ form, file, record: { name: "Ada Example" }, recordFrom: "x" });
   await assert.rejects(sendForSignature(service, { form, file: out.file, fileName: "agreement.docx" }), NotApproved);
-  await assert.rejects(sendForSignature(service, { form, file: out.file, fileName: "agreement.docx", approvedBy: "  " }), NotApproved);
+  await assert.rejects(sendForSignature(service, { form, file: out.file, fileName: "agreement.docx", approval: approve("Ben", Buffer.from("some other file"), destination.signature(service, form)) }), NotApproved);
   assert.equal(sent.length, 0, "nothing reaches the service without a yes");
-  const result = await sendForSignature(service, { form, file: out.file, fileName: "agreement.docx", approvedBy: "Ben", emails: { "Ada Example": "ada@example.com" } });
-  assert.deepEqual([result.how, result.where, result.approvedBy], ["sent for signature with stand-in signer", "https://signing.example/req-1", "Ben"]);
+  const result = await sendForSignature(service, { form, file: out.file, fileName: "agreement.docx", emails: { "Ada Example": "ada@example.com" }, approval: approve("Ben", out.file, destination.signature(service, form, { "Ada Example": "ada@example.com" })) });
+  assert.deepEqual([result.how, result.where, result.by], ["sent for signature with stand-in signer", "https://signing.example/req-1", "Ben"]);
   assert.deepEqual(sent[0].signers.map((s) => s.name), ["The Library", "Ada Example"]);
   assert.ok(sent[0].file.equals(out.file));
   const half = confirmMap(setLinks(newForm(file, "A"), { b1: { fill: "by_hand" }, b2: { fill: "signing" }, b3: { fill: "signing", signer: "Ada" }, b4: { fill: "by_hand" } }).form);
-  await assert.rejects(sendForSignature(service, { form: half, file: out.file, fileName: "a.docx", approvedBy: "Ben" }), /do not say who signs: Signed for the Library/);
+  await assert.rejects(sendForSignature(service, { form: half, file: out.file, fileName: "a.docx", approval: approve("Ben", out.file, destination.signature(service, half)) }), /do not say who signs: Signed for the Library/);
 });
 
 test("email and storage hand-offs go through the builder's own functions, only with a yes, and are written to the log", async () => {
   const mails: Array<{ to: string[]; attachments: Array<{ name: string }> }> = [];
   const args = { file: Buffer.from("filled"), fileName: "letter.docx", subject: "Your letter", text: "Attached." };
   await assert.rejects(sendByEmail(async (m) => { mails.push(m); }, { ...args, to: ["ada@example.com"] }), NotApproved);
-  await assert.rejects(sendByEmail(async (m) => { mails.push(m); }, { ...args, to: ["not-an-address"], approvedBy: "Ben" }), /not an email address/);
-  await assert.rejects(sendByEmail(async (m) => { mails.push(m); }, { ...args, to: [], approvedBy: "Ben" }), /nobody to send it to/);
-  const mailed = await sendByEmail(async (m) => { mails.push(m); }, { ...args, to: ["ada@example.com"], report: "# Report", approvedBy: "Ben" });
+  await assert.rejects(sendByEmail(async (m) => { mails.push(m); }, { ...args, to: ["not-an-address"], approval: approve("Ben", args.file, "not-an-address") }), /not an email address/);
+  await assert.rejects(sendByEmail(async (m) => { mails.push(m); }, { ...args, to: [], approval: approve("Ben", args.file, "") }), /nobody to send it to/);
+  const mailed = await sendByEmail(async (m) => { mails.push(m); }, { ...args, to: ["ada@example.com"], report: "# Report", approval: approve("Ben", args.file, "ada@example.com") });
   assert.equal(mails.length, 1);
   assert.deepEqual(mails[0].attachments.map((a) => a.name), ["letter.docx", "letter.docx.report.md"]);
 
   const dir = mkdtempSync(join(tmpdir(), "formfill-hand-"));
   await assert.rejects(saveToFolder(join(dir, "shared"), { file: args.file, fileName: "x.docx" }), NotApproved);
-  const saved = await saveToFolder(join(dir, "shared"), { file: args.file, fileName: "../../escape attempt.docx", approvedBy: "Ben" });
+  const saved = await saveToFolder(join(dir, "shared"), { file: args.file, fileName: "../../escape attempt.docx", approval: approve("Ben", args.file, destination.folder(join(dir, "shared"), "../../escape attempt.docx")) });
   assert.equal(saved.where, join(dir, "shared", "escape-attempt.docx"), "the name cannot climb out of the folder");
   assert.equal(readFileSync(saved.where, "utf8"), "filled");
   assert.equal(existsSync(join(dir, "escape attempt.docx")), false);
   const put: string[] = [];
-  const stored = await saveWith(async (name) => { put.push(name); return `bucket/forms/${name}`; }, { file: args.file, fileName: "letter.docx", approvedBy: "Ben" });
+  const stored = await saveWith(async (name) => { put.push(name); return `bucket/forms/${name}`; }, { file: args.file, fileName: "letter.docx", approval: approve("Ben", args.file, destination.storage("letter.docx")) });
   assert.deepEqual([put, stored.where], [["letter.docx"], "bucket/forms/letter.docx"]);
 
   const store = new Store(dir);

@@ -30,6 +30,16 @@ jobs:
       # No known serious vulnerability in what ships.
       - run: npm audit --omit=dev --audit-level=high
         if: matrix.node == 22
+      # Every shipped licence is known and usable under MIT, and the published list is current.
+      - run: node scripts/notices.mjs --check
+        if: matrix.node == 22
+      # Check A4 of the quality standard. It FAILS today (see QUALITY-AUDIT.md); shown here, not hidden, and not yet allowed to stop the build.
+      - run: npm run check:words
+        if: matrix.node == 22
+        continue-on-error: true
+      # Every ticked task still has its evidence.
+      - run: npm run evidence
+        if: matrix.node == 22
       # A list of everything the published package would depend on, kept with each run.
       - run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
         if: matrix.node == 22

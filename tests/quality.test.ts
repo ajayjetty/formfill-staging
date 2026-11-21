@@ -139,12 +139,13 @@ test("F5: the same file cannot go to the same place twice, unless a person says 
   const file = Buffer.from("a filled letter");
   let count = 0;
   const mail = async () => { count++; };
-  const args = { to: ["ada@example.com"], subject: "s", text: "t", file, fileName: "a.docx", approvedBy: "Ben", ledger: store.ledger() };
+  const args = { to: ["ada@example.com"], subject: "s", text: "t", file, fileName: "a.docx", approval: approve("Ben", file, "ada@example.com"), ledger: store.ledger() };
   const first = await sendByEmail(mail, args);
   await store.as("Ben").handed(form, "people.csv, row 2", first);
   await assert.rejects(sendByEmail(mail, args), AlreadySent);
   assert.equal(count, 1, "the second send did not happen");
-  await sendByEmail(mail, { ...args, to: ["ben@example.com"] });
+  await assert.rejects(sendByEmail(mail, { ...args, to: ["ben@example.com"] }), NotApproved, "the yes for Ada does not send to Ben");
+  await sendByEmail(mail, { ...args, to: ["ben@example.com"], approval: approve("Ben", file, "ben@example.com") });
   assert.equal(count, 2, "a different recipient is a different hand-off");
   await sendByEmail(mail, { ...args, again: true });
   assert.equal(count, 3, "sent again only because a person said again");

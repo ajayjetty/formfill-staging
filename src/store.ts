@@ -50,8 +50,8 @@ export class Store {
   }
 
   /** Say in the log that a filled form was handed on (for signature, by email, to storage), and who approved it. */
-  handed(form: Form, record: string, sent: { how: string; where: string; approvedBy: string; key?: string }): Promise<void> {
-    return this.note("form.handed", form, `${record}; ${sent.how}; approved by ${sent.approvedBy}${sent.key ? `; hand-off ${sent.key}` : ""}`);
+  handed(form: Form, record: string, sent: { how: string; where: string; by: string; key?: string }): Promise<void> {
+    return this.note("form.handed", form, `${record}; ${sent.how}; approved by ${sent.by}${sent.key ? `; hand-off ${sent.key}` : ""}`);
   }
 
   /**

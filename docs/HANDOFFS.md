@@ -25,10 +25,13 @@ const service: SigningService = {
   send: async ({ file, fileName, signers }) => { /* upload the file, add the signers */ return { id: "...", status: "sent", url: "..." }; },
 };
 
-const sent = await sendForSignature(service, { form, file: filled.file, fileName: "agreement.pdf", emails: { "the Borrower": "ada@example.com" }, approvedBy: "Ben" });
+// Show Ben the file and where it is going; when Ben says yes, record it for exactly that.
+const emails = { "the Borrower": "ada@example.com" };
+const yes = approve("Ben", filled.file, destination.signature(service, form, emails));
+const sent = await sendForSignature(service, { form, file: filled.file, fileName: "agreement.pdf", emails, approval: yes });
 ```
 
-Refused: with no `approvedBy`; when a signing place has no signer named; when the form has no signing places.
+Refused: with no `approval`, or one made for a different file or different signers; when a signing place has no signer named; when the form has no signing places.
 
 Adapters for particular services (DocuSeal, Documenso) are planned and not written. Both are AGPL-licensed projects with their own APIs; an adapter would call their API and copy none of their code.
 
@@ -37,9 +40,9 @@ Adapters for particular services (DocuSeal, Documenso) are planned and not writt
 ```ts
 import { sendByEmail, saveToFolder, saveWith } from "formfill";
 
-await sendByEmail(yourMailFunction, { to: ["ada@example.com"], subject: "Your agreement", text: "Attached.", file, fileName, report, approvedBy: "Ben" });
-await saveToFolder("/shared/agreements", { file, fileName, report, approvedBy: "Ben" });
-await saveWith(yourStoragePut, { file, fileName, approvedBy: "Ben" });
+await sendByEmail(yourMailFunction, { to: ["ada@example.com"], subject: "Your agreement", text: "Attached.", file, fileName, report, approval: approve("Ben", file, destination.email(["ada@example.com"])) });
+await saveToFolder("/shared/agreements", { file, fileName, report, approval: approve("Ben", file, destination.folder("/shared/agreements", fileName)) });
+await saveWith(yourStoragePut, { file, fileName, approval: approve("Ben", file, destination.storage(fileName)) });
 ```
 
 A file name can never climb out of the folder it is saved to. The log records that a form was emailed and who approved it, not who it was sent to.
@@ -69,3 +72,15 @@ It is sent the form's blanks and your field names, never record values, and its 
 ## Not built
 
 Adapters for named signing services; PDF/A output; ready-made recipes for automation tools; client libraries for other languages. The hand-offs above are library calls only: the command and the web screen do not offer them yet.
+
+## What a yes is
+
+A yes is made with `approve(who, file, destination)` at the moment a person says it, from the file and the destination they were shown. `destination.email`, `destination.folder`, `destination.storage` and `destination.signature` give the words for each kind of hand-off. Every hand-off checks the yes against the file it was handed and the place it is going:
+
+- a yes for one file does not release another file;
+- a yes for one destination does not release a different one, or the same one with a recipient added;
+- a bare name is not a yes: there is no way to pass one.
+
+Pass `ledger: store.ledger()` and the same file cannot go to the same place twice. A second send is refused unless a person approves again and the call says `again: true`. The ledger is the log itself: each hand-off written with `store.handed(...)` carries its own key.
+
+One thing leaves without a yes of its own: a webhook, if the operator has set one up, is told each time a form is filled or a map changes. It carries the log line and never a record's values. Setting the webhook's address is the operator's standing yes.

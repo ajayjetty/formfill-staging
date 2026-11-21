@@ -1,6 +1,6 @@
 # Third-party notices
 
-What the published package depends on at run time, with each package's licence, as listed by `npm sbom --omit dev`. Written by `npm run notices`; regenerate it whenever a dependency changes.
+What the published package depends on at run time, with each package's licence, as listed by `npm sbom --omit dev`. Written by `npm run notices`; a check in CI fails when it is out of date.
 
 | Package | Version | Licence |
 |---|---|---|

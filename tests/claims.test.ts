@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fill } from "../src/any.js";
@@ -130,4 +130,35 @@ test("README: the library example runs as written", { timeout: 60_000 }, async (
 
 test("README: every file it links to exists", () => {
   for (const m of readme.matchAll(/\]\(((?!https?:)[^)#]+)\)/g)) assert.doesNotThrow(() => readFileSync(m[1]), `README links to ${m[1]}`);
+});
+
+test("README: four runtime dependencies, and only the proposer loads the model SDK", () => {
+  const deps = Object.keys(JSON.parse(readFileSync("package.json", "utf8")).dependencies);
+  assert.deepEqual(deps.sort(), ["@anthropic-ai/sdk", "pdf-lib", "pdfjs-dist", "pizzip"]);
+  const users = readdirSync("src").filter((f) => readFileSync(`src/${f}`, "utf8").includes("@anthropic-ai/sdk"));
+  assert.deepEqual(users, ["propose.ts"]);
+  assert.match(readFileSync("src/propose.ts", "utf8"), /await import\("@anthropic-ai\/sdk"\)/, "loaded only when asked");
+});
+
+test("L1: every bullet of the README has a row in quality/CLAIMS.md, and every proof named there exists", () => {
+  const claims = readFileSync("quality/CLAIMS.md", "utf8");
+  const rows = claims.split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| The README") && !l.startsWith("|---"));
+  const key = (l: string) => l.replace(/^- /, "").replace(/[*`|]/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").slice(0, 48).trim();
+  let fenced = false;
+  for (const line of readme.split("\n")) {
+    if (line.startsWith("```")) fenced = !fenced;
+    if (fenced || !line.startsWith("- ")) continue;
+    assert.ok(rows.some((r) => r.startsWith(`| ${key(line)} |`)), `no proof listed for the README bullet: ${line.slice(0, 80)}`);
+  }
+  const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+  let checked = 0;
+  for (const row of rows) for (const proof of row.split(" | ")[1]!.replace(/ \|$/, "").split("<br>")) {
+    const t = /^tests\/(\w+)\.test\.ts: "(.*)"$/.exec(proof);
+    if (t) assert.ok(readFileSync(`tests/${t[1]}.test.ts`, "utf8").includes(`test(${JSON.stringify(t[2]).slice(0, -1)}`) || readFileSync(`tests/${t[1]}.test.ts`, "utf8").includes(`test('${t[2]}`), `no test starting "${t[2]}" in tests/${t[1]}.test.ts`);
+    else if (proof.startsWith("CI job ")) assert.ok(ci.includes(`\n  ${proof.split(" ")[2]}:\n`), `no CI job for: ${proof}`);
+    else if (proof.startsWith("file ")) assert.ok(existsSync(proof.slice(5)), `no file for: ${proof}`);
+    else assert.ok(proof.startsWith("NOT PROVEN: "), `a proof must be a test, a CI job, a file, or say NOT PROVEN: ${proof}`);
+    checked++;
+  }
+  assert.ok(checked >= rows.length);
 });
