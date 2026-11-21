@@ -3,7 +3,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { config } from "./config.js";
-import { confirmMap, fillForm, mapProblems, setLinks, setRules } from "./form.js";
+import { checkFile, confirmMap, fillForm, mapProblems, setLinks, setRules } from "./form.js";
 import type { ClauseCondition } from "./clauses.js";
 import type { Form, Link, RecordSet } from "./model.js";
 import { docxPdfEngine, docxToPdf } from "./pdf.js";
@@ -14,11 +14,12 @@ import { Store } from "./store.js";
 
 const HELP = `formfill: fill your own Word forms from your own records.
 
+  formfill check <form.docx>                    Look at a Word form: its blanks, and anything that would block it
   formfill add <form.docx> [--name "Name"]      Read a Word form and keep it on file
   formfill forms                                List the forms on file
   formfill show <form>                          Show a form's blanks, map, clauses and rules
   formfill propose <form> <records>             Propose which field each blank wants (not yet confirmed)
-  formfill link <form> <blank> <target>         Set one link by hand. Target: a field name, @today, @hand, @sign, or =fixed text
+  formfill link <form> <blank> <target>         Set one link by hand. Target: a field name, @today, @hand, @sign, @ignore, or =fixed text
   formfill rule <form> <clause> <field> <op> [value] [--why "text"]
                                                 Include an optional clause when the rule holds.
                                                 op: equals, notEquals, greaterThan, lessThan, exists, missing
@@ -67,7 +68,7 @@ async function loadRecords(file: string | undefined, f: Args["flags"]): Promise<
 }
 
 const linkSaid = (l: Link | undefined): string =>
-  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : "left for signing";
+  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : "left for signing";
 
 function show(form: Form): string {
   const lines = [
@@ -105,6 +106,16 @@ async function main(): Promise<void> {
     console.log(forms.length ? forms.map((f) => `${f.id.padEnd(30)} ${f.blanks.length} blanks  ${f.confirmedAt ? "confirmed" : "not confirmed"}  ${f.name}`).join("\n") : "No forms on file yet. Add one: formfill add <form.docx>");
     return;
   }
+  if (cmd === "check") {
+    const file = a._[0];
+    if (!file) throw new Error("Which file? formfill check <form.docx>");
+    const c = checkFile(await readFile(resolve(file)));
+    console.log(`${basename(file)}: ${c.blanks.length} blank${c.blanks.length === 1 ? "" : "s"}${c.clauses.length ? `, optional clauses: ${c.clauses.join(", ")}` : ""}`);
+    for (const b of c.blanks) console.log(`  ${b.id.padEnd(4)} ${b.label}\n       on the form: ${b.line}\n       place: ${b.where ? (b.where.some((w) => w.includes("header")) ? "header" : "footer") : "body"}${b.clause ? `, inside optional clause ${b.clause}` : ""}`);
+    console.log(c.problems.length ? `\nBefore this form can be used:\n- ${c.problems.join("\n- ")}` : "\nNothing stands in the way. Next: formfill add <form.docx>");
+    if (c.problems.length) process.exitCode = 2;
+    return;
+  }
   if (cmd === "add") {
     const file = a._[0];
     if (!file) throw new Error("Which file? formfill add <form.docx>");
@@ -134,8 +145,8 @@ async function main(): Promise<void> {
   if (cmd === "link") {
     const [, blank, ...t] = a._;
     const target = t.join(" ");
-    if (!blank || !target) throw new Error("formfill link <form> <blank> <field | @today | @hand | @sign | =fixed text>");
-    const link: Link = target === "@today" ? { fill: "today" } : target === "@hand" ? { fill: "by_hand" } : target === "@sign" ? { fill: "signing" } : target.startsWith("=") ? { fill: "fixed", value: target.slice(1) } : { fill: "record", field: target };
+    if (!blank || !target) throw new Error("formfill link <form> <blank> <field | @today | @hand | @sign | @ignore | =fixed text>");
+    const link: Link = target === "@today" ? { fill: "today" } : target === "@hand" ? { fill: "by_hand" } : target === "@sign" ? { fill: "signing" } : target === "@ignore" ? { fill: "ignore" } : target.startsWith("=") ? { fill: "fixed", value: target.slice(1) } : { fill: "record", field: target };
     const { form: next, refused } = setLinks(form, { [blank]: link });
     if (refused.length) throw new Error(refused.join("; "));
     await store.save(next);

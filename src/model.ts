@@ -39,7 +39,9 @@ export type Link =
   /** Left for a person to write in before it goes. Reported, never counted as a problem. */
   | { fill: "by_hand" }
   /** Left empty for whoever signs. Reported, never counted as a problem. */
-  | { fill: "signing" };
+  | { fill: "signing" }
+  /** Not a blank at all (a ruled line, a spacer cell). Left exactly as the form has it; an empty cell stays empty. */
+  | { fill: "ignore" };
 
 /** Which blank takes what: blank id to link. A blank with no entry is not linked yet. */
 export type FieldMap = Record<string, Link>;

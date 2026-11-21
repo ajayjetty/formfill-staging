@@ -239,7 +239,7 @@ const PRINTED_BLANK = /<<[^<>\n]{1,60}>>|<[^<>\s][^<>\n]{0,59}>|\{\{[^{}\n]{1,60
 /** What an empty value cell is written as before a form is read (formBytes). */
 export const EMPTY_CELL_LINE = "____________";
 
-/** The form as its blanks are read and filled: an empty table cell that follows a cell with text in its row is given a line of underscores, so it is a printed blank like any other. Reading and filling both go through here. */
+/** The form as its blanks are read and filled: an empty table cell straight after a cell with text in its row is given a line of underscores, so it is a printed blank like any other. Reading and filling both go through here. */
 export function formBytes(buffer: Buffer): Buffer {
   const zip = new PizZip(buffer);
   const part = zip.file(DOC_PART);
@@ -248,10 +248,13 @@ export function formBytes(buffer: Buffer): Buffer {
   const cellText = (cell: string) => Array.from(cell.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g) as Iterable<RegExpMatchArray>).map((m) => m[1]).join("").trim();
   let changed = false;
   const out = xml.replace(/<w:tr\b[\s\S]*?<\/w:tr>/g, (row) => {
-    let seenText = false;
+    // Only the cell straight after a cell with text is a value cell: a second empty cell in a row is a spacer.
+    let afterText = false;
     return row.replace(/<w:tc\b[\s\S]*?<\/w:tc>/g, (cell) => {
-      if (cellText(cell)) { seenText = true; return cell; }
-      if (!seenText || cell.includes("<w:tbl")) return cell;
+      if (cellText(cell)) { afterText = true; return cell; }
+      const valueCell = afterText;
+      afterText = false;
+      if (!valueCell || cell.includes("<w:tbl")) return cell;
       changed = true;
       const run = `<w:r><w:t xml:space="preserve">${EMPTY_CELL_LINE}</w:t></w:r>`;
       if (/<w:p\b[^>]*\/>/.test(cell) && !/<w:p\b[^>]*[^/]>/.test(cell)) return cell.replace(/<w:p\b([^>]*)\/>/, `<w:p$1>${run}</w:p>`);

@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLinks, setRules } from "../src/form.js";
+import { checkFile, confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLinks, setRules } from "../src/form.js";
 import { proposeStandIn } from "../src/propose.js";
 import { fromCsvFile } from "../src/records.js";
 import { reportMarkdown } from "../src/report.js";
 import { letterheadParts, textOf, xmlToText } from "../src/docx.js";
-import { docx, loanAgreement, membershipApplication, p, welcomeLetter } from "../examples/make-forms.js";
+import { docx, loanAgreement, membershipApplication, p, run, welcomeLetter } from "../examples/make-forms.js";
 
 const records = await fromCsvFile("examples/records/members.csv");
 const TODAY = new Date("2026-11-20T12:00:00Z");
@@ -189,4 +189,26 @@ test("blanks in a header and a footer are found, filled and reported; the letter
   assert.equal(partly.report.stillBlankOnPage, 2, "the body's and the header's Ref still stand, and both are counted");
   assert.equal(partly.report.rows.filter((r) => r.state === "missing").length, 2);
   assert.equal(partly.report.notes.length, 0);
+});
+
+test("a table: only the cell straight after a label is a blank, and a cell marked as no blank goes back to empty", () => {
+  const cellXml = (inner: string) => `<w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/></w:tcPr>${inner}</w:tc>`;
+  const row = (...cells: string[]) => `<w:tr>${cells.map((c) => cellXml(c ? `<w:p>${run(c)}</w:p>` : "<w:p/>")).join("")}</w:tr>`;
+  const file = docx(`<w:tbl>${row("Name", "", "", "Phone", "")}${row("Notes", "", "", "", "")}${row("", "", "", "", "")}</w:tbl>` + p("End"));
+  let form = newForm(file, "Table");
+  assert.deepEqual(form.blanks.map((b) => b.label), ["Name", "Phone", "Notes"], "spacer cells and an all-empty row are not blanks");
+  form = confirmMap(setLinks(form, { b1: { fill: "record", field: "name" }, b2: { fill: "by_hand" }, b3: { fill: "ignore" } }).form);
+  const { docx: out, report } = fillForm({ form, file, record: { name: "Ada" }, recordFrom: "x" });
+  assert.equal(textOf(out), "Name\nAda\n\nPhone\n____________\nNotes\n\n\n\n\n\n\n\n\n\nEnd\n");
+  assert.equal(report.stillBlankOnPage, 1);
+  assert.equal(report.problems, 0);
+  assert.equal(report.rows.find((r) => r.label === "Notes")?.source, "Marked as not a blank; left as the form has it.");
+});
+
+test("checkFile: the three examples are clean, and each kind of trouble is said in plain words", () => {
+  for (const make of [welcomeLetter, loanAgreement, membershipApplication]) assert.deepEqual(checkFile(make()).problems, []);
+  assert.match(checkFile(docx(p("No blanks here."))).problems[0], /No blanks were found/);
+  assert.match(checkFile(docx(p("Days: ____") + p("Days: ____"))).problems.join(" "), /reads the same as another place/);
+  assert.match(checkFile(docx(p("[[clause:a]]") + p("Fee: ____"))).problems.join(" "), /never closes/);
+  assert.match(checkFile(Buffer.from("plain text")).problems[0], /not a Word/);
 });

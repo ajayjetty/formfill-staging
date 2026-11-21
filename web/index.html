@@ -134,7 +134,7 @@ function render() {
       h("option", { value: "" }, "Not linked"),
       h("optgroup", { label: "A field of the record" }, ...fields.map((x) => h("option", { value: "field:" + x }, x)),
         link && link.fill === "record" && !fields.includes(link.field) ? h("option", { value: "field:" + link.field }, link.field + " (not in these records)") : null),
-      h("optgroup", { label: "Something else" }, h("option", { value: "today" }, "The date of the fill"), h("option", { value: "fixed" }, "The same text every time"), h("option", { value: "by_hand" }, "Leave it, written in by hand"), h("option", { value: "signing" }, "Leave it, for signing")));
+      h("optgroup", { label: "Something else" }, h("option", { value: "today" }, "The date of the fill"), h("option", { value: "fixed" }, "The same text every time"), h("option", { value: "by_hand" }, "Leave it, written in by hand"), h("option", { value: "signing" }, "Leave it, for signing"), h("option", { value: "ignore" }, "Not a blank, leave as it is")));
     sel.value = linkValue(link);
     return h("tr", {}, h("td", {}, b.label, b.clause ? h("div", {}, h("span", { class: "tag" }, "in clause " + b.clause)) : null, b.where ? h("div", {}, h("span", { class: "tag" }, b.where.some((w) => w.includes("header")) ? "in the header" : "in the footer")) : null), h("td", { class: "line", "data-h": "On the form" }, b.line), h("td", { "data-h": "Filled from" }, sel, " ", fixed));
   }));

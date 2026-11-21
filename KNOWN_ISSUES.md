@@ -14,7 +14,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 ## Things that can surprise you
 
 - **Two blanks that read the same** ("Days: ____" on two lines with nothing else to tell them apart) cannot be confirmed. Give each different words beside it and upload again.
-- **Every empty table cell to the right of a cell with text is treated as a blank**, including a spacer cell. Mark such a cell "by hand". An unfilled cell prints a line of underscores in the filled file.
+- **In a table, only the empty cell straight after a cell with text is a blank.** A second empty cell in the same row is taken as a spacer, so a row with one label and two value cells gives one blank. An unfilled cell prints a line of underscores; mark a cell "not a blank" to keep it empty.
 - **The stand-in proposer is a word matcher, in English.** It will link "Date" to the date of the fill and anything with "signature" to signing, and it can be wrong. It exists so the demo and tests run with no key. Read every line before you confirm.
 - **The date of the fill** is written in US long style ("November 20, 2026") unless you choose another (`--date-locale en-GB`, or the "Dates as" list on the web screen). Dates that come from your records go in exactly as the record has them.
 - **Forms with tracked changes** are untested. Accept or reject the changes in Word first.

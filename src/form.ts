@@ -6,8 +6,9 @@
  * proposal of the map (propose.ts), and a person confirms that before any fill is allowed.
  */
 import { createHash } from "node:crypto";
+import PizZip from "pizzip";
 import { decideClauses, type ClauseRule } from "./clauses.js";
-import { blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, letterheadParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
+import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, letterheadParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
 
@@ -96,6 +97,23 @@ export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; 
   return { blanks, clauses, text };
 }
 
+/**
+ * A look at a Word file before it is put on file: every blank with its place, and anything that would
+ * stop its map being confirmed or its form being filled. Nothing is stored and no model is asked.
+ */
+export function checkFile(file: Buffer): { blanks: Blank[]; clauses: string[]; problems: string[] } {
+  if (file.subarray(0, 2).toString("latin1") !== "PK") return { blanks: [], clauses: [], problems: ["This is not a Word .docx file."] };
+  let read;
+  try { read = readBlanks(file); } catch (e) { return { blanks: [], clauses: [], problems: [e instanceof Error ? e.message : String(e)] }; }
+  const problems: string[] = [];
+  if (!read.blanks.length) problems.push("No blanks were found. Blanks are found by how they are printed: underscores, [ ], a name in < > or { }, or an empty table cell beside a label.");
+  for (const b of read.blanks) if (b.ambiguous) problems.push(`"${b.label}" (${b.line}) reads the same as another place on the form. Give it different words beside it.`);
+  // A clause that opens and never closes only shows when the clauses are applied.
+  try { applyClauseBlocks(new PizZip(formBytes(file)).file("word/document.xml")?.asText() ?? "", read.clauses); } catch (e) { problems.push(e instanceof Error ? e.message : String(e)); }
+  for (const b of read.blanks) if (b.clause && b.where) problems.push(`"${b.label}" is inside a clause in a header or footer; clauses work in the body only.`);
+  return { ...read, problems };
+}
+
 /** A new form on file from an uploaded Word file: read, nothing linked, not confirmed. */
 export function newForm(file: Buffer, name: string, fileName = "form.docx"): Form {
   if (file.subarray(0, 2).toString("latin1") !== "PK") throw new Error("That file is not a Word .docx file. FormFill reads Word forms only (not .doc, not PDF).");
@@ -104,7 +122,7 @@ export function newForm(file: Buffer, name: string, fileName = "form.docx"): For
   return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
-const LINK_KINDS = ["record", "today", "fixed", "by_hand", "signing"];
+const LINK_KINDS = ["record", "today", "fixed", "by_hand", "signing", "ignore"];
 
 /** A link as given by a person, a file or a model, checked. Null for anything that is not one. */
 export function asLink(v: unknown): Link | null {
@@ -183,6 +201,16 @@ export function fitValue(value: string, blank: Pick<Blank, "leadingMark" | "trai
   return { value: v, ...(notes.length ? { note: `shortened: ${notes.join(", ")}` } : {}) };
 }
 
+/** Stands in for "nothing" while a cell marked as no blank is cleared; taken out of the file straight after. */
+const CLEARED = "\u200b";
+function withoutClearedMarks(file: Buffer): Buffer {
+  const zip = new PizZip(file);
+  const part = zip.file("word/document.xml");
+  if (!part) return file;
+  zip.file("word/document.xml", part.asText().split(CLEARED).join(""));
+  return zip.generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer;
+}
+
 export type FillInput = {
   form: Form;
   /** The same Word file the form was read from. */
@@ -234,6 +262,7 @@ export function fillForm(input: FillInput): Filled {
   const values: Record<string, string> = {};
   const naming: Record<string, BlankNaming> = {};
   const pending = new Map<string, ReportRow>();
+  const cleared = new Set<string>();
   /** Values for header and footer parts, by the part's name in the file. */
   const partValues: Record<string, Record<string, string>> = {};
   const rows: ReportRow[] = form.blanks.map((b) => {
@@ -243,6 +272,11 @@ export function fillForm(input: FillInput): Filled {
     if (!link) return { ...base, state: "not_linked", value: null, source: "No link in the map.", problem: true };
     if (link.fill === "by_hand") return { ...base, state: "left", value: null, source: "Left to be written in by hand.", problem: false };
     if (link.fill === "signing") return { ...base, state: "left", value: null, source: "Left empty for signing.", problem: false };
+    if (link.fill === "ignore") {
+      // An empty table cell was given a line only so it could be read as a blank: marked as no blank, it goes back to empty.
+      if (!b.where && b.part === EMPTY_CELL_LINE && b.token.includes("\n")) { values[b.token] = CLEARED; naming[b.token] = { part: b.part }; cleared.add(b.id); }
+      return { ...base, state: "left", value: null, source: "Marked as not a blank; left as the form has it.", problem: false };
+    }
     const raw = link.fill === "record" ? String(record[link.field] ?? "") : link.fill === "today" ? today : link.value;
     const source = link.fill === "record" ? `${input.recordFrom}, field "${link.field}"` : link.fill === "today" ? "The date of this fill." : "Fixed text set in the map.";
     if (!raw.trim()) return { ...base, state: "missing", value: null, source: `${source} is empty.`, problem: true };
@@ -255,7 +289,7 @@ export function fillForm(input: FillInput): Filled {
   });
 
   const result = fillDocx(formBytes(file), values, include, form.blanks.filter((b) => !b.where).map((b) => b.token), undefined, naming);
-  let filledFile = result.buffer;
+  let filledFile = cleared.size ? withoutClearedMarks(result.buffer) : result.buffer;
   const filledIn: Record<string, string[]> = {};
   for (const [part, vals] of Object.entries(partValues)) {
     const partNaming = Object.fromEntries(form.blanks.filter((b) => b.where?.includes(part) && vals[b.token] !== undefined).map((b) => [b.token, { part: b.part }]));
@@ -273,7 +307,7 @@ export function fillForm(input: FillInput): Filled {
 
   // Counted from the page itself, not from the map.
   const stillBlankOnPage = printedBlanks(textOf(filledFile)).length + letterheadParts(filledFile).reduce((n, part) => n + printedBlanks(xmlToText(part.xml)).length, 0);
-  const expected = rows.filter((r) => r.state !== "filled" && r.state !== "left_out").reduce((n, r) => n + (form.blanks.find((b) => b.id === r.blank)?.where?.length ?? 1), 0);
+  const expected = rows.filter((r) => r.state !== "filled" && r.state !== "left_out" && !cleared.has(r.blank)).reduce((n, r) => n + (form.blanks.find((b) => b.id === r.blank)?.where?.length ?? 1), 0);
   if (stillBlankOnPage !== expected) notes.push(`The filled page shows ${stillBlankOnPage} printed blank${stillBlankOnPage === 1 ? "" : "s"}; this report accounts for ${expected}. Read the form.`);
 
   const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: clauseRows, notes, stillBlankOnPage });

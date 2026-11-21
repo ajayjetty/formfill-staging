@@ -35,9 +35,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 4 of 200 (1, 2, 3, 4).
+- Ticked: 6 of 200 (1, 2, 3, 4, 5, 6).
 - Waiting on the owner before this point: none.
-- Next task for a build session: 5. Stop treating an empty spacer cell as a blank when its row has no label text to its left, and add a per-blank `ignore` link kind.
+- Next task for a build session: 7. Add `formfill demo` so the installed package can run the demo without the repo.
 
 ## Rules for whoever continues
 

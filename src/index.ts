@@ -1,6 +1,6 @@
 /** FormFill as a library. See README.md for a walk-through. */
 export type { Blank, FieldMap, Form, Link, RecordRow, RecordSet } from "./model.js";
-export { readBlanks, newForm, setLinks, setRules, mapProblems, confirmMap, fillForm, fitValue, fileHashOf, asLink, type FillInput, type Filled } from "./form.js";
+export { readBlanks, checkFile, newForm, setLinks, setRules, mapProblems, confirmMap, fillForm, fitValue, fileHashOf, asLink, type FillInput, type Filled } from "./form.js";
 export { proposeMap, proposeStandIn, proposeWithAnthropic, proposalRequest, readProposal, type Proposal } from "./propose.js";
 export { fromCsvText, fromCsvFile, fromJsonValue, fromJsonFile, fromApi, fromQuery, fromSqlite, fromSqliteTable, pickRecord, parseCsv, type ApiSource } from "./records.js";
 export { decideClauses, evaluateCondition, type ClauseRule, type ClauseCondition, type ClauseDecision } from "./clauses.js";
