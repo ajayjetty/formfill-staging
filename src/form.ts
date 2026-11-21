@@ -7,7 +7,7 @@
  */
 import { createHash } from "node:crypto";
 import { decideClauses, type ClauseRule } from "./clauses.js";
-import { blanksIn, fillDocx, findClauseBlocks, formBytes, placesInText, printedBlanks, textOf, type BlankNaming } from "./docx.js";
+import { blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, letterheadParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
 
@@ -37,17 +37,14 @@ function withoutMarkers(text: string): { text: string; clauseAt: (pos: number) =
 
 const tidy = (s: string) => s.replace(/[_\s]+/g, " ").trim();
 
-/** What a form holds: its blanks in order, and the optional clauses it declares. Pure; no model. */
-export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; text: string } {
-  const ready = formBytes(file);
-  const clauses = findClauseBlocks(ready).map((c) => c.toLowerCase());
-  const { text, clauseAt } = withoutMarkers(textOf(ready));
+/** The blanks of one text (the body, or one header or footer), without ids. */
+function blanksOfText(text: string, clauseAt: (pos: number) => string | undefined): Array<Omit<Blank, "id">> {
   const lines = text.split("\n");
   const lineStarts: number[] = [];
   lines.reduce((n, l) => { lineStarts.push(n); return n + l.length + 1; }, 0);
   const BLANK_RUN = /<<[^<>\n]{1,60}>>|<[^<>\s][^<>\n]{0,59}>|\{\{[^{}\n]{1,60}\}\}|\{[^{}\n]{1,60}\}|\[[ _\u00a0]+\]|\([ _\u00a0]{3,}\)|_{3,}/g;
   const hasWords = (t: string) => /[\p{L}\p{N}]/u.test(t);
-  const blanks = printedBlanks(text).map((p, i): Blank => {
+  return printedBlanks(text).map((p): Omit<Blank, "id"> => {
     const places = placesInText(text, p.token);
     const start = places[0] ?? 0;
     const pos = start + Math.max(0, p.token.lastIndexOf(p.part));
@@ -64,10 +61,9 @@ export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; 
     const between = tidy(line.slice(lastEarlier ? lastEarlier.index! + lastEarlier[0].length : 0, at)).replace(/^\([^()]*\)\s*/, "").replace(/[:\s]+$/, "");
     const opening = tidy(line.slice(0, earlier[0]?.index ?? at)).replace(/[:\s]+$/, "");
     const caption = /^\s*\(([^()]+)\)/.exec(line.slice(at + p.part.length))?.[1]?.trim();
-    const label = tidy(named ?? "") || (caption ? `${hasWords(opening) ? `${opening} ` : ""}(${caption})` : hasWords(between) ? between : tidy(p.rowLabel)) || `Blank ${i + 1}`;
+    const label = tidy(named ?? "") || (caption ? `${hasWords(opening) ? `${opening} ` : ""}(${caption})` : hasWords(between) ? between : tidy(p.rowLabel)) || "Blank";
     const cut = (t: string, n: number, fromEnd: boolean) => { const w = t.trim().split(/\s+/).filter(Boolean); return (fromEnd ? w.slice(-n) : w.slice(0, n)).join(" "); };
     return {
-      id: `b${i + 1}`,
       token: p.token,
       part: p.part,
       label: label.slice(-80),
@@ -78,6 +74,25 @@ export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; 
       ...(clause ? { clause } : {}),
     };
   });
+}
+
+/** What a form holds: its blanks in order (the body, then headers and footers), and the optional clauses it declares. Pure; no model. */
+export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; text: string } {
+  const ready = formBytes(file);
+  const clauses = findClauseBlocks(ready).map((c) => c.toLowerCase());
+  const { text, clauseAt } = withoutMarkers(textOf(ready));
+  const found = blanksOfText(text, clauseAt);
+  // A blank printed the same way in several headers or footers (first page, odd, even) is one blank.
+  const inLetterhead = new Map<string, Omit<Blank, "id">>();
+  for (const part of letterheadParts(ready)) {
+    for (const b of blanksOfText(xmlToText(part.xml), () => undefined)) {
+      const key = `${b.token}\u0000${b.part}`;
+      const seen = inLetterhead.get(key);
+      if (seen) seen.where!.push(part.name);
+      else inLetterhead.set(key, { ...b, where: [part.name] });
+    }
+  }
+  const blanks = [...found, ...inLetterhead.values()].map((b, i): Blank => ({ id: `b${i + 1}`, ...b, label: b.label === "Blank" ? `Blank ${i + 1}` : b.label }));
   return { blanks, clauses, text };
 }
 
@@ -219,6 +234,8 @@ export function fillForm(input: FillInput): Filled {
   const values: Record<string, string> = {};
   const naming: Record<string, BlankNaming> = {};
   const pending = new Map<string, ReportRow>();
+  /** Values for header and footer parts, by the part's name in the file. */
+  const partValues: Record<string, Record<string, string>> = {};
   const rows: ReportRow[] = form.blanks.map((b) => {
     const base = { blank: b.id, label: b.label, line: b.line };
     const link = form.map[b.id];
@@ -231,24 +248,34 @@ export function fillForm(input: FillInput): Filled {
     if (!raw.trim()) return { ...base, state: "missing", value: null, source: `${source} is empty.`, problem: true };
     const fit = fitValue(raw, b);
     const row: ReportRow = { ...base, state: "filled", value: fit.value, source, ...(fit.note ? { note: fit.note } : {}), problem: false };
-    values[b.token] = fit.value;
-    naming[b.token] = { part: b.part };
-    pending.set(b.token, row);
+    if (b.where) for (const part of b.where) ((partValues[part] ??= {})[b.token] = fit.value);
+    else { values[b.token] = fit.value; naming[b.token] = { part: b.part }; }
+    pending.set(b.id, row);
     return row;
   });
 
-  const result = fillDocx(formBytes(file), values, include, form.blanks.map((b) => b.token), undefined, naming);
-  for (const [token, row] of pending) {
-    if (result.filled.includes(token)) continue;
-    const why = result.notTaken?.find((n) => n.token === token)?.why ?? "absent";
+  const result = fillDocx(formBytes(file), values, include, form.blanks.filter((b) => !b.where).map((b) => b.token), undefined, naming);
+  let filledFile = result.buffer;
+  const filledIn: Record<string, string[]> = {};
+  for (const [part, vals] of Object.entries(partValues)) {
+    const partNaming = Object.fromEntries(form.blanks.filter((b) => b.where?.includes(part) && vals[b.token] !== undefined).map((b) => [b.token, { part: b.part }]));
+    const out = fillLetterheadPart(filledFile, part, vals, partNaming);
+    filledFile = out.buffer;
+    filledIn[part] = out.filled;
+  }
+  for (const [id, row] of pending) {
+    const b = form.blanks.find((x) => x.id === id)!;
+    const ok = b.where ? b.where.every((part) => filledIn[part]?.includes(b.token)) : result.filled.includes(b.token);
+    if (ok) continue;
+    const why = b.where ? "absent" : result.notTaken?.find((n) => n.token === b.token)?.why ?? "absent";
     Object.assign(row, { state: "not_placed", problem: true, note: `Not written: ${WHY_NOT[why]}.` });
   }
 
   // Counted from the page itself, not from the map.
-  const stillBlankOnPage = printedBlanks(textOf(result.buffer)).length;
-  const expected = rows.filter((r) => r.state !== "filled" && r.state !== "left_out").length;
+  const stillBlankOnPage = printedBlanks(textOf(filledFile)).length + letterheadParts(filledFile).reduce((n, part) => n + printedBlanks(xmlToText(part.xml)).length, 0);
+  const expected = rows.filter((r) => r.state !== "filled" && r.state !== "left_out").reduce((n, r) => n + (form.blanks.find((b) => b.id === r.blank)?.where?.length ?? 1), 0);
   if (stillBlankOnPage !== expected) notes.push(`The filled page shows ${stillBlankOnPage} printed blank${stillBlankOnPage === 1 ? "" : "s"}; this report accounts for ${expected}. Read the form.`);
 
   const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: clauseRows, notes, stillBlankOnPage });
-  return { docx: result.buffer, report };
+  return { docx: filledFile, report };
 }

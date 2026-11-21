@@ -9,7 +9,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **1.** Make `.docx` example output byte-stable and add a test that two builds of each example form are identical. *Proof:* test passes.
 - [x] **2.** Add `--date-locale` to the command and a date-style setting on the web screen. *Proof:* test: a fill prints 20 November 2026 with en-GB.
 - [x] **3.** Turn a value's line breaks into Word line breaks. *Proof:* test: a two-line address prints on two lines.
-- [ ] **4.** Read and fill blanks in headers and footers. *Proof:* test: a `{ref}` in a footer is found, filled and reported.
+- [x] **4.** Read and fill blanks in headers and footers. *Proof:* test: a `{ref}` in a footer is found, filled and reported.
 - [ ] **5.** Stop treating an empty spacer cell as a blank when its row has no label text to its left, and add a per-blank `ignore` link kind. *Proof:* test on a table with a spacer column.
 - [ ] **6.** Add `formfill check <form>`: lists every blank, its place, and anything that blocks a confirm. *Proof:* test on the three examples.
 - [ ] **7.** Add `formfill demo` so the installed package can run the demo without the repo. *Proof:* test: runs from a temp folder.

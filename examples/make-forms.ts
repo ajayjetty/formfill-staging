@@ -24,14 +24,21 @@ const BORDERS = ["top", "left", "bottom", "right", "insideH", "insideV"].map((b)
 export const labelTable = (labels: string[]) =>
   `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblBorders>${BORDERS}</w:tblBorders></w:tblPr>${labels.map((l) => `<w:tr>${cell(`<w:p>${run(l, { bold: true })}</w:p>`, 3000)}${cell("<w:p/>", 6000)}</w:tr>`).join("")}</w:tbl>`;
 
-/** A minimal, valid .docx around a body. */
-export function docx(body: string): Buffer {
+const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+
+/** A minimal, valid .docx around a body, with an optional header and footer (paragraph XML each). */
+export function docx(body: string, parts: { header?: string; footer?: string } = {}): Buffer {
   const zip = new PizZip();
   // A fixed date, so the same form is the same bytes every time it is made.
   const add = (name: string, text: string) => zip.file(name, text, { date: new Date(Date.UTC(2026, 0, 1)) });
-  add("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
-  add("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
-  add("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  const kinds = (["header", "footer"] as const).filter((k) => parts[k]);
+  add("[Content_Types].xml", `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>${kinds.map((k) => `<Override PartName="/word/${k}1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${k}+xml"/>`).join("")}</Types>`);
+  add("_rels/.rels", `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  if (kinds.length) add("word/_rels/document.xml.rels", `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${kinds.map((k) => `<Relationship Id="rId_${k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${k}" Target="${k}1.xml"/>`).join("")}</Relationships>`);
+  if (parts.header) add("word/header1.xml", `${XML}<w:hdr ${W}>${parts.header}</w:hdr>`);
+  if (parts.footer) add("word/footer1.xml", `${XML}<w:ftr ${W}>${parts.footer}</w:ftr>`);
+  add("word/document.xml", `${XML}<w:document ${W}><w:body>${body}<w:sectPr>${kinds.map((k) => `<w:${k}Reference w:type="default" r:id="rId_${k}"/>`).join("")}<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
   return zip.generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer;
 }
 

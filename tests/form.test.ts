@@ -4,7 +4,7 @@ import { confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLi
 import { proposeStandIn } from "../src/propose.js";
 import { fromCsvFile } from "../src/records.js";
 import { reportMarkdown } from "../src/report.js";
-import { textOf } from "../src/docx.js";
+import { letterheadParts, textOf, xmlToText } from "../src/docx.js";
 import { docx, loanAgreement, membershipApplication, p, welcomeLetter } from "../examples/make-forms.js";
 
 const records = await fromCsvFile("examples/records/members.csv");
@@ -170,4 +170,23 @@ test("a value with line breaks prints on separate lines in Word", () => {
   assert.equal(textOf(out).trim(), "Address: 4 Placeholder Road\nFlat 2 & 3\nCity: Anytown");
   assert.equal(report.problems, 0);
   assert.equal(report.stillBlankOnPage, 0);
+});
+
+test("blanks in a header and a footer are found, filled and reported; the letterhead's own words stay", () => {
+  const file = docx(p("Dear {{name}},") + p("Ref: ____"), { header: p("Example Tool Library") + p("Ref: ____"), footer: p("Page for {{name}} | Reg. no. 000000") });
+  let form = newForm(file, "Letterhead");
+  assert.deepEqual(form.blanks.map((b) => [b.label, b.where ?? "body"]), [["name", "body"], ["Ref", "body"], ["Ref", ["word/header1.xml"]], ["name", ["word/footer1.xml"]]]);
+  form = confirmMap(setLinks(form, { b1: { fill: "record", field: "name" }, b2: { fill: "record", field: "ref" }, b3: { fill: "record", field: "ref" }, b4: { fill: "record", field: "name" } }).form);
+  const { docx: out, report } = fillForm({ form, file, record: { name: "Ada Example", ref: "R-7" }, recordFrom: "x" });
+  assert.equal(textOf(out).trim(), "Dear Ada Example,\nRef: R-7");
+  const parts = Object.fromEntries(letterheadParts(out).map((x) => [x.name, xmlToText(x.xml).trim()]));
+  assert.equal(parts["word/header1.xml"], "Example Tool Library\nRef: R-7");
+  assert.equal(parts["word/footer1.xml"], "Page for Ada Example | Reg. no. 000000");
+  assert.equal(report.problems, 0);
+  assert.equal(report.stillBlankOnPage, 0);
+
+  const partly = fillForm({ form, file, record: { name: "Ada Example" }, recordFrom: "x" });
+  assert.equal(partly.report.stillBlankOnPage, 2, "the body's and the header's Ref still stand, and both are counted");
+  assert.equal(partly.report.rows.filter((r) => r.state === "missing").length, 2);
+  assert.equal(partly.report.notes.length, 0);
 });

@@ -458,6 +458,32 @@ export function letterheadText(buffer: Buffer): string {
     .split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
 }
 
+/** The header and footer parts of a Word file, each with its name in the file and its XML. */
+export function letterheadParts(buffer: Buffer): Array<{ name: string; xml: string }> {
+  return new PizZip(buffer).file(LETTERHEAD_PART).map((f) => ({ name: f.name, xml: f.asText() }))
+    // Headers before footers, as a page reads; each kind in its own order.
+    .sort((a, b) => Number(a.name.includes("footer")) - Number(b.name.includes("footer")) || a.name.localeCompare(b.name));
+}
+
+/**
+ * Fill blanks inside one header or footer part, with the same engine the body uses: the part is
+ * filled as if it were a document's body, and written back to its own place. Returns the new file
+ * and which tokens were written.
+ */
+export function fillLetterheadPart(buffer: Buffer, partName: string, values: Record<string, string>, naming: Record<string, BlankNaming | undefined>): { buffer: Buffer; filled: string[] } {
+  const zip = new PizZip(buffer);
+  const part = zip.file(partName);
+  const body = zip.file(DOC_PART);
+  if (!part || !body) return { buffer, filled: [] };
+  const bodyXml = body.asText();
+  zip.file(DOC_PART, part.asText());
+  const out = fillDocx(zip.generate({ type: "nodebuffer" }) as Buffer, values, undefined, undefined, undefined, naming);
+  const done = new PizZip(out.buffer);
+  done.file(partName, done.file(DOC_PART)!.asText());
+  done.file(DOC_PART, bodyXml);
+  return { buffer: done.generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer, filled: out.filled };
+}
+
 /** Whether the header or footer holds a picture. */
 export function letterheadHasPicture(buffer: Buffer): boolean {
   return new PizZip(buffer).file(LETTERHEAD_PART).some((f) => /<w:drawing[\s>]|<w:pict[\s>]/.test(f.asText()));

@@ -20,6 +20,8 @@ export type Blank = {
   leadingMark?: string;
   /** Words the form prints straight after the blank ("months"), for the same reason. */
   trailingWords?: string;
+  /** Absent: the blank is in the body. Else the header or footer parts of the file it stands in ("word/footer1.xml"); the same blank printed in several is one blank. */
+  where?: string[];
   /** True when the words that name this blank stand more than once on the form, so its place cannot be told apart. */
   ambiguous?: boolean;
   /** The optional clause this blank sits inside, when it sits inside one. */

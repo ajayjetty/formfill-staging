@@ -6,7 +6,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 
 - **Word `.docx` forms only.** No PDF forms, no old `.doc` files, no Google Docs (export to `.docx` first).
 - **A blank is found only if it is printed as one**: underscores, `[ ]`, `( )` holding spaces, a name in `< >` or `{ }`, or an empty table cell beside a label. A bare label with nothing after it ("Use:"), or a name in round brackets ("(Start Date)"), is not found. Retype it as a line of underscores or a `{name}`.
-- **Body text only.** Blanks in headers, footers, text boxes, footnotes and comments are not found or filled.
+- **Body, headers and footers.** Blanks in text boxes, footnotes and comments are not found or filled. Optional clauses work in the body only.
 - **Values go in as the record has them.** No date or number formatting. The one change made: a value that repeats what the form prints around the blank ("$" before it, "days" after it) drops the repeat, and the report says so.
 - **Clause rules are simple.** All conditions of a rule must hold. There is no "contains". Two rules for one clause act as "either". Clauses cannot be nested.
 - **Clause markers are typed into the Word file by you.** Nothing guesses which paragraphs are optional.

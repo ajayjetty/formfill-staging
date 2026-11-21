@@ -74,7 +74,7 @@ function show(form: Form): string {
     `${form.name}  (id: ${form.id})`,
     `Map: ${form.confirmedAt ? `confirmed ${form.confirmedAt}` : "NOT confirmed"}${form.proposedBy ? `, proposed by ${form.proposedBy}` : ""}`,
     "", "Blanks:",
-    ...form.blanks.map((b) => `  ${b.id.padEnd(4)} ${b.label}\n       on the form: ${b.line}${b.clause ? `\n       inside optional clause: ${b.clause}` : ""}\n       filled from: ${linkSaid(form.map[b.id])}`),
+    ...form.blanks.map((b) => `  ${b.id.padEnd(4)} ${b.label}\n       on the form: ${b.line}${b.clause ? `\n       inside optional clause: ${b.clause}` : ""}${b.where ? `\n       in the ${b.where.some((w) => w.includes("header")) ? "header" : "footer"}` : ""}\n       filled from: ${linkSaid(form.map[b.id])}`),
   ];
   if (form.clauses.length) {
     lines.push("", "Optional clauses:");

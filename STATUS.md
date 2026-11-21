@@ -25,6 +25,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 - **PDF output.** No converter on the build laptop (no LibreOffice, no Docker). Two tries to get one were stopped by the session's permission rules (driving the Pages app; running a downloaded LibreOffice-in-WebAssembly package). The conversion code is tested against a stand-in converter only. `tests/pdf.test.ts` runs the real conversion on the three forms as soon as LibreOffice is installed or `GOTENBERG_URL` is set. **Needs the owner:** install LibreOffice, then run `npm test`.
 - **The real model call.** No key is on file for this project, so it has never run live.
+- Headers and footers are read and filled (tested on generated forms).
 - Only code-generated example forms are tested. Filled files were not opened in Microsoft Word.
 - The fill flow was not re-run by hand at phone width (layout only).
 
@@ -34,9 +35,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 3 of 200 (1, 2, 3).
+- Ticked: 4 of 200 (1, 2, 3, 4).
 - Waiting on the owner before this point: none.
-- Next task for a build session: 4. Read and fill blanks in headers and footers.
+- Next task for a build session: 5. Stop treating an empty spacer cell as a blank when its row has no label text to its left, and add a per-blank `ignore` link kind.
 
 ## Rules for whoever continues
 
