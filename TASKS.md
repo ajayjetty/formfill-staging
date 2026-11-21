@@ -37,9 +37,9 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **26.** Choose-one blanks ("Mr / Mrs / Ms" style, strike the others) left for hand with a clear report line. *Proof:* test.
 - [ ] **27.** BLOCKED on task 19 (needs a form with a text box saved by Word, to test against the real markup): read blanks inside text boxes and shapes. *Proof:* test.
 - [x] **28.** Read blanks in footnotes and endnotes. *Proof:* test.
-- [ ] **29.** Handle Word content controls (structured document tags) as blanks. *Proof:* test on a form with three content controls.
-- [ ] **30.** Handle Word legacy form fields (FORMTEXT) as blanks. *Proof:* test.
-- [ ] **31.** Handle Word mail-merge fields (MERGEFIELD) as blanks. *Proof:* test.
+- [x] **29.** Handle Word content controls (structured document tags) as blanks. *Proof:* test on a form with three content controls.
+- [x] **30.** Handle Word legacy form fields (FORMTEXT) as blanks. *Proof:* test.
+- [x] **31.** Handle Word mail-merge fields (MERGEFIELD) as blanks. *Proof:* test.
 - [ ] **32.** Accept tracked changes before reading, and say so in the report. *Proof:* test.
 - [ ] **33.** Clause rules: `any of` groups and `contains` on list fields. *Proof:* tests.
 - [ ] **34.** Nested optional clauses. *Proof:* test.

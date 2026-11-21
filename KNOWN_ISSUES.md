@@ -13,6 +13,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 
 ## Things that can surprise you
 
+- **Word's own content controls, text form fields and mail-merge fields are read as blanks**, by the name their author gave them. In the filled file the control or field is gone and plain text stands in its place. Drop-down and check-box controls are left alone. This was written from the file format's specification and tested on markup built to it, not yet on files saved by Word.
 - **Pictures** (signatures, logos) go into body blanks only, as PNG or JPEG, at a set width. The web screen cannot supply them yet: use `fill --pictures <folder>` or the library. The result is checked by its structure and by a LibreOffice conversion in CI; nobody has looked at one in Word.
 - **Tick boxes** are set from the command (`--tick`) or the library; the web screen shows such a link but cannot create one yet.
 - **Repeating parts take their values from the list's items by name**, not from the map, so they are not formatted and have no per-value line in the report (the report says how many were written and from which field). A blank that sits straight under a repeating table and is named only by the line above it may not be found again after the table has grown; give it words of its own.

@@ -355,3 +355,29 @@ test("a blank in a footnote is found, filled and reported", () => {
   assert.equal(report.problems, 0);
   assert.equal(report.stillBlankOnPage, 0);
 });
+
+test("Word's own fields are blanks: content controls, legacy form fields and merge fields, by the names their author gave", () => {
+  const sdt = (alias: string, shown: string, extra = "") => `<w:sdt><w:sdtPr><w:alias w:val="${alias}"/><w:tag w:val="t"/>${extra}<w:showingPlcHdr/></w:sdtPr><w:sdtContent><w:r><w:rPr><w:b/></w:rPr><w:t>${shown}</w:t></w:r></w:sdtContent></w:sdt>`;
+  const fld = (kind: string) => `<w:r><w:fldChar w:fldCharType="${kind}"/></w:r>`;
+  const formText = (name: string) => `<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="${name}"/><w:enabled/><w:textInput/></w:ffData></w:fldChar></w:r><w:r><w:instrText xml:space="preserve"> FORMTEXT </w:instrText></w:r>${fld("separate")}<w:r><w:t xml:space="preserve">\u2002\u2002\u2002</w:t></w:r>${fld("end")}`;
+  const merge = (name: string) => `${fld("begin")}<w:r><w:instrText xml:space="preserve"> MERGEFIELD  ${name}  \\* MERGEFORMAT </w:instrText></w:r>${fld("separate")}<w:r><w:t>«${name}»</w:t></w:r>${fld("end")}`;
+  const page = `${fld("begin")}<w:r><w:instrText> PAGE </w:instrText></w:r>${fld("separate")}<w:r><w:t>1</w:t></w:r>${fld("end")}`;
+  const body = `<w:p>${run("Client: ")}${sdt("Client name", "Click here to enter text.")}</w:p>`
+    + `<w:p>${run("Reference: ")}${formText("RefNo")}</w:p>`
+    + `<w:p>${run("Dear ")}${merge("First_Name")}${run(" ")}<w:fldSimple w:instr=" MERGEFIELD Last_Name "><w:r><w:t>«Last_Name»</w:t></w:r></w:fldSimple>${run(",")}</w:p>`
+    + `<w:p>${run("Plan: ")}${sdt("Plan", "Choose an item.", '<w:dropDownList><w:listItem w:value="A"/></w:dropDownList>')}</w:p>`
+    + `<w:p>${run("Page ")}${page}</w:p>`;
+  const file = docx(body);
+  let form = newForm(file, "Fields");
+  assert.deepEqual(form.blanks.map((b) => b.label), ["Client name", "RefNo", "First Name", "Last Name"], "a drop-down and a page number are not blanks");
+  form = confirmMap(setLinks(form, { b1: { fill: "record", field: "client" }, b2: { fill: "record", field: "ref" }, b3: { fill: "record", field: "first" }, b4: { fill: "record", field: "last" } }).form);
+  const { docx: out, report } = fillForm({ form, file, record: { client: "Example Bakery", ref: "R-9", first: "Ada", last: "Example" }, recordFrom: "x" });
+  assert.equal(textOf(out).trim(), "Client: Example Bakery\nReference: R-9\nDear Ada Example,\nPlan: Choose an item.\nPage 1");
+  assert.equal(report.problems, 0);
+  const xml = new PizZip(out).file("word/document.xml")!.asText();
+  assert.match(xml, /<w:rPr><w:b\/><\/w:rPr><w:t xml:space="preserve">Example Bakery/, "the value keeps the control's own formatting");
+  assert.match(xml, /<w:dropDownList>/, "the drop-down control is still there");
+  assert.match(xml, /PAGE/, "the page field is still a field");
+  assert.ok(fillForm({ form, file, record: { client: "Example Bakery", first: "Ada", last: "Example" }, recordFrom: "x" }).report.rows[0].state === "missing");
+  assert.match(textOf(fillForm({ form, file, record: { client: "E", first: "A", last: "E" }, recordFrom: "x" }).docx), /Reference: \{RefNo\}/, "an unfilled form field shows its name, not five invisible spaces");
+});

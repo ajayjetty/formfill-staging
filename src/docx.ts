@@ -512,6 +512,7 @@ export function letterheadPartOf(buffer: Buffer, text: string): "header" | "foot
 export function xmlToText(xml: string): string {
   return xml
     .replace(/<w:tabs>[\s\S]*?<\/w:tabs>/g, "")
+    .replace(/<w:instrText\b[^>]*>[\s\S]*?<\/w:instrText>/g, "")
     .replace(/<w:p\b[^>]*\/>/g, "\n")
     .replace(/<\/w:p>/g, "\n")
     .replace(/<w:tab\b[^>]*\/>/g, "\t")

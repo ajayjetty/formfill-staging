@@ -12,6 +12,7 @@ import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadP
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { asFormat, formatSaid, formatValue } from "./format.js";
 import { pictureFromDataUri, placePictures, readPicture, type Picture } from "./image.js";
+import { withWordFieldsAsBlanks } from "./wordfields.js";
 import { expandRepeats, findRepeats, withoutRepeats, type Repeat } from "./repeat.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
 
@@ -48,6 +49,9 @@ function withBodyXml(file: Buffer, xml: string): Buffer {
   zip.file(DOC, xml);
   return zip.generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer;
 }
+
+/** The form as it is read and filled: Word's own fields written as printed blanks, and empty value cells given a line. */
+const prepared = (file: Buffer): Buffer => formBytes(withWordFieldsAsBlanks(file));
 
 /** The blanks of one text (the body, or one header or footer), without ids. */
 function blanksOfText(text: string, clauseAt: (pos: number) => string | undefined): Array<Omit<Blank, "id">> {
@@ -106,7 +110,7 @@ export function choicesIn(text: string): string[] {
 
 /** What a form holds: its blanks in order (the body, then headers and footers), and the optional clauses it declares. Pure; no model. */
 export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; repeats: Repeat[]; choices: string[]; text: string } {
-  const whole = formBytes(file);
+  const whole = prepared(file);
   const repeats = findRepeats(bodyXml(whole));
   // Blanks inside a repeating part belong to its items, not to the map: the rest of the form is read without them.
   const ready = repeats.length ? withBodyXml(whole, withoutRepeats(bodyXml(whole))) : whole;
@@ -139,7 +143,7 @@ export function checkFile(file: Buffer): { blanks: Blank[]; clauses: string[]; p
   if (!read.blanks.length) problems.push("No blanks were found. Blanks are found by how they are printed: underscores, [ ], a name in < > or { }, or an empty table cell beside a label.");
   for (const b of read.blanks) if (b.ambiguous) problems.push(`"${b.label}" (${b.line}) reads the same as another place on the form. Give it different words beside it.`);
   // A clause that opens and never closes only shows when the clauses are applied.
-  try { applyClauseBlocks(new PizZip(formBytes(file)).file("word/document.xml")?.asText() ?? "", read.clauses); } catch (e) { problems.push(e instanceof Error ? e.message : String(e)); }
+  try { applyClauseBlocks(new PizZip(prepared(file)).file("word/document.xml")?.asText() ?? "", read.clauses); } catch (e) { problems.push(e instanceof Error ? e.message : String(e)); }
   for (const b of read.blanks) if (b.clause && b.where) problems.push(`"${b.label}" is inside a clause in a header or footer; clauses work in the body only.`);
   return { ...read, problems };
 }
@@ -366,9 +370,9 @@ export function fillForm(input: FillInput): Filled {
     return row;
   });
 
-  const prepared = formBytes(file);
-  const expanded = form.repeats?.length ? expandRepeats(bodyXml(prepared), record) : null;
-  const result = fillDocx(expanded ? withBodyXml(prepared, expanded.xml) : prepared, values, include, form.blanks.filter((b) => !b.where).map((b) => b.token), undefined, naming);
+  const ready = prepared(file);
+  const expanded = form.repeats?.length ? expandRepeats(bodyXml(ready), record) : null;
+  const result = fillDocx(expanded ? withBodyXml(ready, expanded.xml) : ready, values, include, form.blanks.filter((b) => !b.where).map((b) => b.token), undefined, naming);
   let filledFile = cleared.size ? withoutClearedMarks(result.buffer) : result.buffer;
   if (Object.keys(pictureMarks).length) filledFile = placePictures(filledFile, pictureMarks).buffer;
   const filledIn: Record<string, string[]> = {};

@@ -21,6 +21,8 @@ FormFill finds a blank by **how the form prints it**, never by reading what the 
 
 Also found: **an empty table cell straight after a cell with text** in the same row. The label cell names it.
 
+Also found, by the name the form's author gave in Word: **content controls** (plain and rich text), **text form fields**, and **mail-merge fields**. A content control named "Client name" is the blank `{Client name}`.
+
 ## What is deliberately not a blank
 
 | A line of the form | Blanks found on it |
