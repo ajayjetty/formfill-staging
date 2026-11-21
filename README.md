@@ -218,7 +218,7 @@ A PDF is made by a Word engine, so the form keeps its layout. Install [LibreOffi
 - **Applications and intake forms.** A form with a table of labelled cells, filled from what you already hold.
 - **Anything you must be able to stand behind.** The report shows a reviewer where every value came from before the form goes out.
 
-Worked examples for letters, contracts and applications: [docs/USE-CASES.md](docs/USE-CASES.md). How blanks are found, style by style: [docs/HOW-BLANKS-ARE-FOUND.md](docs/HOW-BLANKS-ARE-FOUND.md). Where this is going: [ROADMAP.md](ROADMAP.md).
+Twenty made-up forms across seven kinds of work, each shown before and after: [docs/PACKS.md](docs/PACKS.md). Worked examples for letters, contracts and applications: [docs/USE-CASES.md](docs/USE-CASES.md). How blanks are found, style by style: [docs/HOW-BLANKS-ARE-FOUND.md](docs/HOW-BLANKS-ARE-FOUND.md). Where this is going: [ROADMAP.md](ROADMAP.md).
 
 ## For builders
 

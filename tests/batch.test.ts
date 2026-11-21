@@ -6,7 +6,7 @@ import { join } from "node:path";
 import PizZip from "pizzip";
 import { batchZip, fillBatch, summaryMarkdown } from "../src/batch.js";
 import { confirmMap, newForm, setLinks } from "../src/form.js";
-import { fromCsvText, fromJsonValue, fromXlsxFile, joinRecordSets } from "../src/records.js";
+import { fromCsvText, fromFhirBundle, fromJsonValue, fromXlsxFile, joinRecordSets } from "../src/records.js";
 import { textOf } from "../src/docx.js";
 import { docx, p } from "../examples/make-forms.js";
 
@@ -76,4 +76,28 @@ test("an Excel sheet is read: shared and inline text, numbers, a named sheet, an
   assert.deepEqual(sheet.records, [{ name: "Ada Example", fee: "40.5", paid: "yes" }, { name: "Fish & Chips", fee: "", paid: "no" }]);
   assert.equal((await fromXlsxFile(path)).fields[0], "only a note", "with no sheet named, the first one");
   await assert.rejects(fromXlsxFile(path, { sheet: "Nope" }), /has no sheet "Nope". It has: Notes, Members & fees/);
+});
+
+test("a FHIR bundle of synthetic data gives one record per patient, with their own coverage, and fills a pack form", async () => {
+  const { PACKS, packDocx } = await import("../examples/packs.js");
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [
+    { resource: { resourceType: "Patient", id: "ex-1", identifier: [{ value: "EX-0001" }], name: [{ use: "nickname", given: ["Addie"] }, { use: "official", family: "Example", given: ["Ada", "Marie"] }], birthDate: "1990-03-01", gender: "female", telecom: [{ system: "phone", value: "555-0101" }, { system: "email", value: "ada@example.com" }], address: [{ line: ["4 Placeholder Road", "Flat 2"], city: "Anytown", postalCode: "00001" }] } },
+    { resource: { resourceType: "Coverage", id: "cov-1", beneficiary: { reference: "Patient/ex-1" }, subscriberId: "EXM-445566", payor: [{ display: "Example Mutual" }], class: [{ type: { coding: [{ code: "plan" }] }, name: "Standard" }] } },
+    { resource: { resourceType: "Patient", id: "ex-2", name: [{ family: "Sample", given: ["Ben"] }], birthDate: "1985-07-12" } },
+    { resource: { resourceType: "Observation", id: "ignored" } },
+  ] };
+  const set = fromFhirBundle(bundle, "synthetic.json");
+  assert.equal(set.records.length, 2);
+  assert.deepEqual(set.records[0], { patient_name: "Ada Marie Example", given_name: "Ada Marie", family_name: "Example", date_of_birth: "1990-03-01", sex: "female", patient_id: "EX-0001", phone: "555-0101", email: "ada@example.com", address: "4 Placeholder Road, Flat 2", city: "Anytown", postcode: "00001", insurer: "Example Mutual", policy_number: "EXM-445566", plan: "Standard" });
+  assert.deepEqual([set.records[1].patient_name, set.records[1].insurer, set.where(1)], ["Ben Sample", "", "Patient ex-2"]);
+  assert.throws(() => fromFhirBundle({ resourceType: "Bundle", entry: [] }), /holds no Patient/);
+  // The consent form of the healthcare pack, filled from the bundle's first patient.
+  const consent = PACKS.find((p) => p.id === "healthcare")!.forms.find((f) => f.name === "Consent to share records")!;
+  const consentFile = packDocx(consent);
+  let cform = newForm(consentFile, "Consent");
+  cform = confirmMap(setLinks(cform, Object.fromEntries(cform.blanks.map((b) => [b.id, b.label === "patient name" ? { fill: "record", field: "patient_name" } : b.label === "date of birth" ? { fill: "record", field: "date_of_birth", format: { kind: "date", style: "long" } } : b.label === "referred to" ? { fill: "fixed", value: "Example Physiotherapy Centre" } : { fill: "signing", signer: "the patient" }]))).form);
+  const { fillForm } = await import("../src/form.js");
+  const out = fillForm({ form: cform, file: consentFile, record: set.records[0], recordFrom: `${set.source}, ${set.where(0)}` });
+  assert.match(textOf(out.docx), /I, Ada Marie Example, born March 1, 1990, agree/);
+  assert.equal(out.report.rows.find((r) => r.label === "patient name")!.source, 'synthetic.json, Patient ex-1, field "patient_name"');
 });

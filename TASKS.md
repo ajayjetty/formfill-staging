@@ -186,21 +186,21 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 ## September 2027: industry packs, all made-up data
 
-- [ ] **154.** Healthcare pack: a referral letter, a prior-authorization request form and a consent form, all made up. *Proof:* examples fill from a made-up patient list.
+- [x] **154.** Healthcare pack: a referral letter, a prior-authorization request form and a consent form, all made up. *Proof:* examples fill from a made-up patient list.
 - [ ] **155.** Research task: healthcare referrals and prior-authorization forms; what Da Vinci PAS covers and what stays on paper. *Proof:* file updated with links.
-- [ ] **156.** FHIR input: read a Patient and Coverage bundle (synthetic data) as a record. *Proof:* test on synthetic resources.
-- [ ] **157.** A plain note in the healthcare docs: FormFill is not certified for anything and is not a PAS implementation. *Proof:* docs reviewed.
-- [ ] **158.** HR pack: offer letter, contract with optional clauses, new-starter form. *Proof:* examples fill.
-- [ ] **159.** HR docs: what an electronic I-9 system must do by rule, and what FormFill does and does not cover. *Proof:* docs with links.
-- [ ] **160.** Finance pack: account opening form, direct debit style mandate, loan application. *Proof:* examples fill.
-- [ ] **161.** Insurance pack: a certificate-style form in two yearly versions (made up, not ACORD's own). *Proof:* examples fill and carry over.
-- [ ] **162.** Legal pack: an engagement letter, a court-style form, a notice with optional clauses. *Proof:* examples fill.
-- [ ] **163.** Customer service pack: complaint reply, refund confirmation, account change letter. *Proof:* examples fill.
+- [x] **156.** FHIR input: read a Patient and Coverage bundle (synthetic data) as a record. *Proof:* test on synthetic resources.
+- [x] **157.** A plain note in the healthcare docs: FormFill is not certified for anything and is not a PAS implementation. *Proof:* docs reviewed.
+- [x] **158.** HR pack: offer letter, contract with optional clauses, new-starter form. *Proof:* examples fill.
+- [x] **159.** HR docs: what an electronic I-9 system must do by rule, and what FormFill does and does not cover. *Proof:* docs with links.
+- [x] **160.** Finance pack: account opening form, direct debit style mandate, loan application. *Proof:* examples fill.
+- [x] **161.** Insurance pack: a certificate-style form in two yearly versions (made up, not ACORD's own): done as the flat PDF certificate in `docs/FLAT-PDFS.md`. *Proof:* the two versions fill and carry over in tests.
+- [x] **162.** Legal pack: an engagement letter, a court-style form, a notice with optional clauses. *Proof:* examples fill.
+- [x] **163.** Customer service pack: complaint reply, refund confirmation, account change letter. *Proof:* examples fill.
 - [ ] **164.** Research task: customer-service letters and case systems. *Proof:* file updated with links.
-- [ ] **165.** Education and public-sector pack: enrolment form, permit application. *Proof:* examples fill.
-- [ ] **166.** Consumer pack: a personal set (job application, club membership, change of address). *Proof:* examples fill.
-- [ ] **167.** A gallery page in the docs listing every example with its report. *Proof:* every link works in a test.
-- [ ] **168.** Use-case pages for each pack, with the enterprise and the consumer angle. *Proof:* each page has a runnable example.
+- [x] **165.** Education and public-sector pack: enrolment form, permit application. *Proof:* examples fill.
+- [x] **166.** Consumer pack: a personal set (job application, club membership, change of address). *Proof:* examples fill.
+- [x] **167.** A gallery page in the docs listing every example with its report. *Proof:* every link works in a test.
+- [x] **168.** Use-case pages for each pack, with the enterprise and the consumer angle. *Proof:* each page has a runnable example.
 - [ ] **169.** OWNER: pick which packs ship in 1.0. *Proof:* owner's choice recorded.
 - [ ] **170.** Blog drafts: one per pack (six files). *Proof:* files exist.
 

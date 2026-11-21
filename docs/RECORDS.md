@@ -13,6 +13,7 @@ A form is filled from a **record**: one row of named values. FormFill reads reco
 | A SQLite table | `--sqlite file.db --table members --key id` | `fromSqliteTable(file, table, { key })` | `id 41` |
 | A SQLite query | `--sqlite file.db --sql "select ..." --key id` | `fromSqlite(file, sql, { key })` | `id 41` |
 | Postgres, MySQL, any database | library only | `fromQuery(() => yourDriver.query(...), { source, key })` | `id 41` |
+| A FHIR bundle (Patient, Coverage) | library only | `fromFhirBundle(bundle, name)` | `Patient ex-1` |
 | A Google Sheet | library only | fetch the values yourself, then `fromJsonValue(rows, name)` | what you choose |
 
 Runnable examples for the last two, with stand-ins so they need no database and no Google account: [examples/records-database.ts](../examples/records-database.ts), [examples/records-google-sheet.ts](../examples/records-google-sheet.ts). Both are run by the test suite.

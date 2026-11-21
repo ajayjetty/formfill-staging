@@ -78,7 +78,7 @@ function blanksOfText(text: string, clausesAt: (pos: number) => string[]): Array
     // words that open its line; else the words between the blank before it and itself; else the words left of or above it.
     const earlier = Array.from(line.slice(0, at).matchAll(BLANK_RUN));
     const lastEarlier = earlier[earlier.length - 1];
-    const between = tidy(line.slice(lastEarlier ? lastEarlier.index! + lastEarlier[0].length : 0, at)).replace(/^\([^()]*\)\s*/, "").replace(/[:\s]+$/, "");
+    const between = tidy(line.slice(lastEarlier ? lastEarlier.index! + lastEarlier[0].length : 0, at)).replace(/^\([^()]*\)\s*/, "").replace(/^[\s,;.:)]+/, "").replace(/[:\s]+$/, "");
     const opening = tidy(line.slice(0, earlier[0]?.index ?? at)).replace(/[:\s]+$/, "");
     const caption = /^\s*\(([^()]+)\)/.exec(line.slice(at + p.part.length))?.[1]?.trim();
     const label = tidy(named ?? "") || (caption ? `${hasWords(opening) ? `${opening} ` : ""}(${caption})` : hasWords(between) ? between : tidy(p.rowLabel)) || "Blank";

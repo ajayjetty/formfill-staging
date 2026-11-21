@@ -248,6 +248,41 @@ export async function fromXlsxFile(path: string, opts: { sheet?: string } = {}):
   return { source: `${basename(path)}, sheet ${want.name}`, fields: names.filter(Boolean), records, where: (i) => `row ${i + 2}` };
 }
 
+/**
+ * One record from a FHIR R4 Bundle that holds a Patient and, optionally, a Coverage: the handful of
+ * plain facts a referral or an authorization form asks for. For synthetic or your own data; FormFill is
+ * not certified for healthcare and reads nothing but these two resource kinds.
+ *
+ * Fields: patient_name, given_name, family_name, date_of_birth, sex, patient_id, phone, email,
+ * address, city, postcode, insurer, policy_number, plan.
+ */
+export function fromFhirBundle(bundle: unknown, source = "FHIR bundle"): RecordSet {
+  const b = (bundle ?? {}) as { resourceType?: string; entry?: Array<{ resource?: Record<string, any> }> };
+  const resources = b.resourceType === "Bundle" ? (b.entry ?? []).map((e) => e.resource ?? {}) : [b as Record<string, any>];
+  const patients = resources.filter((r) => r.resourceType === "Patient");
+  if (!patients.length) throw new Error(`${source} holds no Patient.`);
+  const text = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
+  const records = patients.map((p) => {
+    const name = (p.name ?? []).find((n: any) => n.use === "official") ?? (p.name ?? [])[0] ?? {};
+    const given = (name.given ?? []).map(text).filter(Boolean).join(" ");
+    const family = text(name.family);
+    const tel = (system: string) => text((p.telecom ?? []).find((t: any) => t.system === system)?.value);
+    const addr = (p.address ?? [])[0] ?? {};
+    // The Coverage that names this patient as its beneficiary, when the bundle has one.
+    const cov = resources.find((r) => r.resourceType === "Coverage" && [`Patient/${p.id}`, p.id].includes(text(r.beneficiary?.reference))) ?? {};
+    const row: RecordRow = {
+      patient_name: text(name.text) || [given, family].filter(Boolean).join(" "), given_name: given, family_name: family,
+      date_of_birth: text(p.birthDate), sex: text(p.gender), patient_id: text((p.identifier ?? [])[0]?.value) || text(p.id),
+      phone: tel("phone"), email: tel("email"),
+      address: (addr.line ?? []).map(text).filter(Boolean).join(", "), city: text(addr.city), postcode: text(addr.postalCode),
+      insurer: text((cov.payor ?? [])[0]?.display), policy_number: text(cov.subscriberId), plan: text((cov.class ?? []).find((c: any) => c.type?.coding?.some((x: any) => x.code === "plan"))?.name),
+    };
+    return row;
+  });
+  const ids = patients.map((p) => text(p.id));
+  return { source, fields: Object.keys(records[0]), records, where: (i) => (ids[i] ? `Patient ${ids[i]}` : `patient ${i + 1}`) };
+}
+
 /** The one record a fill is for: by position (0 is the first), or by a field's value. */
 export function pickRecord(set: RecordSet, pick: number | { field: string; equals: string }): { record: RecordRow; index: number } {
   if (typeof pick === "number") {
