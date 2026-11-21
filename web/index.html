@@ -52,10 +52,10 @@
     <h2><span class="step">1</span>Your form</h2>
     <div class="row">
       <select id="formPick"></select>
-      <label><button type="button" id="uploadBtn">Upload a Word form (.docx)</button><input type="file" id="formFile" accept=".docx" hidden></label>
+      <label><button type="button" id="uploadBtn">Upload a form (Word .docx or fillable PDF)</button><input type="file" id="formFile" accept=".docx,.pdf" hidden></label>
       <button type="button" id="removeBtn">Remove this form</button>
     </div>
-    <p class="small">Word .docx only. Blanks are found by how they are printed: lines of underscores, [ ] boxes, names in &lt; &gt; or { }, and empty table cells beside a label.</p>
+    <p class="small">A Word .docx, or a PDF that has fields. In Word, blanks are found by how they are printed: lines of underscores, [ ] boxes, names in &lt; &gt; or { }, and empty table cells beside a label.</p>
   </section>
 
   <section id="s2" class="off">
@@ -231,7 +231,7 @@ async function fill(preview) {
     const r = d.report, base = `/api/forms/${encodeURIComponent(S.form.id)}/out/`;
     out.replaceChildren(
       h("div", { class: r.problems ? "note" : "ok" }, r.headline),
-      h("div", { class: "row" }, h("a", { href: base + d.files.docx }, "Download the Word file"), d.files.pdf ? h("a", { href: base + d.files.pdf }, "Download the PDF") : null, h("a", { href: base + d.files.report }, "Download the report"),
+      h("div", { class: "row" }, h("a", { href: base + d.files.docx }, d.files.kind === "pdf" ? "Download the filled PDF" : "Download the Word file"), d.files.pdf ? h("a", { href: base + d.files.pdf }, "Download the PDF") : null, h("a", { href: base + d.files.report }, "Download the report"),
         $("wantPdf").checked && !d.files.pdf ? h("span", { class: "small" }, d.pdfEngine ? "The PDF converter failed, so no PDF was made." : "No PDF: no converter is set up on this machine (see the README).") : null),
       h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, "Blank"), h("th", {}, "Status"), h("th", {}, "What went in"), h("th", {}, "Where it came from"))),
         h("tbody", {}, ...r.rows.map((x) => h("tr", {}, h("td", {}, x.label), h("td", {}, h("span", { class: "tag" + (x.problem ? " bad" : "") }, WORDS[x.state])), h("td", { "data-h": "Went in" }, x.value || ""), h("td", { "data-h": "From" }, x.source, x.note ? h("div", { class: "small" }, x.note) : null)))))),

@@ -1,7 +1,7 @@
 /**
  * Forms on file, kept as plain files in one folder:
  *
- *   <dataDir>/forms/<id>/form.docx    the Word file as uploaded
+ *   <dataDir>/forms/<id>/form.docx    the form as uploaded (form.pdf for a fillable PDF)
  *   <dataDir>/forms/<id>/form.json    what was read from it, the map, the rules, the yes
  *   <dataDir>/forms/<id>/out/         filled files and their reports
  */
@@ -9,7 +9,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Form } from "./model.js";
-import { newForm } from "./form.js";
+import { readForm } from "./any.js";
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 
@@ -23,10 +23,10 @@ export class Store {
   }
 
   async add(file: Buffer, name: string, fileName?: string): Promise<Form> {
-    let form = newForm(file, name, fileName);
+    let form = await readForm(file, name, fileName);
     for (let n = 2; existsSync(this.dir(form.id)); n++) form = { ...form, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
     await mkdir(this.dir(form.id), { recursive: true });
-    await writeFile(join(this.dir(form.id), "form.docx"), file);
+    await writeFile(join(this.dir(form.id), form.kind === "pdf" ? "form.pdf" : "form.docx"), file);
     await this.save(form);
     return form;
   }
@@ -42,7 +42,8 @@ export class Store {
   }
 
   file(id: string): Promise<Buffer> {
-    return readFile(join(this.dir(id), "form.docx"));
+    const pdf = join(this.dir(id), "form.pdf");
+    return readFile(existsSync(pdf) ? pdf : join(this.dir(id), "form.docx"));
   }
 
   async list(): Promise<Form[]> {

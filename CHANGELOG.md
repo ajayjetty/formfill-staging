@@ -14,7 +14,11 @@ First cut of FormFill as a tool of its own.
 - The package installs from its tarball and runs (`npm run pack-check`).
 - Twelve made-up forms saved by a different writer read and fill correctly.
 
+**Added after the first cut (all with tests)**
+- PDF forms with fields, through the library, the command and the web screen.
+- Value formats, repeating rows and blocks, tick boxes by rule, pictures, footnotes, Word's own content controls, form fields and merge fields, tracked changes accepted, nested clauses, a clause preview.
+
 **Not proven**
 - PDF output anywhere but Linux with LibreOffice (that one is proven in CI). Nobody has looked at the PDFs by eye yet.
 - The model proposal on a live key.
-- Forms saved by Microsoft Word or Google Docs.
+- Forms saved by Microsoft Word or Google Docs, and PDFs made by another program.

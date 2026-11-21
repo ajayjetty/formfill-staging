@@ -16,6 +16,8 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - Stand-in map proposer (no key). Proven by tests.
 - Confirm the map once; fills are refused until then and after any change. Proven by tests.
 - Fill from a record with no model call; optional clauses by rule; report of every blank and its source. Proven by tests, the demo, and reading the filled files back.
+- PDF forms with fields: read, map, confirm, fill, report, flatten; XFA and locked files refused. Proven by tests on three made-up PDFs built in code, a tested walk-through, and a hand run through the web screen on 2026-11-21.
+- Word extras, each with a test: value formats, repeating rows and blocks, tick boxes, pictures, footnotes, Word's own fields, tracked changes, nested clauses.
 - Record sources: CSV, JSON, API call, SQLite table or query, any database through `fromQuery`. Each has a test.
 - Command and web screen. The screen's whole path was run by hand in a browser at desktop width on 2026-11-20, and again at phone width (375 px, no sideways scroll) on 2026-11-21, from proposal through a value format, the clause preview, confirm and fill.
 - All tests pass with no key and no network (run `npm test` for the count). 1 test, a real PDF conversion of the three forms, is skipped on this laptop.
@@ -28,7 +30,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - **PDF output on this laptop.** It is proven in the private repo's CI instead: the `pdf` job installs LibreOffice on Linux and converts the three filled example forms for real (first passed in run 44936377981 on 2026-11-21). The build laptop has no converter, so `tests/pdf.test.ts` is skipped there. Fonts differ by machine, so a PDF should still be looked at by eye; CI keeps the three PDFs as a download named `example-pdfs`.
 - **The real model call.** No key is on file for this project, so it has never run live.
 - Headers and footers are read and filled (tested on generated forms).
-- No form saved by Microsoft Word or Google Docs is tested (the corpus of 12 was saved by macOS textutil, which drops tables). Filled files were not opened in Microsoft Word.
+- No PDF made by another program is tested, and no form saved by Microsoft Word or Google Docs is tested (the corpus of 12 was saved by macOS textutil, which drops tables). Filled files were not opened in Microsoft Word.
 
 ## In progress
 
@@ -36,9 +38,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 35 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40).
+- Ticked: 50 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55).
 - Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20, 27.
-- Next task for a build session: 41. Read an AcroForm PDF: list every field with its name, kind, page and the words printed beside it.
+- Next task for a build session: 56. Read a PDF with no fields: find printed blanks (lines, boxes, dotted runs) with their page positions.
 
 ## Rules for whoever continues
 

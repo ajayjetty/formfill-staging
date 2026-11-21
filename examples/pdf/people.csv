@@ -1,0 +1,4 @@
+full_name,reference,year_end,total_income,filing_status,statement_attached,address,cover_type,sum_insured,previous_claims,start_date,agrees,contact_again
+Ada Example,AB123456,2026-12-31,41250.5,Single,yes,"4 Placeholder Road, Anytown",Contents,25000,no,2027-01-15,yes,no
+Carlos Sample,CD99,2026-12-31,,joint,no,9 Demo Street,Flood,120000,yes,2027-02-01,yes,yes
+Efua Testcase,EF000000000,2026-12-31,18000,Married,,22 Mock Avenue,Buildings,90000,,2027-03-01,,

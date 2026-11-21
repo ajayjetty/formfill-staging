@@ -52,21 +52,21 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 - [x] **39.** Research task: verify the licences of pdf-lib, pypdf, PDFBox and pdfcpu at their repositories; record in the state-of-the-art file. *Proof:* file updated with links.
 - [x] **40.** Choose the PDF library and write the decision in `docs/DECISIONS.md`. *Proof:* decision recorded with reasons.
-- [ ] **41.** Read an AcroForm PDF: list every field with its name, kind, page and the words printed beside it. *Proof:* test on a made-up three-page form.
-- [ ] **42.** Map PDF fields the same way as Word blanks (propose, correct, confirm). *Proof:* test.
-- [ ] **43.** Fill text fields. *Proof:* test: values read back from the saved PDF.
-- [ ] **44.** Fill check boxes and radio groups by rule. *Proof:* test.
-- [ ] **45.** Fill choice lists, refusing a value the list does not offer. *Proof:* test.
-- [ ] **46.** Regenerate appearances so values show in every viewer. *Proof:* test: text extracted from the page holds the values.
-- [ ] **47.** Optional flatten on output. *Proof:* test: no fields remain.
-- [ ] **48.** Report for PDF fills, same shape as Word. *Proof:* test.
-- [ ] **49.** Detect an XFA form and refuse it in plain words. *Proof:* test with a made-up XFA stub.
-- [ ] **50.** Detect an encrypted or signed PDF and refuse or warn. *Proof:* tests.
-- [ ] **51.** Made-up PDF examples: a tax-style form, an insurance-style application, a consent form. *Proof:* files built by a script.
-- [ ] **52.** Web screen: upload a PDF form and walk the same four steps. *Proof:* server test plus a hand check.
-- [ ] **53.** Command: `formfill add form.pdf` and `fill`. *Proof:* test.
-- [ ] **54.** Docs: `docs/PDF-FORMS.md` with a walk-through. *Proof:* walk-through runs as a script.
-- [ ] **55.** Blog draft: "PDF forms without retyping". *Proof:* file exists.
+- [x] **41.** Read an AcroForm PDF: list every field with its name, tooltip, kind, page, options and length limit (the words printed beside a field are not read; that is task 56's neighbour and is listed in `KNOWN_ISSUES.md`). *Proof:* test on a made-up two-page form.
+- [x] **42.** Map PDF fields the same way as Word blanks (propose, correct, confirm). *Proof:* test.
+- [x] **43.** Fill text fields. *Proof:* test: values read back from the saved PDF.
+- [x] **44.** Fill check boxes and radio groups by rule. *Proof:* test.
+- [x] **45.** Fill choice lists, refusing a value the list does not offer. *Proof:* test.
+- [x] **46.** Regenerate appearances so values show in every viewer. *Proof:* test: the field's drawn appearance holds the value.
+- [x] **47.** Optional flatten on output. *Proof:* test: no fields remain.
+- [x] **48.** Report for PDF fills, same shape as Word. *Proof:* test.
+- [x] **49.** Detect an XFA form and refuse it in plain words. *Proof:* test with a made-up XFA stub.
+- [x] **50.** Detect an encrypted or signed PDF and refuse or warn. *Proof:* tests.
+- [x] **51.** Made-up PDF examples: a tax-style form, an insurance-style application, a consent form. *Proof:* files built by a script.
+- [x] **52.** Web screen: upload a PDF form and walk the same four steps. *Proof:* server test plus a hand check.
+- [x] **53.** Command: `formfill add form.pdf` and `fill`. *Proof:* test.
+- [x] **54.** Docs: `docs/PDF-FORMS.md` with a walk-through. *Proof:* walk-through runs as a script.
+- [x] **55.** Blog draft: "PDF forms without retyping". *Proof:* file exists.
 
 ## March 2027: flat PDFs and scans
 

@@ -23,6 +23,14 @@ export type Blank = {
   trailingWords?: string;
   /** Absent: the blank is in the body. Else the header or footer parts of the file it stands in ("word/footer1.xml"); the same blank printed in several is one blank. */
   where?: string[];
+  /** PDF forms only: what kind of field this is. Absent on a Word form. */
+  kind?: "text" | "checkbox" | "radio" | "choice" | "signature";
+  /** PDF forms only: the options a list or a choose-one group offers. */
+  options?: string[];
+  /** PDF forms only: the page the field is on, counting from 1. */
+  page?: number;
+  /** PDF forms only: the most letters a text field takes, when it sets a limit. */
+  maxLength?: number;
   /** True when the words that name this blank stand more than once on the form, so its place cannot be told apart. */
   ambiguous?: boolean;
   /** The optional clause this blank sits inside, when it sits inside one. */
@@ -60,6 +68,10 @@ export type Form = {
   fileName: string;
   /** SHA-256 of the uploaded bytes. A fill refuses a file that is not the one the map was confirmed on. */
   fileHash: string;
+  /** "pdf" for a fillable PDF. Absent for a Word form. */
+  kind?: "pdf";
+  /** The PDF carried a signature when it was uploaded; a fill says that signature no longer covers the file. */
+  signedPdf?: boolean;
   blanks: Blank[];
   /** Optional clause ids the form declares with [[clause:id]] ... [[/clause]]. */
   clauses: string[];

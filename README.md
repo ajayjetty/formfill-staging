@@ -2,14 +2,14 @@
 
 **Fill your own forms from your own records.**
 
-You upload a Word form you already use: a letter, a contract, an application. FormFill finds the blanks from the layout. A model proposes which field each blank wants, and you confirm that map once. After that the form is filled from your records with no model call, optional clauses are switched by plain rules, and every filled form comes with a report: each blank, what went in, and where the value came from.
+You upload a form you already use: a letter, a contract, an application, as a Word file or a fillable PDF. FormFill finds the blanks from the layout. A model proposes which field each blank wants, and you confirm that map once. After that the form is filled from your records with no model call, optional clauses are switched by plain rules, and every filled form comes with a report: each blank, what went in, and where the value came from.
 
-- Output: Word (`.docx`), and PDF when a converter is set up.
+- Output: a filled Word file (and a PDF of it when a converter is set up), or a filled PDF form.
 - Records: CSV, JSON, an API call, or a database.
 - Use it as a library, a command, or a small web screen.
 - MIT licence. Runs on your machine. The demo needs no key.
 
-**Known limit: Word forms only.** A PDF form or an old `.doc` file cannot be filled. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for the full list.
+**Forms it fills today:** Word files (`.docx`) and PDF forms that have fields. **Not yet:** a PDF with printed lines and no fields, an old `.doc` file, or a form on a website (see [ROADMAP.md](ROADMAP.md)). The full list of limits is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## Quick start
 
@@ -130,6 +130,10 @@ By how the form prints them, never by reading its words:
 Each blank is one place. Two blanks on one line are two blanks. Word often splits a blank across several runs of text; FormFill handles that, and writes each value into the blank's own letters so the rest of the line keeps its formatting.
 
 A blank with no value is **left standing** on the page. A blank still showing is the correct failure; an empty space that looks finished is not.
+
+## PDF forms
+
+A PDF with fields goes through the same steps: its fields are the blanks. Text fields take values (with a format if you ask), tick boxes take a tick rule, and a list or a choose-one group takes only one of its own options. XFA forms and locked files are refused in plain words. Walk-through and limits: [docs/PDF-FORMS.md](docs/PDF-FORMS.md).
 
 ## Optional clauses
 

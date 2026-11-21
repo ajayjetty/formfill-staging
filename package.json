@@ -29,6 +29,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "examples": "tsx examples/make-forms.ts",
+    "examples:pdf": "tsx examples/make-pdf-forms.ts",
     "demo": "tsx examples/demo.ts",
     "web": "tsx src/cli.ts web",
     "cli": "tsx src/cli.ts",
@@ -38,6 +39,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",
+    "pdf-lib": "^1.17.1",
     "pizzip": "^3.2.0"
   },
   "devDependencies": {

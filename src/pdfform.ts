@@ -1,0 +1,220 @@
+/**
+ * PDF forms that have fields (AcroForm): read the fields, fill them from a confirmed map, report.
+ *
+ * The same way of working as a Word form. Each field is a blank; a person confirms the map once; a
+ * fill is plain code with a report of every field, its value and its source. No model is asked here.
+ *
+ * What is refused, in plain words: XFA forms (the library cannot read them), encrypted files, and a
+ * value a field cannot take (not one of a list's options, longer than the field allows, or letters
+ * the PDF's built-in font cannot print). A field with no value is left empty, never guessed.
+ *
+ * Every call to the PDF library is in this file, so the library can be changed in one place.
+ */
+import type { PDFDocument as PDFDocumentType, PDFField, PDFForm } from "pdf-lib";
+import { fileHashOf } from "./hash.js";
+import { formatSaid, formatValue } from "./format.js";
+import type { Blank, Form, RecordRow } from "./model.js";
+import { buildReport, type FillReport, type ReportRow } from "./report.js";
+
+const lib = () => import("pdf-lib");
+
+export const isPdf = (file: Buffer): boolean => file.subarray(0, 5).toString("latin1") === "%PDF-";
+
+/** A field's name made readable: "applicant.full_name" reads "applicant full name". */
+const readable = (name: string): string => name.replace(/[._\[\]-]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\s+/g, " ").trim();
+
+async function open(file: Buffer): Promise<{ doc: PDFDocumentType; form: PDFForm }> {
+  const { PDFDocument, PDFName, PDFDict } = await lib();
+  let doc: PDFDocumentType;
+  try { doc = await PDFDocument.load(file, { ignoreEncryption: true, updateMetadata: false }); }
+  catch { throw new Error("That PDF could not be read. It may be damaged."); }
+  if (doc.isEncrypted) throw new Error("That PDF is locked with a password or permissions. Save an unlocked copy and upload that.");
+  // Looked for before the form is opened: the library silently strips XFA data the moment it opens a form.
+  let acro: unknown;
+  try { acro = doc.catalog.lookup(PDFName.of("AcroForm")); } catch { throw new Error("That PDF could not be read. It may be damaged."); }
+  if (acro instanceof PDFDict && acro.has(PDFName.of("XFA"))) throw new Error("That PDF is an XFA form (made with Adobe LiveCycle). FormFill cannot read XFA forms; ask for a standard fillable PDF.");
+  try { return { doc, form: doc.getForm() }; } catch { throw new Error("That PDF could not be read. It may be damaged."); }
+}
+
+type Kind = NonNullable<Blank["kind"]>;
+
+async function kindOf(field: PDFField): Promise<Kind | null> {
+  const { PDFTextField, PDFCheckBox, PDFDropdown, PDFOptionList, PDFRadioGroup, PDFSignature } = await lib();
+  if (field instanceof PDFTextField) return "text";
+  if (field instanceof PDFCheckBox) return "checkbox";
+  if (field instanceof PDFRadioGroup) return "radio";
+  if (field instanceof PDFDropdown || field instanceof PDFOptionList) return "choice";
+  if (field instanceof PDFSignature) return "signature";
+  return null; // push buttons are not places to fill
+}
+
+const KIND_WORDS: Record<Kind, string> = { text: "text field", checkbox: "tick box", radio: "choose-one group", choice: "list", signature: "signature field" };
+
+/** What a PDF form holds: its fields in the file's own order, each as a blank. Push buttons and read-only fields are left out. */
+export async function readPdfBlanks(file: Buffer): Promise<{ blanks: Blank[]; signed: boolean }> {
+  const { doc, form } = await open(file);
+  const { PDFName, PDFString, PDFHexString } = await lib();
+  const pages = doc.getPages();
+  const blanks: Blank[] = [];
+  let signed = false;
+  for (const field of form.getFields()) {
+    const kind = await kindOf(field);
+    if (!kind) continue;
+    if (kind === "signature" && field.acroField.dict.has(PDFName.of("V"))) signed = true;
+    if (field.isReadOnly()) continue;
+    const name = field.getName();
+    const tip = field.acroField.dict.lookup(PDFName.of("TU"));
+    const tooltip = tip instanceof PDFString || tip instanceof PDFHexString ? tip.decodeText().trim() : "";
+    const pageRef = field.acroField.getWidgets()[0]?.P();
+    const page = pageRef ? pages.findIndex((p) => p.ref === pageRef) + 1 : 0;
+    const options = "getOptions" in field ? (field as unknown as { getOptions(): string[] }).getOptions() : undefined;
+    const maxLength = kind === "text" ? (field as unknown as { getMaxLength(): number | undefined }).getMaxLength() : undefined;
+    blanks.push({
+      id: `b${blanks.length + 1}`,
+      token: name,
+      part: name,
+      label: tooltip || readable(name) || `Field ${blanks.length + 1}`,
+      line: `${page ? `page ${page}, ` : ""}${KIND_WORDS[kind]} "${name}"${options?.length ? `: ${options.join(" / ")}` : ""}`,
+      kind,
+      ...(page ? { page } : {}),
+      ...(options?.length ? { options } : {}),
+      ...(maxLength ? { maxLength } : {}),
+    });
+  }
+  return { blanks, signed };
+}
+
+/** A new form on file from a fillable PDF: read, nothing linked, not confirmed. */
+export async function newPdfForm(file: Buffer, name: string, fileName = "form.pdf"): Promise<Form> {
+  const { blanks, signed } = await readPdfBlanks(file);
+  if (!blanks.length) throw new Error("That PDF has no fields to fill. A PDF with printed lines and no fields cannot be filled yet (planned).");
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "form";
+  return { id, name, fileName, fileHash: fileHashOf(file), kind: "pdf", blanks, clauses: [], ...(signed ? { signedPdf: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
+}
+
+const YES = ["yes", "y", "true", "x", "1", "on"];
+const NO = ["no", "n", "false", "0", "off"];
+
+export type PdfFillInput = {
+  form: Form;
+  file: Buffer;
+  record: RecordRow;
+  recordFrom: string;
+  preview?: boolean;
+  today?: Date;
+  dateLocale?: string;
+  /** Turn the fields into plain page content, so the result can no longer be edited as a form. */
+  flatten?: boolean;
+};
+
+/** Fill a PDF form from one record. No model call: the map decides everything. */
+export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; report: FillReport }> {
+  const { form, file, record } = input;
+  if (fileHashOf(file) !== form.fileHash) throw new Error(`This is not the file "${form.name}" was read from. Upload it as a new form and confirm its map.`);
+  if (!form.confirmedAt && !input.preview) throw new Error(`The map for "${form.name}" is not confirmed yet. Confirm it once, then fill.`);
+  const locale = input.dateLocale ?? "en-US";
+  if (!Intl.DateTimeFormat.supportedLocalesOf([locale]).length) throw new Error(`"${locale}" is not a date style this machine knows. Try en-US, en-GB, de-DE or fr-FR.`);
+  const today = new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(input.today ?? new Date());
+  const { doc, form: pdf } = await open(file);
+
+  const rows: ReportRow[] = [];
+  for (const b of form.blanks) {
+    const base = { blank: b.id, label: b.label, line: b.line };
+    const link = form.map[b.id];
+    const kind = b.kind ?? "text";
+    const put = (row: Omit<ReportRow, "blank" | "label" | "line">) => rows.push({ ...base, ...row });
+    const refuse = (source: string, why: string) => put({ state: "not_placed", value: null, source, note: `Not written: ${why}`, problem: true });
+    if (!link) { put({ state: "not_linked", value: null, source: "No link in the map.", problem: true }); continue; }
+    if (link.fill === "by_hand") { put({ state: "left", value: null, source: "Left to be filled in by hand.", problem: false }); continue; }
+    if (link.fill === "signing") { put({ state: "left", value: null, source: "Left empty for signing.", problem: false }); continue; }
+    if (link.fill === "ignore") { put({ state: "left", value: null, source: "Marked as not a blank; left as the form has it.", problem: false }); continue; }
+    if (link.fill === "image") { refuse(`${input.recordFrom}, field "${link.field}"`, "pictures cannot be set into a PDF field yet."); continue; }
+    if (kind === "signature") { refuse("The map", "a signature field is signed in a PDF reader, not filled. Mark it for signing."); continue; }
+
+    const from = link.fill === "today" ? "The date of this fill." : link.fill === "fixed" ? "Fixed text set in the map." : `${input.recordFrom}, field "${link.field}"`;
+    const raw = (link.fill === "today" ? today : link.fill === "fixed" ? link.value : String(record[link.field] ?? "")).trim();
+
+    try {
+      if (kind === "checkbox") {
+        const box = pdf.getCheckBox(b.token);
+        if (!raw) { put({ state: "missing", value: null, source: `${from} is empty, so the box could not be decided.`, problem: true }); continue; }
+        const low = raw.toLowerCase();
+        const yes = link.fill === "tick" && link.equals ? low === link.equals.toLowerCase() : YES.includes(low) ? true : NO.includes(low) || link.fill === "tick" ? false : null;
+        if (yes === null) { refuse(from, `"${raw}" is not a yes or a no. Link the box with a tick rule that names the value.`); continue; }
+        if (yes) { box.check(); put({ state: "filled", value: "ticked", source: `${from} is "${raw}"`, problem: false }); }
+        else { box.uncheck(); put({ state: "left", value: null, source: `${from} is "${raw}". Left unticked.`, problem: false }); }
+        continue;
+      }
+      if (link.fill === "tick") { refuse(from, "a tick rule goes on a tick box, and this is not one."); continue; }
+      if (!raw) { put({ state: "missing", value: null, source: `${from} is empty.`, problem: true }); continue; }
+      const shaped = link.fill === "record" && link.format ? formatValue(raw, link.format, locale) : { value: raw };
+      const note = link.fill === "record" && link.format && !shaped.failed ? `written ${formatSaid(link.format)}; the record has "${raw}"` : shaped.failed;
+      if (kind === "text") {
+        if (b.maxLength && shaped.value.length > b.maxLength) { refuse(from, `"${shaped.value}" is longer than the ${b.maxLength} letters this field allows.`); continue; }
+        pdf.getTextField(b.token).setText(shaped.value);
+        put({ state: "filled", value: shaped.value, source: from, ...(note ? { note } : {}), problem: !!shaped.failed });
+        continue;
+      }
+      // A list or a choose-one group takes only one of its own options.
+      const option = (b.options ?? []).find((o) => o.trim().toLowerCase() === shaped.value.toLowerCase());
+      if (!option) { refuse(from, `"${shaped.value}" is not one of this field's options (${(b.options ?? []).join(", ")}).`); continue; }
+      if (kind === "radio") pdf.getRadioGroup(b.token).select(option);
+      else { const f = pdf.getField(b.token) as unknown as { select(v: string): void }; f.select(option); }
+      put({ state: "filled", value: option, source: from, problem: false });
+    } catch (e) {
+      refuse(from, `the PDF would not take it (${e instanceof Error ? e.message.split("\n")[0].slice(0, 120) : "unknown reason"}).`);
+    }
+  }
+
+  let bytes: Uint8Array;
+  try {
+    if (input.flatten) pdf.flatten();
+    bytes = await doc.save({ updateFieldAppearances: true });
+  } catch (e) {
+    // The built-in font holds Western European letters only. Say which rows may be the cause; never write a file that hides the failure.
+    throw new Error(`The filled PDF could not be written: ${e instanceof Error ? e.message.split("\n")[0] : "unknown reason"}. A value may hold letters the PDF's built-in font cannot print.`);
+  }
+  const out = Buffer.from(bytes);
+
+  // Counted from the file itself: fields that take a value and still have none.
+  const notes: string[] = [];
+  let stillBlank = 0;
+  if (!input.flatten) {
+    const emptyAfter = await emptyFields(out);
+    stillBlank = emptyAfter.length;
+    const expected = rows.filter((r) => r.state !== "filled").map((r) => form.blanks.find((b) => b.id === r.blank)!).filter((b) => b.kind !== "checkbox" && b.kind !== "signature").length;
+    if (stillBlank !== expected) notes.push(`The filled PDF has ${stillBlank} empty field${stillBlank === 1 ? "" : "s"}; this report accounts for ${expected}. Read the form.`);
+  }
+  const reminders = form.signedPdf ? ["This PDF carried a signature before it was filled. Filling changes the file, so that signature no longer covers it."] : [];
+  if (input.flatten) reminders.push("The fields were flattened: the result can no longer be edited as a form.");
+  const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: [], repeats: [], notes, reminders, stillBlankOnPage: stillBlank });
+  return { pdf: out, report };
+}
+
+/** The names of the fields of a PDF that take a value and have none. */
+export async function emptyFields(file: Buffer): Promise<string[]> {
+  const { form } = await open(file);
+  const out: string[] = [];
+  for (const field of form.getFields()) {
+    const kind = await kindOf(field);
+    if (!kind || kind === "checkbox" || kind === "signature" || field.isReadOnly()) continue;
+    const f = field as unknown as { getText?(): string | undefined; getSelected?(): string | string[] | undefined };
+    const value = kind === "text" ? f.getText?.() : f.getSelected?.();
+    if (value === undefined || value === "" || (Array.isArray(value) && !value.length)) out.push(field.getName());
+  }
+  return out;
+}
+
+/** The values a PDF's fields hold, by field name: for reading a filled file back. */
+export async function pdfFieldValues(file: Buffer): Promise<Record<string, string | boolean>> {
+  const { form } = await open(file);
+  const out: Record<string, string | boolean> = {};
+  for (const field of form.getFields()) {
+    const kind = await kindOf(field);
+    const f = field as unknown as { getText?(): string | undefined; getSelected?(): string | string[] | undefined; isChecked?(): boolean };
+    if (kind === "text") out[field.getName()] = f.getText?.() ?? "";
+    else if (kind === "checkbox") out[field.getName()] = !!f.isChecked?.();
+    else if (kind === "radio" || kind === "choice") { const v = f.getSelected?.(); out[field.getName()] = Array.isArray(v) ? v.join(", ") : v ?? ""; }
+  }
+  return out;
+}

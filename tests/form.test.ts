@@ -36,7 +36,8 @@ test("the three example forms are read: blank counts, labels, clauses", () => {
 });
 
 test("a file that is not a .docx is refused in plain words", () => {
-  assert.throws(() => newForm(Buffer.from("%PDF-1.7"), "x"), /Word forms only/);
+  assert.throws(() => newForm(Buffer.from("%PDF-1.7"), "x"), /is a PDF, not a Word file/);
+  assert.throws(() => newForm(Buffer.from("hello"), "x"), /Word forms only/);
 });
 
 test("a map cannot be confirmed while a blank is unlinked, and a fill is refused until it is confirmed", () => {

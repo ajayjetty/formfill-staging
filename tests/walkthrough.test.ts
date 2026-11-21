@@ -40,3 +40,11 @@ for (const [who, expects] of [["builders", /problems: 0/], ["startups", /found 1
     assert.match(readFileSync(`docs/FOR-${who.toUpperCase()}.md`, "utf8"), new RegExp(`examples/for-${who}\\.ts`));
   });
 }
+
+test("docs/PDF-FORMS.md: every command runs and three filled PDFs come out", { timeout: 120_000 }, async () => {
+  const r = runPage("docs/PDF-FORMS.md");
+  assert.equal(r.ran, 10);
+  assert.equal(r.files.filter((f) => f.endsWith(".pdf")).length, 3);
+  assert.equal(r.files.filter((f) => f.endsWith(".report.md")).length, 3);
+  assert.match(r.lastOut, /could not be decided|had nothing in the record/);
+});

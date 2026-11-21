@@ -5,7 +5,7 @@
  * and one record and writes the values in (no model either). The only model call anywhere is the
  * proposal of the map (propose.ts), and a person confirms that before any fill is allowed.
  */
-import { createHash } from "node:crypto";
+import { fileHashOf } from "./hash.js";
 import PizZip from "pizzip";
 import { decideClauses, type ClauseRule } from "./clauses.js";
 import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, sideParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
@@ -17,7 +17,7 @@ import { withChangesAccepted } from "./tracked.js";
 import { expandRepeats, findRepeats, withoutRepeats, type Repeat } from "./repeat.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
 
-export const fileHashOf = (file: Buffer): string => createHash("sha256").update(file).digest("hex");
+export { fileHashOf };
 
 const MARKER = /\[\[clause:([a-z0-9_-]+)\]\]|\[\[\/clause\]\]/gi;
 
@@ -163,7 +163,7 @@ export function checkFile(file: Buffer): { blanks: Blank[]; clauses: string[]; p
 export function notADocx(file: Buffer): string | null {
   const head = file.subarray(0, 8);
   const only = "FormFill reads Word forms only (.docx).";
-  if (head.subarray(0, 4).toString("latin1") === "%PDF") return `That file is a PDF. ${only} PDF forms are planned, not built.`;
+  if (head.subarray(0, 4).toString("latin1") === "%PDF") return "That file is a PDF, not a Word file. A PDF with fields is read with readForm(), the command, or the web screen.";
   if (head.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) return `That file is an old-style Word .doc file. ${only} Open it in Word and use Save As, Word Document (.docx).`;
   if (head.subarray(0, 5).toString("latin1") === "{\\rtf") return `That file is a Rich Text (.rtf) file. ${only} Open it in Word and use Save As, Word Document (.docx).`;
   if (head.subarray(0, 2).toString("latin1") !== "PK") return `That file is not a Word .docx file. ${only}`;

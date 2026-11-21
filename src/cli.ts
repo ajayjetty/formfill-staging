@@ -3,7 +3,9 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { config } from "./config.js";
-import { checkFile, confirmMap, fillForm, mapProblems, setLinks, setRules } from "./form.js";
+import { checkFile, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
+import { fill } from "./any.js";
+import { isPdf, readPdfBlanks } from "./pdfform.js";
 import type { ClauseCondition } from "./clauses.js";
 import type { Form, Link, RecordSet } from "./model.js";
 import { docxPdfEngine, docxToPdf } from "./pdf.js";
@@ -16,8 +18,8 @@ import { Store } from "./store.js";
 const HELP = `formfill: fill your own Word forms from your own records.
 
   formfill demo [--out dir]                     Fill three made-up forms from a made-up CSV. No key needed
-  formfill check <form.docx>                    Look at a Word form: its blanks, and anything that would block it
-  formfill add <form.docx> [--name "Name"]      Read a Word form and keep it on file
+  formfill check <form.docx | form.pdf>         Look at a form: its blanks, and anything that would block it
+  formfill add <form> [--name "Name"]           Read a Word form (.docx) or a fillable PDF and keep it on file
   formfill forms                                List the forms on file
   formfill show <form>                          Show a form's blanks, map, clauses and rules
   formfill propose <form> <records>             Propose which field each blank wants (not yet confirmed)
@@ -30,7 +32,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 op: equals, notEquals, greaterThan, lessThan, exists, missing, includes (a list field holds the value)
   formfill rule <form> <clause> --clear         Remove the rules for a clause
   formfill confirm <form> [<records>]           Say yes to the map as shown. Needed once before filling
-  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB] [--pictures folder]
+  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB] [--pictures folder] [--flatten]
                                                 Fill the form. No model is called
   formfill web [--port N]                       Open the small web screen on this machine
 
@@ -126,7 +128,8 @@ async function main(): Promise<void> {
   if (cmd === "check") {
     const file = a._[0];
     if (!file) throw new Error("Which file? formfill check <form.docx>");
-    const c = checkFile(await readFile(resolve(file)));
+    const bytes = await readFile(resolve(file));
+    const c = isPdf(bytes) ? await readPdfBlanks(bytes).then((r) => ({ blanks: r.blanks, clauses: [] as string[], problems: r.blanks.length ? [] : ["This PDF has no fields to fill."] }), (e: Error) => ({ blanks: [], clauses: [] as string[], problems: [e.message] })) : checkFile(bytes);
     console.log(`${basename(file)}: ${c.blanks.length} blank${c.blanks.length === 1 ? "" : "s"}${c.clauses.length ? `, optional clauses: ${c.clauses.join(", ")}` : ""}`);
     for (const b of c.blanks) console.log(`  ${b.id.padEnd(4)} ${b.label}\n       on the form: ${b.line}\n       place: ${b.where ? (placeSaid(b.where)) : "body"}${b.clause ? `, inside optional clause ${b.clause}` : ""}`);
     console.log(c.problems.length ? `\nBefore this form can be used:\n- ${c.problems.join("\n- ")}` : "\nNothing stands in the way. Next: formfill add <form.docx>");
@@ -136,7 +139,7 @@ async function main(): Promise<void> {
   if (cmd === "add") {
     const file = a._[0];
     if (!file) throw new Error("Which file? formfill add <form.docx>");
-    const form = await store.add(await readFile(resolve(file)), str(a.flags.name) ?? basename(file).replace(/\.docx$/i, ""), basename(file));
+    const form = await store.add(await readFile(resolve(file)), str(a.flags.name) ?? basename(file).replace(/\.(docx|pdf)$/i, ""), basename(file));
     console.log(show(form));
     console.log(`\nNext: formfill propose ${form.id} <records>`);
     return;
@@ -229,19 +232,19 @@ async function main(): Promise<void> {
     await mkdir(outDir, { recursive: true });
     let problems = 0;
     for (const i of picks) {
-      const { docx, report } = fillForm({ form, file, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview, pictures, dateLocale: str(a.flags["date-locale"]) });
+      const { file: made, ext, report } = await fill({ form, file, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview, pictures, dateLocale: str(a.flags["date-locale"]) , flatten: !!a.flags.flatten });
       const base = join(outDir, `${form.id}-${set.where(i).replace(/[^\w]+/g, "-")}`);
-      await writeFile(`${base}.docx`, docx);
+      await writeFile(`${base}.${ext}`, made);
       await writeFile(`${base}.report.md`, reportMarkdown(report));
       await writeFile(`${base}.report.json`, `${JSON.stringify(report, null, 2)}\n`);
       let pdfSaid = "";
-      if (a.flags.pdf) {
-        const pdf = await docxToPdf(docx, `${basename(base)}.docx`);
+      if (a.flags.pdf && ext === "docx") {
+        const pdf = await docxToPdf(made, `${basename(base)}.docx`);
         if (pdf) await writeFile(`${base}.pdf`, pdf);
         pdfSaid = pdf ? "  + PDF" : docxPdfEngine() ? "  (the PDF converter failed; no PDF)" : "  (no PDF: no converter is set up, see README)";
       }
       problems += report.problems;
-      console.log(`${set.where(i)}: ${report.headline}\n  ${base}.docx${pdfSaid}`);
+      console.log(`${set.where(i)}: ${report.headline}\n  ${base}.${ext}${pdfSaid}`);
     }
     if (problems) process.exitCode = 2;
     return;

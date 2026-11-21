@@ -4,7 +4,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 
 ## Limits by design
 
-- **Word `.docx` forms only.** No PDF forms, no old `.doc` files, no Google Docs (export to `.docx` first).
+- **Word `.docx` forms and PDF forms with fields.** No flat PDFs (printed lines, no fields), no scans, no XFA forms, no old `.doc` files, no Google Docs (export to `.docx` first), no website forms. PDF limits are listed in `docs/PDF-FORMS.md`: field names rather than printed labels, Western European letters only, no clauses, repeats or pictures, and no PDF made by another program tested yet.
 - **A blank is found only if it is printed as one**: underscores, `[ ]`, `( )` holding spaces, a name in `< >` or `{ }`, or an empty table cell beside a label. A bare label with nothing after it ("Use:"), or a name in round brackets ("(Start Date)"), is not found. Retype it as a line of underscores or a `{name}`.
 - **Body, headers, footers, footnotes and endnotes.** Blanks in text boxes, shapes and comments are not found or filled. Optional clauses work in the body only.
 - **Values go in as the record has them unless the link asks for a format** (a long, short or ISO date; money in a currency; a number with set decimals; capitals or lower case). A date like "03/04/2027" is not read, because it could be either order: it goes in as written and is flagged. A value that repeats what the form prints around the blank ("$" before it, "days" after it) drops the repeat, and the report says so.

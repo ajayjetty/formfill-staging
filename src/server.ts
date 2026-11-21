@@ -11,7 +11,8 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
-import { clauseTexts, confirmMap, fillForm, mapProblems, setLinks, setRules } from "./form.js";
+import { clauseTexts, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
+import { fill } from "./any.js";
 import type { ClauseRule } from "./clauses.js";
 import type { RecordSet } from "./model.js";
 import { docxPdfEngine, docxToPdf } from "./pdf.js";
@@ -87,8 +88,8 @@ export async function startServer(opts: { port: number; store: Store; host?: str
     if (parts.length === 2 && method === "GET") return send(200, await store.list());
     if (parts.length === 2 && method === "POST") {
       const fileName = (url.searchParams.get("fileName") ?? "form.docx").replace(/[^\w. -]+/g, "").slice(0, 120) || "form.docx";
-      if (!/\.docx$/i.test(fileName)) throw new HttpError(400, "FormFill reads Word .docx forms only.");
-      const name = (url.searchParams.get("name") ?? "").trim().slice(0, 120) || fileName.replace(/\.docx$/i, "");
+      if (!/\.(docx|pdf)$/i.test(fileName)) throw new HttpError(400, "FormFill reads Word .docx forms and fillable PDF forms.");
+      const name = (url.searchParams.get("name") ?? "").trim().slice(0, 120) || fileName.replace(/\.(docx|pdf)$/i, "");
       try { return send(200, await store.add(await body(req), name, fileName)); }
       catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, e instanceof Error ? e.message : "Could not read that file."); }
     }
@@ -133,14 +134,14 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       const i = Number(b.index);
       if (!Number.isInteger(i) || !set.records[i]) throw new HttpError(400, "Pick a record.");
       let filled;
-      try { filled = fillForm({ form, file: await store.file(id), record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: b.preview === true, ...(typeof b.dateLocale === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(b.dateLocale) ? { dateLocale: b.dateLocale } : {}) }); }
+      try { filled = await fill({ form, file: await store.file(id), record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: b.preview === true, ...(typeof b.dateLocale === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(b.dateLocale) ? { dateLocale: b.dateLocale } : {}) , flatten: b.flatten === true }); }
       catch (e) { throw new HttpError(409, e instanceof Error ? e.message : "Could not fill."); }
       const base = `${id}-${set.where(i).replace(/[^\w]+/g, "-")}`;
-      await store.keep(id, `${base}.docx`, filled.docx);
+      await store.keep(id, `${base}.${filled.ext}`, filled.file);
       await store.keep(id, `${base}.report.md`, reportMarkdown(filled.report));
-      const pdf = b.pdf === true ? await docxToPdf(filled.docx, `${base}.docx`) : null;
+      const pdf = b.pdf === true && filled.ext === "docx" ? await docxToPdf(filled.file, `${base}.docx`) : null;
       if (pdf) await store.keep(id, `${base}.pdf`, pdf);
-      return send(200, { report: filled.report, files: { docx: `${base}.docx`, report: `${base}.report.md`, pdf: pdf ? `${base}.pdf` : null }, pdfEngine: docxPdfEngine() });
+      return send(200, { report: filled.report, files: { docx: `${base}.${filled.ext}`, kind: filled.ext, report: `${base}.report.md`, pdf: pdf ? `${base}.pdf` : null }, pdfEngine: docxPdfEngine() });
     }
     if (parts[3] === "out" && parts[4] && method === "GET") {
       let path;

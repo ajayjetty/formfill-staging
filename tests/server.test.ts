@@ -56,7 +56,7 @@ test("the server only answers this machine's own page", async () => {
 });
 
 test("bad input is refused in plain words, and nothing reaches outside the data folder", async () => {
-  assert.equal((await call("POST", "/api/forms?fileName=x.pdf", Buffer.from("%PDF"))).status, 400);
+  assert.equal((await call("POST", "/api/forms?fileName=x.txt", Buffer.from("hello"))).status, 400);
   const notWord = await call("POST", "/api/forms?fileName=x.docx", Buffer.from("not a zip"));
   assert.equal(notWord.status, 400);
   assert.match(notWord.data.error, /Word/);
@@ -81,4 +81,25 @@ test("PDF: a converter's answer is passed through, and no converter means null, 
     if (saved.g) process.env.GOTENBERG_URL = saved.g; else delete process.env.GOTENBERG_URL;
     if (saved.s) process.env.SOFFICE_PATH = saved.s; else delete process.env.SOFFICE_PATH;
   }
+});
+
+test("the web screen takes a fillable PDF through the same path", async () => {
+  const { consentForm, EXAMPLE_PDF_CSV } = await import("../src/pdfexamples.js");
+  const { pdfFieldValues } = await import("../src/pdfform.js");
+  const people = { kind: "csv", name: "people.csv", text: EXAMPLE_PDF_CSV };
+  const up = await call("POST", "/api/forms?fileName=consent-form.pdf", await consentForm());
+  assert.equal(up.status, 200);
+  assert.equal(up.data.kind, "pdf");
+  const id = up.data.id as string;
+  const fixed = await call("PUT", `/api/forms/${id}/map`, { records: people, links: { b1: { fill: "record", field: "full_name" }, b2: { fill: "tick", field: "agrees" }, b3: { fill: "tick", field: "contact_again" }, b4: { fill: "today" }, b5: { fill: "signing" } } });
+  assert.deepEqual(fixed.data.problems, []);
+  await call("POST", `/api/forms/${id}/confirm`, { records: people });
+  const filled = await call("POST", `/api/forms/${id}/fill`, { records: people, index: 0 });
+  assert.equal(filled.data.files.kind, "pdf");
+  const file = await call("GET", `/api/forms/${id}/out/${filled.data.files.docx}`);
+  const values = await pdfFieldValues(file.data as Buffer);
+  assert.equal(values.participant, "Ada Example");
+  assert.equal(values.agree_take_part, true);
+  assert.equal(values.agree_contact, false);
+  assert.equal((await call("POST", "/api/forms?fileName=x.pdf", Buffer.from("%PDF-1.7 nonsense"))).status, 400);
 });

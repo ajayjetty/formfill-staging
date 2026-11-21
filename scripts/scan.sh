@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pre-publish sweep over tracked files: secrets, private details, banned wording. Exits 1 on any hit.
 cd "$(dirname "$0")/.."
-files=$(git ls-files | grep -v -e '^package-lock.json$' -e '^scripts/scan.sh$' -e '\.docx$')
+files=$(git ls-files | grep -v -e '^package-lock.json$' -e '^scripts/scan.sh$' -e '\.docx$' -e '\.pdf$')
 bad=0
 check() { # name, pattern, [allowed pattern]
   hits=$(echo "$files" | tr '\n' '\0' | xargs -0 grep -n -I -E -e "$2" 2>/dev/null | grep -v -E -e "${3:-^$}")

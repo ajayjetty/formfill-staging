@@ -14,3 +14,5 @@ export { runDemo } from "./demo.js";
 export { formatValue, parseFormat, asFormat, type Format } from "./format.js";
 export { findRepeats, expandRepeats, type Repeat } from "./repeat.js";
 export { readPicture, pictureFromDataUri, type Picture } from "./image.js";
+export { readForm, fill, type AnyFilled } from "./any.js";
+export { readPdfBlanks, newPdfForm, fillPdfForm, pdfFieldValues, emptyFields, isPdf, type PdfFillInput } from "./pdfform.js";
