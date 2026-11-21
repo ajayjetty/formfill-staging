@@ -284,3 +284,20 @@ test("a table row repeats for each item of a list, and a block of paragraphs doe
 test("a repeating block that never closes is an error", () => {
   assert.match(checkFile(docx(p("[[each:items]]") + p("Line {item}"))).problems.join(" "), /never closes it/);
 });
+
+test("tick boxes: ticked by rule, left unticked when the rule is not met, flagged when the field is empty", () => {
+  const file = docx(p("Plan: [ ] Monthly [ ] Yearly") + p("Newsletter (   )") + p("Name: ____"));
+  let form = newForm(file, "Boxes");
+  const set = setLinks(form, { b1: { fill: "tick", field: "plan", equals: "Monthly" }, b2: { fill: "tick", field: "plan", equals: "Yearly" }, b3: { fill: "tick", field: "newsletter" }, b4: { fill: "tick", field: "plan" } }, ["plan", "newsletter"]);
+  assert.deepEqual(set.refused, []);
+  form = confirmMap(setLinks(set.form, { b4: { fill: "by_hand" } }).form);
+  const a = fillForm({ form, file, record: { plan: "yearly", newsletter: "Yes" }, recordFrom: "x" });
+  assert.equal(textOf(a.docx).trim(), "Plan: [ ] Monthly [x] Yearly\nNewsletter (x)\nName: ____");
+  assert.equal(a.report.problems, 0);
+  assert.equal(a.report.stillBlankOnPage, 2);
+  assert.match(a.report.rows.find((r) => r.blank === "b1")!.source, /is "yearly"; the box is ticked when it is "Monthly"\. Left unticked/);
+  const b = fillForm({ form, file, record: { plan: "", newsletter: "no" }, recordFrom: "x" });
+  assert.equal(b.report.rows.filter((r) => r.state === "missing").length, 2, "an empty field never unticks a box quietly");
+  const wrong = confirmMap(setLinks(form, { b4: { fill: "tick", field: "plan" } }).form);
+  assert.equal(fillForm({ form: wrong, file, record: { plan: "yes", newsletter: "no" }, recordFrom: "x" }).report.rows.find((r) => r.blank === "b4")!.state, "not_placed");
+});

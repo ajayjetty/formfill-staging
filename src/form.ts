@@ -135,7 +135,7 @@ export function newForm(file: Buffer, name: string, fileName = "form.docx"): For
   return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
-const LINK_KINDS = ["record", "today", "fixed", "by_hand", "signing", "ignore"];
+const LINK_KINDS = ["record", "tick", "today", "fixed", "by_hand", "signing", "ignore"];
 
 /** A link as given by a person, a file or a model, checked. Null for anything that is not one. */
 export function asLink(v: unknown): Link | null {
@@ -148,6 +148,7 @@ export function asLink(v: unknown): Link | null {
     const format = asFormat(o.format);
     return format ? { fill: "record", field: o.field.trim(), format } : null;
   }
+  if (o.fill === "tick") return typeof o.field === "string" && o.field.trim() ? { fill: "tick", field: o.field.trim(), ...(typeof o.equals === "string" && o.equals.trim() ? { equals: o.equals.trim() } : {}) } : null;
   if (o.fill === "fixed") return typeof o.value === "string" && o.value.trim() ? { fill: "fixed", value: o.value } : null;
   return { fill: o.fill } as Link;
 }
@@ -166,7 +167,7 @@ export function setLinks(form: Form, links: Record<string, unknown>, fields?: re
     if (raw === null) { delete map[blankId]; continue; }
     const link = asLink(raw);
     if (!link) { refused.push(`${blank.label}: not a link (${JSON.stringify(raw)})`); continue; }
-    if (link.fill === "record" && fields && !fields.includes(link.field)) { refused.push(`${blank.label}: the records have no field "${link.field}"`); continue; }
+    if ((link.fill === "record" || link.fill === "tick") && fields && !fields.includes(link.field)) { refused.push(`${blank.label}: the records have no field "${link.field}"`); continue; }
     map[blankId] = link;
   }
   const changed = JSON.stringify(map) !== JSON.stringify(form.map);
@@ -184,7 +185,7 @@ export function mapProblems(form: Form, fields?: readonly string[]): string[] {
   for (const b of form.blanks) {
     const link = form.map[b.id];
     if (!link) out.push(`"${b.label}" (${b.line}) is not linked. Link it to a field, or mark it by hand or for signing.`);
-    else if (link.fill === "record" && fields && !fields.includes(link.field)) out.push(`"${b.label}" is linked to "${link.field}", which the records do not have.`);
+    else if ((link.fill === "record" || link.fill === "tick") && fields && !fields.includes(link.field)) out.push(`"${b.label}" is linked to "${link.field}", which the records do not have.`);
   }
   for (const b of form.blanks) if (b.ambiguous) out.push(`"${b.label}" (${b.line}) reads the same as another place on the form, so it cannot be told apart. Give it different words beside it in the Word file and upload it again.`);
   for (const r of form.repeats ?? []) if (fields && !fields.includes(r.list)) out.push(`The form repeats a ${r.kind} for each item of "${r.list}", which the records do not have.`);
@@ -291,6 +292,20 @@ export function fillForm(input: FillInput): Filled {
     if (!link) return { ...base, state: "not_linked", value: null, source: "No link in the map.", problem: true };
     if (link.fill === "by_hand") return { ...base, state: "left", value: null, source: "Left to be written in by hand.", problem: false };
     if (link.fill === "signing") return { ...base, state: "left", value: null, source: "Left empty for signing.", problem: false };
+    if (link.fill === "tick") {
+      const has = String(record[link.field] ?? "").trim();
+      const from = `${input.recordFrom}, field "${link.field}"`;
+      const box = /^([\[(])[ _\u00a0]+([\])])$/.exec(b.part);
+      if (!box) return { ...base, state: "not_placed", value: null, source: from, note: "Not written: this blank is not a tick box.", problem: true };
+      if (!has) return { ...base, state: "missing", value: null, source: `${from} is empty, so the box could not be decided.`, problem: true };
+      const yes = link.equals ? has.toLowerCase() === link.equals.toLowerCase() : ["yes", "y", "true", "x", "1"].includes(has.toLowerCase());
+      if (!yes) return { ...base, state: "left", value: null, source: `${from} is "${has}"; the box is ticked ${link.equals ? `when it is "${link.equals}"` : "when it says yes"}. Left unticked.`, problem: false };
+      const ticked = `${box[1]}x${box[2]}`;
+      const row: ReportRow = { ...base, state: "filled", value: ticked, source: `${from} is "${has}"`, problem: false };
+      values[b.token] = ticked; naming[b.token] = { part: b.part };
+      pending.set(b.id, row);
+      return row;
+    }
     if (link.fill === "ignore") {
       // An empty table cell was given a line only so it could be read as a blank: marked as no blank, it goes back to empty.
       if (!b.where && b.part === EMPTY_CELL_LINE && b.token.includes("\n")) { values[b.token] = CLEARED; naming[b.token] = { part: b.part }; cleared.add(b.id); }

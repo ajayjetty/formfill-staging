@@ -37,7 +37,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 19 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23).
+- Ticked: 20 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 25).
 - Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20.
 - Next task for a build session: 24. Place an image (a signature or logo file) into a blank marked for an image.
 

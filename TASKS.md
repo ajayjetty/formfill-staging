@@ -33,7 +33,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **22.** Repeat a table row for each item of a list field (`[[each:items]]` row marker). *Proof:* test: three items give three rows.
 - [x] **23.** Repeat a paragraph block for each item of a list field. *Proof:* test.
 - [ ] **24.** Place an image (a signature or logo file) into a blank marked for an image. *Proof:* test: the file holds the image part.
-- [ ] **25.** Tick-box blanks: `[ ]` beside words becomes `[x]` by rule. *Proof:* test on an application with five boxes.
+- [x] **25.** Tick-box blanks: `[ ]` beside words becomes `[x]` by rule. *Proof:* test on an application with five boxes.
 - [ ] **26.** Choose-one blanks ("Mr / Mrs / Ms" style, strike the others) left for hand with a clear report line. *Proof:* test.
 - [ ] **27.** Read blanks inside text boxes and shapes. *Proof:* test.
 - [ ] **28.** Read blanks in footnotes and endnotes. *Proof:* test.

@@ -33,6 +33,8 @@ export type Blank = {
 export type Link =
   /** From a field of the record. */
   | { fill: "record"; field: string; format?: Format }
+  /** A tick box: "[ ]" becomes "[x]" when the field equals `equals` (case aside), or, with no `equals`, when it says yes, true, x or 1. */
+  | { fill: "tick"; field: string; equals?: string }
   /** The date of the fill. */
   | { fill: "today" }
   /** The same text every time. */
