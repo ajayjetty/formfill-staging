@@ -220,7 +220,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **182.** Property tests: a fill never changes a paragraph that holds no blank. *Proof:* test.
 - [ ] **183.** Windows and Linux runs of the full test suite in CI. *Proof:* CI jobs pass.
 - [x] **184.** Docs: `docs/LANGUAGES.md` and `docs/ACCESSIBILITY.md`. *Proof:* both exist and say what was and was not checked.
-- [ ] **185.** Blog draft: "Forms are not only in English". *Proof:* file exists.
+- [x] **185.** Blog draft: "Forms are not only in English". *Proof:* file exists.
 
 ## November 2027: 1.0
 
