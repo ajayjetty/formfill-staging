@@ -8,7 +8,7 @@ import type { ClauseCondition } from "./clauses.js";
 import type { Form, Link, RecordSet } from "./model.js";
 import { docxPdfEngine, docxToPdf } from "./pdf.js";
 import { proposeMap } from "./propose.js";
-import { fromApi, fromCsvFile, fromJsonFile, fromSqlite, pickRecord } from "./records.js";
+import { fromApi, fromCsvFile, fromJsonFile, fromSqlite, fromSqliteTable, pickRecord } from "./records.js";
 import { reportMarkdown } from "./report.js";
 import { Store } from "./store.js";
 
@@ -30,13 +30,14 @@ const HELP = `formfill: fill your own Word forms from your own records.
 
 <records> is one of:
   file.csv | file.json [--path data.items]
+  --sqlite file.db --table name [--key id]
   --sqlite file.db --sql "select ..." [--key id]
   --api https://... [--path data.items] [--auth-env NAME]   (sends "Authorization: Bearer $NAME")
 
 Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "key", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -50,7 +51,8 @@ const str = (v: string | true | undefined): string | undefined => (typeof v === 
 
 async function loadRecords(file: string | undefined, f: Args["flags"]): Promise<RecordSet> {
   if (str(f.sqlite)) {
-    if (!str(f.sql)) throw new Error("--sqlite needs --sql \"select ...\".");
+    if (str(f.table)) return fromSqliteTable(resolve(str(f.sqlite)!), str(f.table)!, { key: str(f.key) });
+    if (!str(f.sql)) throw new Error("--sqlite needs --table name, or --sql \"select ...\".");
     return fromSqlite(resolve(str(f.sqlite)!), str(f.sql)!, { key: str(f.key) });
   }
   if (str(f.api)) {

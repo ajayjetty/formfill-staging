@@ -31,6 +31,16 @@
   .tag.bad { color: var(--warn); border-color: var(--warn); }
   .small { font-size: 13px; color: var(--soft); }
   a { color: var(--go); }
+  @media (max-width: 640px) {
+    main { padding: 16px 12px 60px; } section { padding: 14px; }
+    button, select, input[type=text] { min-height: 44px; }
+    table.stack thead { display:none; }
+    table.stack tr { display:block; border-top:1px solid var(--line); padding: 10px 0; }
+    table.stack td { display:block; border:0; padding: 2px 0; }
+    table.stack td[data-h]:not(:empty)::before { content: attr(data-h) ": "; color: var(--soft); font-size: 12px; }
+    table.stack select { width:100%; }
+    #clauseBox .row > * { flex: 1 1 100%; }
+  }
 </style>
 </head>
 <body>
@@ -61,7 +71,7 @@
     <h2><span class="step">3</span>Which field each blank wants</h2>
     <div class="row"><button type="button" id="proposeBtn">Propose a map</button><span id="mapState" class="tag"></span></div>
     <div id="mapNotes"></div>
-    <div class="wrap"><table id="mapTable"><thead><tr><th>Blank</th><th>On the form</th><th>Filled from</th></tr></thead><tbody></tbody></table></div>
+    <div class="wrap"><table id="mapTable" class="stack"><thead><tr><th>Blank</th><th>On the form</th><th>Filled from</th></tr></thead><tbody></tbody></table></div>
     <div id="clauseBox"></div>
     <div id="mapProblems"></div>
     <div class="row" style="margin-top:12px"><button type="button" class="go" id="confirmBtn">Yes, this map is right</button><span class="small">You confirm once. After that the form is filled with no model call.</span></div>
@@ -125,7 +135,7 @@ function render() {
         link && link.fill === "record" && !fields.includes(link.field) ? h("option", { value: "field:" + link.field }, link.field + " (not in these records)") : null),
       h("optgroup", { label: "Something else" }, h("option", { value: "today" }, "The date of the fill"), h("option", { value: "fixed" }, "The same text every time"), h("option", { value: "by_hand" }, "Leave it, written in by hand"), h("option", { value: "signing" }, "Leave it, for signing")));
     sel.value = linkValue(link);
-    return h("tr", {}, h("td", {}, b.label, b.clause ? h("div", {}, h("span", { class: "tag" }, "in clause " + b.clause)) : null), h("td", { class: "line" }, b.line), h("td", {}, sel, " ", fixed));
+    return h("tr", {}, h("td", {}, b.label, b.clause ? h("div", {}, h("span", { class: "tag" }, "in clause " + b.clause)) : null), h("td", { class: "line", "data-h": "On the form" }, b.line), h("td", { "data-h": "Filled from" }, sel, " ", fixed));
   }));
   const box = $("clauseBox");
   box.replaceChildren();
@@ -212,9 +222,9 @@ async function fill(preview) {
       h("div", { class: r.problems ? "note" : "ok" }, r.headline),
       h("div", { class: "row" }, h("a", { href: base + d.files.docx }, "Download the Word file"), d.files.pdf ? h("a", { href: base + d.files.pdf }, "Download the PDF") : null, h("a", { href: base + d.files.report }, "Download the report"),
         $("wantPdf").checked && !d.files.pdf ? h("span", { class: "small" }, d.pdfEngine ? "The PDF converter failed, so no PDF was made." : "No PDF: no converter is set up on this machine (see the README).") : null),
-      h("div", { class: "wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Blank"), h("th", {}, "Status"), h("th", {}, "What went in"), h("th", {}, "Where it came from"))),
-        h("tbody", {}, ...r.rows.map((x) => h("tr", {}, h("td", {}, x.label), h("td", {}, h("span", { class: "tag" + (x.problem ? " bad" : "") }, WORDS[x.state])), h("td", {}, x.value || ""), h("td", {}, x.source, x.note ? h("div", { class: "small" }, x.note) : null)))))),
-      r.clauses.length ? h("div", { class: "wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Optional clause"), h("th", {}, "In the form?"), h("th", {}, "Why"))),
+      h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, "Blank"), h("th", {}, "Status"), h("th", {}, "What went in"), h("th", {}, "Where it came from"))),
+        h("tbody", {}, ...r.rows.map((x) => h("tr", {}, h("td", {}, x.label), h("td", {}, h("span", { class: "tag" + (x.problem ? " bad" : "") }, WORDS[x.state])), h("td", { "data-h": "Went in" }, x.value || ""), h("td", { "data-h": "From" }, x.source, x.note ? h("div", { class: "small" }, x.note) : null)))))),
+      r.clauses.length ? h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, "Optional clause"), h("th", {}, "In the form?"), h("th", {}, "Why"))),
         h("tbody", {}, ...r.clauses.map((c) => h("tr", {}, h("td", {}, c.clause), h("td", {}, h("span", { class: "tag" + (c.problem ? " bad" : "") }, c.included ? "In" : "Out")), h("td", {}, c.why)))))) : null,
       ...r.notes.map((n) => h("div", { class: "note" }, n)),
       h("p", { class: "small" }, `Blanks still printed on the filled page: ${r.stillBlankOnPage}.`));

@@ -71,7 +71,7 @@ export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; 
       token: p.token,
       part: p.part,
       label: label.slice(-80),
-      line: `${cut(line.slice(0, at), 6, true)} ${p.part.length > 14 ? p.part.slice(0, 14) : p.part} ${cut(line.slice(at + p.part.length), 4, false)}`.trim() || tidy(p.rowLabel),
+      line: `${cut(line.slice(0, at), 6, true)} ${p.part.length > 30 ? p.part.slice(0, 30) : p.part} ${cut(line.slice(at + p.part.length), 4, false)}`.trim() || tidy(p.rowLabel),
       ...(around?.leadingMark ? { leadingMark: around.leadingMark } : {}),
       ...(around?.trailingWords ? { trailingWords: around.trailingWords } : {}),
       ...(places.length !== 1 ? { ambiguous: true } : {}),

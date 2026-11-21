@@ -140,6 +140,13 @@ export async function fromSqlite(file: string, sql: string, opts: { key?: string
   }
 }
 
+/** Every row of one SQLite table. The table name must be a plain name, so it can never carry SQL of its own. */
+export async function fromSqliteTable(file: string, table: string, opts: { key?: string } = {}): Promise<RecordSet> {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table)) throw new Error(`"${table}" is not a plain table name.`);
+  const set = await fromSqlite(file, `select * from "${table}"`, opts);
+  return { ...set, source: `${basename(file)}, table ${table}` };
+}
+
 /** The one record a fill is for: by position (0 is the first), or by a field's value. */
 export function pickRecord(set: RecordSet, pick: number | { field: string; equals: string }): { record: RecordRow; index: number } {
   if (typeof pick === "number") {

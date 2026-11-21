@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fromApi, fromCsvText, fromJsonValue, fromQuery, fromSqlite, parseCsv, pickRecord } from "../src/records.js";
+import { fromApi, fromCsvText, fromJsonValue, fromQuery, fromSqlite, fromSqliteTable, parseCsv, pickRecord } from "../src/records.js";
 
 test("CSV: quotes, commas, doubled quotes and line breaks inside a field", () => {
   assert.deepEqual(parseCsv('a,b\r\n"x, y","he said ""hi"""\n"two\nlines",z\n\n'), [["a", "b"], ["x, y", 'he said "hi"'], ["two\nlines", "z"]]);
@@ -53,6 +53,10 @@ test("SQLite with the built-in driver, read-only", async () => {
   const set = await fromSqlite(file, "select * from people order by id", { key: "id" });
   assert.equal(set.records.length, 2);
   assert.equal(set.where(1), "id 2");
+  const table = await fromSqliteTable(file, "people", { key: "id" });
+  assert.equal(table.source, "t.db, table people");
+  assert.deepEqual(table.records.map((r) => r.name), ["Ada", "Ben"]);
+  await assert.rejects(fromSqliteTable(file, "people; drop table people"), /not a plain table name/);
   await assert.rejects(fromSqlite(file, "delete from people"), /readonly|read-only/i);
 });
 
