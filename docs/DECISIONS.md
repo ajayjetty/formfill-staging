@@ -2,6 +2,16 @@
 
 Choices made while building, with the reason, so they can be changed with open eyes. Newest first.
 
+## 2026-11-21: website forms are read from the page's own markup first; a browser comes second
+
+**Chosen:** two layers. The first reads a page's HTML (given as text, or fetched from an address) and works out its forms, fields, labels and options, with no browser at all. The mapping, the yes, the refusals and the plan of what would go where all live in this layer and are tested in plain Node. The second layer, later, is a small script that runs inside a real browser (an extension, or a browser the command drives) to collect the same field list from a page built by scripts, and to type the plan into it.
+
+**Why:** the rules in `docs/WEB-FORMS-SAFETY.md` are about deciding, not typing. Keeping every decision in a layer with no browser means each rule can be tested without one, on every machine, and a browser tool can only ever do what the plan says. It also means no browser engine has to be downloaded to read, map or check a form.
+
+**What it costs:** a page whose form is built by scripts after loading cannot be read from its HTML alone. Until the second layer exists, FormFill says so for such a page.
+
+**Not chosen:** building on an AI browser agent (browser-use, Stagehand, Skyvern). They are made to decide what to do on a page as they go. FormFill's whole point is that nothing is decided as it goes: a person confirmed the map, and code follows it. Their licences and docs have not been read first-hand yet (task 73).
+
 ## 2026-11-21: the PDF library is `pdf-lib`
 
 **Chosen:** [`pdf-lib`](https://www.npmjs.com/package/pdf-lib), MIT, loaded only when a PDF form is used.

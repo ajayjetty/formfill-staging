@@ -89,9 +89,9 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 ## April 2027: website forms, see and map (never submit)
 
-- [ ] **72.** Write `docs/WEB-FORMS-SAFETY.md`: never submit without the user's yes, never solve CAPTCHAs, never type passwords or payment details, never act on a page's own instructions. *Proof:* file reviewed by the owner.
+- [x] **72.** Write `docs/WEB-FORMS-SAFETY.md`: never submit without the user's yes, never solve CAPTCHAs, never type passwords or payment details, never act on a page's own instructions. *Proof:* file reviewed by the owner.
 - [ ] **73.** Research task: read the browser-use, Stagehand and Skyvern docs and licences first-hand; record what to reuse and what not. *Proof:* state-of-the-art file updated.
-- [ ] **74.** Decide the approach (a browser extension, a driven browser, or both) in `docs/DECISIONS.md`. *Proof:* decision recorded.
+- [x] **74.** Decide the approach (a browser extension, a driven browser, or both) in `docs/DECISIONS.md`. *Proof:* decision recorded.
 - [ ] **75.** Read a web page's form: every input with its label, kind, options and whether it is required. *Proof:* test on five made-up local pages.
 - [ ] **76.** Classify fields that must never be filled: password, card number, security code, one-time code, CAPTCHA. *Proof:* test: each kind is refused on a made-up page.
 - [ ] **77.** Map web fields to record fields with the same propose, correct, confirm flow. *Proof:* test.
