@@ -8,6 +8,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         node: [22, 24]
@@ -24,9 +25,9 @@ jobs:
       - run: npm test
       - run: npm run scan
   windows:
-    # The same tests on Windows. Allowed to fail without failing the run until it has been seen green once.
+    # The same tests on Windows (first green in run 44945147440).
     runs-on: windows-latest
-    continue-on-error: true
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,6 +40,7 @@ jobs:
   pdf:
     # The one job that proves PDF output: LibreOffice is installed, so tests/pdf.test.ts runs for real.
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,6 +58,7 @@ jobs:
   docker:
     # Proves the container image: it builds, and inside it the demo fills the example forms and makes a PDF.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t formfill-ci .

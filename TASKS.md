@@ -218,7 +218,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **180.** Fuzz the Word reader with broken files. *Proof:* no crash across the fuzz run.
 - [x] **181.** Fuzz the PDF reader with broken files. *Proof:* no crash across the fuzz run.
 - [x] **182.** Property tests: a fill never changes a paragraph that holds no blank. *Proof:* test.
-- [ ] **183.** Windows and Linux runs of the full test suite in CI. *Proof:* CI jobs pass.
+- [x] **183.** Windows and Linux runs of the full test suite in CI. *Proof:* CI jobs pass.
 - [x] **184.** Docs: `docs/LANGUAGES.md` and `docs/ACCESSIBILITY.md`. *Proof:* both exist and say what was and was not checked.
 - [x] **185.** Blog draft: "Forms are not only in English". *Proof:* file exists.
 

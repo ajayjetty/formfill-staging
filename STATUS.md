@@ -33,7 +33,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - Command and web screen. The screen's whole path was run by hand in a browser at desktop width on 2026-11-20, and again at phone width (375 px, no sideways scroll) on 2026-11-21, from proposal through a value format, the clause preview, confirm and fill.
 - All tests pass with no key and no network (run `npm test` for the count). 1 test, a real PDF conversion of the three forms, is skipped on this laptop.
 - Pre-publish scan (`npm run scan`) clean.
-- CI on the private repo: typecheck, build, tests and scan on Node 22 and 24, plus the real PDF conversion.
+- CI on the private repo, all green on 2026-11-21: typecheck, build, tests and scan on Linux with Node 22 and 24; the same tests on Windows; the real PDF conversion with LibreOffice; the container image. Every job has a time limit.
 - The package installs from its tarball and runs (`npm run pack-check`).
 
 ## Not proven
@@ -45,11 +45,17 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## In progress
 
-- Working down `TASKS.md` from task 1. Planning files are done: `docs/STATE-OF-THE-ART.md`, `ROADMAP.md`, `TASKS.md`.
+- Working down `TASKS.md`. Nothing is half-done: every ticked task has its test or its file, and the last push is green in CI.
+
+## Open, and why
+
+- **Needs the owner:** a live model run with his own key (12, 13); his hand test with forms saved by Word and Google Docs (19, 20, 27); loading the browser extension in a browser (97, 104); a yes to install a browser engine for a driven browser (98); a two-account hand test (136); which packs ship (169); the 1.0 decisions (197, 199).
+- **Needs research on the web:** signing-service adapters (138, 140, 141); healthcare referrals and customer-service systems (155, 164).
+- **Not started:** a SQLite or Postgres store (128); PDF/A (146); automation recipes and client libraries (147 to 149); right-to-left and CJK forms (172, 173); translating the screen (174); a phone-width pass with pictures (176); streaming very large CSVs (178); the 1.0 items (186 to 200).
 
 ## Tasks
 
-- Ticked: 159 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 129, 130, 131, 132, 133, 134, 135, 137, 139, 142, 143, 144, 145, 150, 151, 152, 153, 154, 156, 157, 158, 159, 160, 161, 162, 163, 165, 166, 167, 168, 170, 171, 175, 177, 179, 180, 181, 182, 184, 185).
+- Ticked: 160 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 129, 130, 131, 132, 133, 134, 135, 137, 139, 142, 143, 144, 145, 150, 151, 152, 153, 154, 156, 157, 158, 159, 160, 161, 162, 163, 165, 166, 167, 168, 170, 171, 175, 177, 179, 180, 181, 182, 183, 184, 185).
 - Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20, 27, 97, 98, 104.
 - Next task for a build session: 128. Storage behind an interface: files (today), SQLite, Postgres.
 
