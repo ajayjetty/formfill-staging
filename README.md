@@ -143,6 +143,17 @@ Late return. The Borrower pays ...
 
 Then give it a rule over the record. Operators: `equals`, `notEquals`, `greaterThan`, `lessThan`, `exists`, `missing`. All conditions of one rule must hold. A clause with no rule is always in. The markers never appear in a filled form. A clause that is opened and never closed is an error, not a guess.
 
+## Repeating rows and blocks
+
+For a list inside a record (the lines of an invoice, the items on a loan), mark the part that repeats in the Word file:
+
+```text
+a table row holding   [[each:items]]   with placeholders such as {description} and {price}
+paragraphs between    [[each:notes]]   and   [[/each]]
+```
+
+The record's `items` field holds the list (a JSON source gives it as it is; in a CSV cell it can be JSON text). Each placeholder takes the item's field of that name; `{item}` is the item itself for a list of plain values. An empty list removes the part. A record with no such list leaves the part as the form has it, and the report flags it.
+
 ## Records
 
 | Source | Library | Command |

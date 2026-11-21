@@ -11,6 +11,7 @@ import { decideClauses, type ClauseRule } from "./clauses.js";
 import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, letterheadParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { asFormat, formatSaid, formatValue } from "./format.js";
+import { expandRepeats, findRepeats, withoutRepeats, type Repeat } from "./repeat.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
 
 export const fileHashOf = (file: Buffer): string => createHash("sha256").update(file).digest("hex");
@@ -38,6 +39,14 @@ function withoutMarkers(text: string): { text: string; clauseAt: (pos: number) =
 }
 
 const tidy = (s: string) => s.replace(/[_\s]+/g, " ").trim();
+
+const DOC = "word/document.xml";
+const bodyXml = (file: Buffer): string => new PizZip(file).file(DOC)?.asText() ?? "";
+function withBodyXml(file: Buffer, xml: string): Buffer {
+  const zip = new PizZip(file);
+  zip.file(DOC, xml);
+  return zip.generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer;
+}
 
 /** The blanks of one text (the body, or one header or footer), without ids. */
 function blanksOfText(text: string, clauseAt: (pos: number) => string | undefined): Array<Omit<Blank, "id">> {
@@ -79,8 +88,11 @@ function blanksOfText(text: string, clauseAt: (pos: number) => string | undefine
 }
 
 /** What a form holds: its blanks in order (the body, then headers and footers), and the optional clauses it declares. Pure; no model. */
-export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; text: string } {
-  const ready = formBytes(file);
+export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; repeats: Repeat[]; text: string } {
+  const whole = formBytes(file);
+  const repeats = findRepeats(bodyXml(whole));
+  // Blanks inside a repeating part belong to its items, not to the map: the rest of the form is read without them.
+  const ready = repeats.length ? withBodyXml(whole, withoutRepeats(bodyXml(whole))) : whole;
   const clauses = findClauseBlocks(ready).map((c) => c.toLowerCase());
   const { text, clauseAt } = withoutMarkers(textOf(ready));
   const found = blanksOfText(text, clauseAt);
@@ -95,7 +107,7 @@ export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; 
     }
   }
   const blanks = [...found, ...inLetterhead.values()].map((b, i): Blank => ({ id: `b${i + 1}`, ...b, label: b.label === "Blank" ? `Blank ${i + 1}` : b.label }));
-  return { blanks, clauses, text };
+  return { blanks, clauses, repeats, text };
 }
 
 /**
@@ -118,9 +130,9 @@ export function checkFile(file: Buffer): { blanks: Blank[]; clauses: string[]; p
 /** A new form on file from an uploaded Word file: read, nothing linked, not confirmed. */
 export function newForm(file: Buffer, name: string, fileName = "form.docx"): Form {
   if (file.subarray(0, 2).toString("latin1") !== "PK") throw new Error("That file is not a Word .docx file. FormFill reads Word forms only (not .doc, not PDF).");
-  const { blanks, clauses } = readBlanks(file);
+  const { blanks, clauses, repeats } = readBlanks(file);
   const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "form";
-  return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
+  return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
 const LINK_KINDS = ["record", "today", "fixed", "by_hand", "signing", "ignore"];
@@ -175,6 +187,7 @@ export function mapProblems(form: Form, fields?: readonly string[]): string[] {
     else if (link.fill === "record" && fields && !fields.includes(link.field)) out.push(`"${b.label}" is linked to "${link.field}", which the records do not have.`);
   }
   for (const b of form.blanks) if (b.ambiguous) out.push(`"${b.label}" (${b.line}) reads the same as another place on the form, so it cannot be told apart. Give it different words beside it in the Word file and upload it again.`);
+  for (const r of form.repeats ?? []) if (fields && !fields.includes(r.list)) out.push(`The form repeats a ${r.kind} for each item of "${r.list}", which the records do not have.`);
   for (const r of form.rules) {
     if (!form.clauses.includes(r.clauseId.toLowerCase())) out.push(`A rule names the clause "${r.clauseId}", which this form does not have.`);
     for (const c of r.when ?? []) if (fields && !fields.includes(c.field)) out.push(`The rule for "${r.clauseId}" reads the field "${c.field}", which the records do not have.`);
@@ -296,7 +309,9 @@ export function fillForm(input: FillInput): Filled {
     return row;
   });
 
-  const result = fillDocx(formBytes(file), values, include, form.blanks.filter((b) => !b.where).map((b) => b.token), undefined, naming);
+  const prepared = formBytes(file);
+  const expanded = form.repeats?.length ? expandRepeats(bodyXml(prepared), record) : null;
+  const result = fillDocx(expanded ? withBodyXml(prepared, expanded.xml) : prepared, values, include, form.blanks.filter((b) => !b.where).map((b) => b.token), undefined, naming);
   let filledFile = cleared.size ? withoutClearedMarks(result.buffer) : result.buffer;
   const filledIn: Record<string, string[]> = {};
   for (const [part, vals] of Object.entries(partValues)) {
@@ -318,6 +333,6 @@ export function fillForm(input: FillInput): Filled {
   const expected = rows.filter((r) => r.state !== "filled" && r.state !== "left_out" && !cleared.has(r.blank)).reduce((n, r) => n + (form.blanks.find((b) => b.id === r.blank)?.where?.length ?? 1), 0);
   if (stillBlankOnPage !== expected) notes.push(`The filled page shows ${stillBlankOnPage} printed blank${stillBlankOnPage === 1 ? "" : "s"}; this report accounts for ${expected}. Read the form.`);
 
-  const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: clauseRows, notes, stillBlankOnPage });
+  const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: clauseRows, repeats: (expanded?.done ?? []).map((d) => ({ ...d, source: `${input.recordFrom}, field "${d.list}"` })), notes, stillBlankOnPage });
   return { docx: filledFile, report };
 }

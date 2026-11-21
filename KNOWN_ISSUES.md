@@ -13,6 +13,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 
 ## Things that can surprise you
 
+- **Repeating parts take their values from the list's items by name**, not from the map, so they are not formatted and have no per-value line in the report (the report says how many were written and from which field). A blank that sits straight under a repeating table and is named only by the line above it may not be found again after the table has grown; give it words of its own.
 - **Two blanks that read the same** ("Days: ____" on two lines with nothing else to tell them apart) cannot be confirmed. Give each different words beside it and upload again.
 - **In a table, only the empty cell straight after a cell with text is a blank.** A second empty cell in the same row is taken as a spacer, so a row with one label and two value cells gives one blank. An unfilled cell prints a line of underscores; mark a cell "not a blank" to keep it empty.
 - **The stand-in proposer is a word matcher, in English.** It will link "Date" to the date of the fill and anything with "signature" to signing, and it can be wrong. It exists so the demo and tests run with no key. Read every line before you confirm.
@@ -21,7 +22,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 
 ## Not yet proven
 
-- **PDF output was not run on the machine this was built on**: it had no converter installed. The conversion code is lifted from the engine it came from and is tested here only against a stand-in converter. Check a PDF yourself after installing LibreOffice or Gotenberg. A font your machine lacks will be swapped and lines can move.
+- **PDF output is proven with LibreOffice on Linux only**, in this repository's CI, on the three example forms. It has not been run on macOS or Windows, or with Gotenberg. Nobody has yet looked at the PDFs by eye. A font your machine lacks will be swapped and lines can move.
 - **The real model path has never been run against a live key here.** The request is checked against the SDK's types and the answer handling is tested with canned answers. The first run on your key is the first live run. There is no automatic fallback if the model declines; you get a plain error and can link by hand.
 - **No form saved by Microsoft Word or Google Docs is tested yet.** The tests cover the three example forms built by this project's own code, and twelve made-up forms in `examples/corpus/` saved as `.docx` by a different writer (macOS `textutil`). That writer drops tables, so tables are tested only on this project's own files. The engine was used on real forms before it was lifted, but none is in this repository.
 - **Filled files were checked by reading their text back**, with the project's own reader and with macOS `textutil`. They were not opened in Microsoft Word on the build machine.

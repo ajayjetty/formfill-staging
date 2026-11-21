@@ -57,6 +57,8 @@ export type Form = {
   blanks: Blank[];
   /** Optional clause ids the form declares with [[clause:id]] ... [[/clause]]. */
   clauses: string[];
+  /** Parts that repeat for each item of a list field: a table row or a block of paragraphs marked [[each:list]]. */
+  repeats?: Array<{ list: string; kind: "row" | "block"; fields: string[] }>;
   map: FieldMap;
   rules: ClauseRule[];
   /** Who proposed the map last: "stand-in" or the model id. Null when set by hand. */

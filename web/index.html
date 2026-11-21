@@ -145,6 +145,7 @@ function render() {
   }));
   const box = $("clauseBox");
   box.replaceChildren();
+  for (const r of f.repeats || []) box.append(h("div", { class: "ok" }, `This form repeats a ${r.kind} for each item of the list "${r.list}", taking ${r.fields.join(", ") || "nothing"} from each item. That part is filled from the list, not from the map above.`));
   if (f.clauses.length) {
     box.append(h("h2", { style: "margin-top:18px" }, "Optional clauses"), h("p", { class: "small" }, "A clause is marked in the Word file with [[clause:name]] and [[/clause]]. Set a plain rule for when it goes in. With no rule it is always in."));
     for (const c of f.clauses) {
@@ -232,6 +233,7 @@ async function fill(preview) {
         h("tbody", {}, ...r.rows.map((x) => h("tr", {}, h("td", {}, x.label), h("td", {}, h("span", { class: "tag" + (x.problem ? " bad" : "") }, WORDS[x.state])), h("td", { "data-h": "Went in" }, x.value || ""), h("td", { "data-h": "From" }, x.source, x.note ? h("div", { class: "small" }, x.note) : null)))))),
       r.clauses.length ? h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, "Optional clause"), h("th", {}, "In the form?"), h("th", {}, "Why"))),
         h("tbody", {}, ...r.clauses.map((c) => h("tr", {}, h("td", {}, c.clause), h("td", {}, h("span", { class: "tag" + (c.problem ? " bad" : "") }, c.included ? "In" : "Out")), h("td", {}, c.why)))))) : null,
+      ...(r.repeats || []).map((x) => h("div", { class: x.problem ? "note" : "ok" }, `List "${x.list}": ${x.said}`)),
       ...r.notes.map((n) => h("div", { class: "note" }, n)),
       h("p", { class: "small" }, `Blanks still printed on the filled page: ${r.stillBlankOnPage}.`));
   } catch (e) { fail(out)(e); }

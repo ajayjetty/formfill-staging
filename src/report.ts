@@ -38,6 +38,9 @@ export type ReportRow = {
 
 export type ClauseRow = { clause: string; included: boolean; why: string; problem: boolean };
 
+/** A part of the form that repeats for each item of a list: how many were written, and from where. */
+export type RepeatRow = { list: string; kind: "row" | "block"; rows: number | null; problem: boolean; said: string; source: string };
+
 export type FillReport = {
   form: string;
   record: string;
@@ -46,6 +49,7 @@ export type FillReport = {
   preview: boolean;
   rows: ReportRow[];
   clauses: ClauseRow[];
+  repeats: RepeatRow[];
   notes: string[];
   problems: number;
   /** Printed blanks counted on the filled page itself, not from the map. */
@@ -62,7 +66,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** Put the rows in reading order (problems first), count what needs a person, and write the one line at the top. */
 export function buildReport(input: Omit<FillReport, "problems" | "headline" | "rows"> & { rows: ReportRow[] }): FillReport {
   const rows = input.rows.map((r, i) => ({ r, i })).sort((a, b) => Number(b.r.problem) - Number(a.r.problem) || RANK[a.r.state] - RANK[b.r.state] || a.i - b.i).map((x) => x.r);
-  const problems = rows.filter((r) => r.problem).length + input.clauses.filter((c) => c.problem).length + input.notes.length;
+  const problems = rows.filter((r) => r.problem).length + input.clauses.filter((c) => c.problem).length + input.repeats.filter((r) => r.problem).length + input.notes.length;
   const filled = rows.filter((r) => r.state === "filled").length;
   const left = rows.filter((r) => r.state === "left").length;
   const parts: string[] = [];
@@ -74,6 +78,8 @@ export function buildReport(input: Omit<FillReport, "problems" | "headline" | "r
   if (odd) parts.push(`${plural(odd, "value")} went in unformatted`);
   const undecided = input.clauses.filter((c) => c.problem).length;
   if (undecided) parts.push(`${plural(undecided, "clause")} could not be decided`);
+  const badRepeats = input.repeats.filter((r) => r.problem).length;
+  if (badRepeats) parts.push(`${plural(badRepeats, "repeating part")} to check`);
   if (input.notes.length) parts.push(plural(input.notes.length, "note"));
   const leftSaid = left ? ` ${plural(left, "blank")} left for hand or signature.` : "";
   const head = !rows.length ? "No blanks were found on this form."
@@ -98,6 +104,7 @@ export function reportMarkdown(r: FillReport): string {
     ...r.rows.map((x) => `| ${cell(x.label)} | ${STATE_WORDS[x.state]}${x.problem ? " (check)" : ""} | ${cell(x.value)} | ${cell(x.source)}${x.note ? ` (${cell(x.note)})` : ""} |`),
   ];
   if (r.clauses.length) out.push("", "## Optional clauses", "", "| Clause | In the form? | Why |", "|---|---|---|", ...r.clauses.map((c) => `| ${cell(c.clause)} | ${c.included ? "In" : "Out"}${c.problem ? " (check)" : ""} | ${cell(c.why)} |`));
+  if (r.repeats.length) out.push("", "## Repeated parts", "", "| List | What happened | Where it came from |", "|---|---|---|", ...r.repeats.map((x) => `| ${cell(x.list)} | ${cell(x.said)}${x.problem ? " (check)" : ""} | ${cell(x.source)} |`));
   if (r.notes.length) out.push("", "## Notes", "", ...r.notes.map((n) => `- ${n}`));
   return `${out.join("\n")}\n`;
 }

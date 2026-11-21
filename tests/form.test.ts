@@ -250,3 +250,37 @@ test("formats never guess: an ambiguous date or a non-number goes in as written 
   assert.equal(odd.report.problems, 1);
   assert.match(odd.report.headline, /1 value went in unformatted.*Not ready to send/);
 });
+
+test("a table row repeats for each item of a list, and a block of paragraphs does too", () => {
+  const cellXml = (t: string) => `<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/></w:tcPr><w:p>${t}</w:p></w:tc>`;
+  const table = `<w:tbl><w:tr>${cellXml(run("Item", { bold: true }))}${cellXml(run("Price", { bold: true }))}</w:tr><w:tr>${cellXml(run("[[each:items]]{descr") + run("iption}"))}${cellXml(run("$") + run("{{price}}"))}</w:tr><w:tr>${cellXml(run("Total"))}${cellXml(run("$____"))}</w:tr></w:tbl>`;
+  const file = docx(p("Invoice for {customer}") + table + p("[[each:notes]]") + p("Note: {item}") + p("[[/each]]") + p("Thank you."));
+  let form = newForm(file, "Invoice");
+  assert.deepEqual(form.repeats, [{ list: "items", kind: "row", fields: ["description", "price"] }, { list: "notes", kind: "block", fields: ["item"] }]);
+  assert.deepEqual(form.blanks.map((b) => b.label), ["customer", "Total"], "placeholders inside a repeating part are not blanks of the map");
+  assert.match(mapProblems(setLinks(form, { b1: { fill: "by_hand" }, b2: { fill: "by_hand" } }).form, ["customer"]).join(" "), /each item of "items", which the records do not have/);
+  form = confirmMap(setLinks(form, { b1: { fill: "record", field: "customer" }, b2: { fill: "record", field: "total" } }).form);
+  const record = { customer: "Ada Example", total: "30.00", items: JSON.stringify([{ description: "Hand saw & case", price: "10.00" }, { description: "Ladder", price: "20.00" }]), notes: JSON.stringify(["Pay within 14 days", "Keep this page"]) };
+  const { docx: out, report } = fillForm({ form, file, record, recordFrom: "orders.json, item 1" });
+  assert.equal(textOf(out).trim(), "Invoice for Ada Example\nItem\nPrice\nHand saw & case\n$10.00\nLadder\n$20.00\nTotal\n$30.00\nNote: Pay within 14 days\nNote: Keep this page\nThank you.");
+  assert.equal(report.problems, 0);
+  assert.deepEqual(report.repeats.map((r) => [r.list, r.rows, r.source]), [["items", 2, 'orders.json, item 1, field "items"'], ["notes", 2, 'orders.json, item 1, field "notes"']]);
+  assert.match(reportMarkdown(report), /## Repeated parts/);
+
+  const none = fillForm({ form, file, record: { ...record, items: "[]", notes: "[]" }, recordFrom: "x" });
+  assert.equal(textOf(none.docx).trim(), "Invoice for Ada Example\nItem\nPrice\nTotal\n$30.00\nThank you.");
+  assert.equal(none.report.problems, 0);
+
+  const unknown = fillForm({ form, file, record: { customer: "Ada", total: "1", notes: "[]" }, recordFrom: "x" });
+  assert.match(textOf(unknown.docx), /\{description\}/, "no list in the record: the row stays as the form has it");
+  assert.ok(unknown.report.repeats[0].problem);
+  assert.match(unknown.report.headline, /repeating part.*Not ready to send/);
+
+  const partial = fillForm({ form, file, record: { ...record, items: JSON.stringify([{ description: "Saw" }]) }, recordFrom: "x" });
+  assert.match(partial.report.repeats[0].said, /nothing in "price"/);
+  assert.ok(partial.report.problems >= 1);
+});
+
+test("a repeating block that never closes is an error", () => {
+  assert.match(checkFile(docx(p("[[each:items]]") + p("Line {item}"))).problems.join(" "), /never closes it/);
+});

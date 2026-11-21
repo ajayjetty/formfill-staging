@@ -20,10 +20,12 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - Command and web screen. The screen's whole path was run by hand in a browser at desktop width on 2026-11-20, and its layout checked at phone width (375 px, no sideways scroll).
 - All tests pass with no key and no network (run `npm test` for the count). 1 test, a real PDF conversion of the three forms, is skipped on this laptop.
 - Pre-publish scan (`npm run scan`) clean.
+- CI on the private repo: typecheck, build, tests and scan on Node 22 and 24, plus the real PDF conversion.
+- The package installs from its tarball and runs (`npm run pack-check`).
 
 ## Not proven
 
-- **PDF output.** No converter on the build laptop (no LibreOffice, no Docker). Two tries to get one were stopped by the session's permission rules (driving the Pages app; running a downloaded LibreOffice-in-WebAssembly package). The conversion code is tested against a stand-in converter only. `tests/pdf.test.ts` runs the real conversion on the three forms as soon as LibreOffice is installed or `GOTENBERG_URL` is set. **Needs the owner:** install LibreOffice, then run `npm test`.
+- **PDF output on this laptop.** It is proven in the private repo's CI instead: the `pdf` job installs LibreOffice on Linux and converts the three filled example forms for real (first passed in run 44936377981 on 2026-11-21). The build laptop has no converter, so `tests/pdf.test.ts` is skipped there. Fonts differ by machine, so a PDF should still be looked at by eye; CI keeps the three PDFs as a download named `example-pdfs`.
 - **The real model call.** No key is on file for this project, so it has never run live.
 - Headers and footers are read and filled (tested on generated forms).
 - No form saved by Microsoft Word or Google Docs is tested (the corpus of 12 was saved by macOS textutil, which drops tables). Filled files were not opened in Microsoft Word.
@@ -35,9 +37,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 16 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 21).
-- Waiting on the owner (or blocked behind an owner task) before this point: none.
-- Next task for a build session: 11. Compare each PDF's text with the Word text for the three forms.
+- Ticked: 19 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23).
+- Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20.
+- Next task for a build session: 24. Place an image (a signature or logo file) into a blank marked for an image.
 
 ## Rules for whoever continues
 

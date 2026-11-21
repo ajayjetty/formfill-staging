@@ -15,6 +15,6 @@ First cut of FormFill as a tool of its own.
 - Twelve made-up forms saved by a different writer read and fill correctly.
 
 **Not proven**
-- PDF output: no converter on the build machine. `tests/pdf.test.ts` proves it wherever LibreOffice or Gotenberg is present.
+- PDF output anywhere but Linux with LibreOffice (that one is proven in CI). Nobody has looked at the PDFs by eye yet.
 - The model proposal on a live key.
 - Forms saved by Microsoft Word or Google Docs.

@@ -80,6 +80,10 @@ function show(form: Form): string {
     "", "Blanks:",
     ...form.blanks.map((b) => `  ${b.id.padEnd(4)} ${b.label}\n       on the form: ${b.line}${b.clause ? `\n       inside optional clause: ${b.clause}` : ""}${b.where ? `\n       in the ${b.where.some((w) => w.includes("header")) ? "header" : "footer"}` : ""}\n       filled from: ${linkSaid(form.map[b.id])}`),
   ];
+  if (form.repeats?.length) {
+    lines.push("", "Repeating parts (one for each item of a list field):");
+    for (const r of form.repeats) lines.push(`  a ${r.kind} for each item of "${r.list}", taking: ${r.fields.join(", ") || "nothing"}`);
+  }
   if (form.clauses.length) {
     lines.push("", "Optional clauses:");
     for (const c of form.clauses) {
