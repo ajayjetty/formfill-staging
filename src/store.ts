@@ -1,0 +1,72 @@
+/**
+ * Forms on file, kept as plain files in one folder:
+ *
+ *   <dataDir>/forms/<id>/form.docx    the Word file as uploaded
+ *   <dataDir>/forms/<id>/form.json    what was read from it, the map, the rules, the yes
+ *   <dataDir>/forms/<id>/out/         filled files and their reports
+ */
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import type { Form } from "./model.js";
+import { newForm } from "./form.js";
+
+const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
+
+export class Store {
+  constructor(private readonly dataDir: string) {}
+
+  /** An id is only ever a plain slug, so it can never reach outside the data folder. */
+  private dir(id: string): string {
+    if (!SAFE_ID.test(id)) throw new Error(`"${id}" is not a form id.`);
+    return join(this.dataDir, "forms", id);
+  }
+
+  async add(file: Buffer, name: string, fileName?: string): Promise<Form> {
+    let form = newForm(file, name, fileName);
+    for (let n = 2; existsSync(this.dir(form.id)); n++) form = { ...form, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
+    await mkdir(this.dir(form.id), { recursive: true });
+    await writeFile(join(this.dir(form.id), "form.docx"), file);
+    await this.save(form);
+    return form;
+  }
+
+  async save(form: Form): Promise<void> {
+    await writeFile(join(this.dir(form.id), "form.json"), `${JSON.stringify(form, null, 2)}\n`);
+  }
+
+  async get(id: string): Promise<Form> {
+    const path = join(this.dir(id), "form.json");
+    if (!existsSync(path)) throw new Error(`There is no form "${id}" on file.`);
+    return JSON.parse(await readFile(path, "utf8")) as Form;
+  }
+
+  file(id: string): Promise<Buffer> {
+    return readFile(join(this.dir(id), "form.docx"));
+  }
+
+  async list(): Promise<Form[]> {
+    const root = join(this.dataDir, "forms");
+    if (!existsSync(root)) return [];
+    const ids = (await readdir(root, { withFileTypes: true })).filter((d) => d.isDirectory() && SAFE_ID.test(d.name)).map((d) => d.name);
+    return Promise.all(ids.sort().map((id) => this.get(id)));
+  }
+
+  async remove(id: string): Promise<void> {
+    await rm(this.dir(id), { recursive: true, force: true });
+  }
+
+  /** Keep a made file under the form's out folder and return its path. The name is made safe. */
+  async keep(id: string, name: string, bytes: Buffer | string): Promise<string> {
+    const out = join(this.dir(id), "out");
+    await mkdir(out, { recursive: true });
+    const path = join(out, name.replace(/[^\w.-]+/g, "-").replace(/^\.+/, ""));
+    await writeFile(path, bytes);
+    return path;
+  }
+
+  outPath(id: string, name: string): string {
+    if (!/^[\w.-]+$/.test(name) || name.startsWith(".")) throw new Error("Not a file name.");
+    return join(this.dir(id), "out", name);
+  }
+}

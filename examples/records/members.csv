@@ -1,0 +1,4 @@
+membership_number,full_name,email,phone,street_address,city,postcode,date_of_birth,plan,annual_fee,fee_due_date,item_description,loan_days,deposit,late_fee_per_day,item_powered,emergency_contact_name,emergency_contact_phone
+M-1001,Ada Example,ada@example.com,555-0101,"4 Placeholder Road, Flat 2",Anytown,00001,1 March 1990,Standard,$40.00,1 January 2027,Extension ladder (3 m),14 days,$25.00,$2.00,no,Ben Example,555-0102
+M-1002,Carlos Sample & Sons,carlos@example.org,555-0103,9 Demo Street,Otherville,00002,12 July 1985,Family,$65.00,15 January 2027,Cordless drill with two batteries,7,$50.00,,yes,Dana Sample,555-0104
+M-1003,Efua Testcase,efua@example.net,,22 Mock Avenue,Anytown,00003,30 September 1978,Standard,$40.00,1 February 2027,Hand saw,21 days,$10.00,$1.00,,Femi Testcase,555-0106

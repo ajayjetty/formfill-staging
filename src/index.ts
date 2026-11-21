@@ -1,0 +1,12 @@
+/** FormFill as a library. See README.md for a walk-through. */
+export type { Blank, FieldMap, Form, Link, RecordRow, RecordSet } from "./model.js";
+export { readBlanks, newForm, setLinks, setRules, mapProblems, confirmMap, fillForm, fitValue, fileHashOf, asLink, type FillInput, type Filled } from "./form.js";
+export { proposeMap, proposeStandIn, proposeWithAnthropic, proposalRequest, readProposal, type Proposal } from "./propose.js";
+export { fromCsvText, fromCsvFile, fromJsonValue, fromJsonFile, fromApi, fromQuery, fromSqlite, pickRecord, parseCsv, type ApiSource } from "./records.js";
+export { decideClauses, evaluateCondition, type ClauseRule, type ClauseCondition, type ClauseDecision } from "./clauses.js";
+export { buildReport, reportMarkdown, type FillReport, type ReportRow, type ClauseRow, type RowState } from "./report.js";
+export { docxToPdf, docxPdfEngine } from "./pdf.js";
+export { Store } from "./store.js";
+export { config, type Config } from "./config.js";
+/** The lower-level Word engine, for builders who want to work on the file directly. */
+export * as docx from "./docx.js";

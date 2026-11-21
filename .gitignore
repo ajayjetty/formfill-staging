@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+formfill-data/
+examples/out/
+.DS_Store
+*.log
+scratch/
+.claude/

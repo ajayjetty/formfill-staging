@@ -1,0 +1,81 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Server } from "node:http";
+import { startServer } from "../src/server.js";
+import { Store } from "../src/store.js";
+import { docxToPdf, docxPdfEngine } from "../src/pdf.js";
+import { textOf } from "../src/docx.js";
+import { loanAgreement } from "../examples/make-forms.js";
+import { createServer, request } from "node:http";
+
+const PORT = 41873;
+const base = `http://127.0.0.1:${PORT}`;
+const records = { kind: "csv", name: "members.csv", text: readFileSync("examples/records/members.csv", "utf8") };
+let server: Server;
+const savedEnv = { ...process.env };
+before(async () => {
+  delete process.env.ANTHROPIC_API_KEY; process.env.FORMFILL_PROPOSER = "standin";
+  server = await startServer({ port: PORT, store: new Store(mkdtempSync(join(tmpdir(), "formfill-web-"))) });
+});
+after(() => { server.close(); process.env = savedEnv; });
+const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+  const res = await fetch(base + path, { method, headers: { ...(body && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}), ...headers }, body: Buffer.isBuffer(body) ? body : body ? JSON.stringify(body) : undefined });
+  return { status: res.status, data: res.headers.get("content-type")?.includes("json") ? await res.json() : Buffer.from(await res.arrayBuffer()) };
+};
+
+test("the web screen's whole path: upload, propose, correct, confirm, fill, download", async () => {
+  assert.equal((await call("GET", "/")).status, 200);
+  const up = await call("POST", "/api/forms?fileName=loan-agreement.docx", loanAgreement());
+  assert.equal(up.status, 200);
+  const id = up.data.id as string;
+  const proposed = await call("POST", `/api/forms/${id}/propose`, { records });
+  assert.equal(proposed.data.problems.length, 1);
+  assert.equal((await call("POST", `/api/forms/${id}/fill`, { records, index: 0 })).status, 409, "no fill before the yes");
+  assert.equal((await call("POST", `/api/forms/${id}/confirm`, { records })).status, 409, "no yes while a blank is unlinked");
+  const fixed = await call("PUT", `/api/forms/${id}/map`, { records, links: { b7: { fill: "record", field: "late_fee_per_day" } }, rules: [{ clauseId: "late_fee", describedAs: "a late fee is set", when: [{ field: "late_fee_per_day", op: "exists" }] }] });
+  assert.deepEqual(fixed.data.problems, []);
+  assert.ok((await call("POST", `/api/forms/${id}/confirm`, { records })).data.form.confirmedAt);
+  const filled = await call("POST", `/api/forms/${id}/fill`, { records, index: 1 });
+  assert.equal(filled.status, 200);
+  assert.equal(filled.data.report.clauses[0].included, false);
+  const file = await call("GET", `/api/forms/${id}/out/${filled.data.files.docx}`);
+  assert.match(textOf(file.data as Buffer), /Carlos Sample & Sons of 9 Demo Street/);
+});
+
+test("the server only answers this machine's own page", async () => {
+  // fetch will not send a false Host header, so this one goes through node:http.
+  const status = await new Promise<number>((resolve, reject) => request({ host: "127.0.0.1", port: PORT, path: "/api/forms", headers: { host: "evil.example" } }, (res) => { res.resume(); resolve(res.statusCode ?? 0); }).on("error", reject).end());
+  assert.equal(status, 403);
+  assert.equal((await call("GET", "/api/forms", undefined, { origin: "http://evil.example" })).status, 403);
+});
+
+test("bad input is refused in plain words, and nothing reaches outside the data folder", async () => {
+  assert.equal((await call("POST", "/api/forms?fileName=x.pdf", Buffer.from("%PDF"))).status, 400);
+  const notWord = await call("POST", "/api/forms?fileName=x.docx", Buffer.from("not a zip"));
+  assert.equal(notWord.status, 400);
+  assert.match(notWord.data.error, /Word/);
+  assert.equal((await call("GET", "/api/forms/..%2F..%2Fetc")).status, 404);
+  assert.equal((await call("GET", "/api/forms/loan-agreement/out/..%2Fform.json")).status, 400);
+  assert.equal((await call("POST", "/api/records", { kind: "csv", text: "a,a\n1,2" })).status, 400);
+});
+
+test("PDF: a converter's answer is passed through, and no converter means null, not a made-up file", async () => {
+  const fake = createServer((req, res) => { req.resume(); req.on("end", () => { res.writeHead(200); res.end(req.url === "/forms/libreoffice/convert" ? "%PDF-1.7 fake" : ""); }); });
+  await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
+  const saved = { g: process.env.GOTENBERG_URL, s: process.env.SOFFICE_PATH };
+  try {
+    process.env.GOTENBERG_URL = `http://127.0.0.1:${(fake.address() as { port: number }).port}/`;
+    assert.equal(docxPdfEngine(), "gotenberg");
+    assert.equal((await docxToPdf(loanAgreement()))?.toString(), "%PDF-1.7 fake");
+    delete process.env.GOTENBERG_URL; process.env.SOFFICE_PATH = "/nonexistent/soffice";
+    assert.equal(docxPdfEngine(), null);
+    assert.equal(await docxToPdf(loanAgreement()), null);
+  } finally {
+    fake.close();
+    if (saved.g) process.env.GOTENBERG_URL = saved.g; else delete process.env.GOTENBERG_URL;
+    if (saved.s) process.env.SOFFICE_PATH = saved.s; else delete process.env.SOFFICE_PATH;
+  }
+});

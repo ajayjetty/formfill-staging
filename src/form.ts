@@ -1,0 +1,252 @@
+/**
+ * The two things FormFill does to a form: read it once, and fill it many times.
+ *
+ * Reading finds the blanks from how the form is laid out (no model). Filling takes the confirmed map
+ * and one record and writes the values in (no model either). The only model call anywhere is the
+ * proposal of the map (propose.ts), and a person confirms that before any fill is allowed.
+ */
+import { createHash } from "node:crypto";
+import { decideClauses, type ClauseRule } from "./clauses.js";
+import { blanksIn, fillDocx, findClauseBlocks, formBytes, placesInText, printedBlanks, textOf, type BlankNaming } from "./docx.js";
+import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
+import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
+
+export const fileHashOf = (file: Buffer): string => createHash("sha256").update(file).digest("hex");
+
+const MARKER = /\[\[clause:([a-z0-9_-]+)\]\]|\[\[\/clause\]\]/gi;
+
+/** The form's text with its clause markers taken out, and which clause each remaining letter sits in. */
+function withoutMarkers(text: string): { text: string; clauseAt: (pos: number) => string | undefined } {
+  const spans: Array<{ from: number; to: number; clause?: string }> = [];
+  let out = "";
+  let at = 0;
+  let inside: string | undefined;
+  const take = (upTo: number) => {
+    const piece = text.slice(at, upTo);
+    spans.push({ from: out.length, to: out.length + piece.length, clause: inside });
+    out += piece;
+  };
+  for (const m of text.matchAll(MARKER)) {
+    take(m.index!);
+    at = m.index! + m[0].length;
+    inside = m[1] ? m[1].toLowerCase() : undefined;
+  }
+  take(text.length);
+  return { text: out, clauseAt: (pos) => spans.find((s) => pos >= s.from && pos < s.to)?.clause };
+}
+
+const tidy = (s: string) => s.replace(/[_\s]+/g, " ").trim();
+
+/** What a form holds: its blanks in order, and the optional clauses it declares. Pure; no model. */
+export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; text: string } {
+  const ready = formBytes(file);
+  const clauses = findClauseBlocks(ready).map((c) => c.toLowerCase());
+  const { text, clauseAt } = withoutMarkers(textOf(ready));
+  const lines = text.split("\n");
+  const lineStarts: number[] = [];
+  lines.reduce((n, l) => { lineStarts.push(n); return n + l.length + 1; }, 0);
+  const BLANK_RUN = /<<[^<>\n]{1,60}>>|<[^<>\s][^<>\n]{0,59}>|\{\{[^{}\n]{1,60}\}\}|\{[^{}\n]{1,60}\}|\[[ _\u00a0]+\]|\([ _\u00a0]{3,}\)|_{3,}/g;
+  const hasWords = (t: string) => /[\p{L}\p{N}]/u.test(t);
+  const blanks = printedBlanks(text).map((p, i): Blank => {
+    const places = placesInText(text, p.token);
+    const start = places[0] ?? 0;
+    const pos = start + Math.max(0, p.token.lastIndexOf(p.part));
+    const lineNo = Math.max(0, lineStarts.findLastIndex((s) => s <= pos));
+    const line = lines[lineNo] ?? "";
+    const at = pos - lineStarts[lineNo];
+    const around = blanksIn(text, [p.token], { [p.token]: p.part })[0];
+    const named = /^[<{]+\s*([^<>{}]+?)\s*[>}]+$/.exec(p.part)?.[1];
+    const clause = clauseAt(pos);
+    // The words that name this blank: its own name; else a caption printed straight after it ("____ (phone)"), led by the
+    // words that open its line; else the words between the blank before it and itself; else the words left of or above it.
+    const earlier = Array.from(line.slice(0, at).matchAll(BLANK_RUN));
+    const lastEarlier = earlier[earlier.length - 1];
+    const between = tidy(line.slice(lastEarlier ? lastEarlier.index! + lastEarlier[0].length : 0, at)).replace(/^\([^()]*\)\s*/, "").replace(/[:\s]+$/, "");
+    const opening = tidy(line.slice(0, earlier[0]?.index ?? at)).replace(/[:\s]+$/, "");
+    const caption = /^\s*\(([^()]+)\)/.exec(line.slice(at + p.part.length))?.[1]?.trim();
+    const label = tidy(named ?? "") || (caption ? `${hasWords(opening) ? `${opening} ` : ""}(${caption})` : hasWords(between) ? between : tidy(p.rowLabel)) || `Blank ${i + 1}`;
+    const cut = (t: string, n: number, fromEnd: boolean) => { const w = t.trim().split(/\s+/).filter(Boolean); return (fromEnd ? w.slice(-n) : w.slice(0, n)).join(" "); };
+    return {
+      id: `b${i + 1}`,
+      token: p.token,
+      part: p.part,
+      label: label.slice(-80),
+      line: `${cut(line.slice(0, at), 6, true)} ${p.part.length > 14 ? p.part.slice(0, 14) : p.part} ${cut(line.slice(at + p.part.length), 4, false)}`.trim() || tidy(p.rowLabel),
+      ...(around?.leadingMark ? { leadingMark: around.leadingMark } : {}),
+      ...(around?.trailingWords ? { trailingWords: around.trailingWords } : {}),
+      ...(places.length !== 1 ? { ambiguous: true } : {}),
+      ...(clause ? { clause } : {}),
+    };
+  });
+  return { blanks, clauses, text };
+}
+
+/** A new form on file from an uploaded Word file: read, nothing linked, not confirmed. */
+export function newForm(file: Buffer, name: string, fileName = "form.docx"): Form {
+  if (file.subarray(0, 2).toString("latin1") !== "PK") throw new Error("That file is not a Word .docx file. FormFill reads Word forms only (not .doc, not PDF).");
+  const { blanks, clauses } = readBlanks(file);
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "form";
+  return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
+}
+
+const LINK_KINDS = ["record", "today", "fixed", "by_hand", "signing"];
+
+/** A link as given by a person, a file or a model, checked. Null for anything that is not one. */
+export function asLink(v: unknown): Link | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  if (!LINK_KINDS.includes(o.fill as string)) return null;
+  if (o.fill === "record") return typeof o.field === "string" && o.field.trim() ? { fill: "record", field: o.field.trim() } : null;
+  if (o.fill === "fixed") return typeof o.value === "string" && o.value.trim() ? { fill: "fixed", value: o.value } : null;
+  return { fill: o.fill } as Link;
+}
+
+/**
+ * Put links onto a form's map. Each is checked: the blank must be one of the form's, and a record field
+ * must be one the records have (when `fields` is given). What is refused is said back, and every other
+ * link is kept. Any change clears the earlier yes, so a changed map is confirmed again.
+ */
+export function setLinks(form: Form, links: Record<string, unknown>, fields?: readonly string[], proposedBy: string | null = null): { form: Form; refused: string[] } {
+  const map: FieldMap = { ...form.map };
+  const refused: string[] = [];
+  for (const [blankId, raw] of Object.entries(links)) {
+    const blank = form.blanks.find((b) => b.id === blankId);
+    if (!blank) { refused.push(`${blankId}: not a blank of this form`); continue; }
+    if (raw === null) { delete map[blankId]; continue; }
+    const link = asLink(raw);
+    if (!link) { refused.push(`${blank.label}: not a link (${JSON.stringify(raw)})`); continue; }
+    if (link.fill === "record" && fields && !fields.includes(link.field)) { refused.push(`${blank.label}: the records have no field "${link.field}"`); continue; }
+    map[blankId] = link;
+  }
+  const changed = JSON.stringify(map) !== JSON.stringify(form.map);
+  return { form: { ...form, map, ...(changed ? { confirmedAt: null, proposedBy } : {}) }, refused };
+}
+
+/** Set the clause rules. Clears the earlier yes: the rules are part of what was confirmed. */
+export function setRules(form: Form, rules: ClauseRule[]): Form {
+  return { ...form, rules, confirmedAt: null };
+}
+
+/** What stands between this map and a yes. Empty: it can be confirmed. */
+export function mapProblems(form: Form, fields?: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const b of form.blanks) {
+    const link = form.map[b.id];
+    if (!link) out.push(`"${b.label}" (${b.line}) is not linked. Link it to a field, or mark it by hand or for signing.`);
+    else if (link.fill === "record" && fields && !fields.includes(link.field)) out.push(`"${b.label}" is linked to "${link.field}", which the records do not have.`);
+  }
+  for (const b of form.blanks) if (b.ambiguous) out.push(`"${b.label}" (${b.line}) reads the same as another place on the form, so it cannot be told apart. Give it different words beside it in the Word file and upload it again.`);
+  for (const r of form.rules) {
+    if (!form.clauses.includes(r.clauseId.toLowerCase())) out.push(`A rule names the clause "${r.clauseId}", which this form does not have.`);
+    for (const c of r.when ?? []) if (fields && !fields.includes(c.field)) out.push(`The rule for "${r.clauseId}" reads the field "${c.field}", which the records do not have.`);
+  }
+  return out;
+}
+
+/** The person's yes to this exact map. Refused while anything stands in the way. */
+export function confirmMap(form: Form, fields?: readonly string[], now = new Date()): Form {
+  const problems = mapProblems(form, fields);
+  if (problems.length) throw new Error(`This map cannot be confirmed yet:\n- ${problems.join("\n- ")}`);
+  return { ...form, confirmedAt: now.toISOString() };
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A value that repeats what the form already prints around its blank ("$" before, "months" after) drops the repeat. */
+export function fitValue(value: string, blank: Pick<Blank, "leadingMark" | "trailingWords">): { value: string; note?: string } {
+  let v = value.trim();
+  const notes: string[] = [];
+  if (blank.leadingMark && v.startsWith(blank.leadingMark) && v.length > blank.leadingMark.length) {
+    v = v.slice(blank.leadingMark.length).trimStart();
+    notes.push(`the form prints "${blank.leadingMark}" itself`);
+  }
+  const next = blank.trailingWords?.split(" ")[0]?.replace(/[,.;:]+$/, "");
+  if (next && /^[A-Za-z%]+$/.test(next)) {
+    const m = new RegExp(`^(.*\\S)\\s+${escapeRe(next)}$`, "i").exec(v);
+    if (m) { v = m[1]; notes.push(`the form prints "${next}" itself`); }
+  }
+  return { value: v, ...(notes.length ? { note: `shortened: ${notes.join(", ")}` } : {}) };
+}
+
+export type FillInput = {
+  form: Form;
+  /** The same Word file the form was read from. */
+  file: Buffer;
+  record: RecordRow;
+  /** Where the record came from, for the report: "clients.csv, row 3". */
+  recordFrom: string;
+  /** Fill although the map is not confirmed. The report is marked as a preview. */
+  preview?: boolean;
+  /** The date a "today" blank takes. Default: now. */
+  today?: Date;
+  /** How that date is written. Default "en-US": "November 20, 2026". */
+  dateLocale?: string;
+};
+
+export type Filled = { docx: Buffer; report: FillReport };
+
+const WHY_NOT: Record<string, string> = {
+  places: "the words that name this blank stand in more than one place on the form",
+  part: "this blank could not be told apart from another on its line",
+  absent: "the form no longer holds this blank where it was read",
+  inside: "this blank sits inside other words",
+};
+
+/** Fill a form from one record. No model call: the map and the rules decide everything. */
+export function fillForm(input: FillInput): Filled {
+  const { form, file, record } = input;
+  if (fileHashOf(file) !== form.fileHash) throw new Error(`This is not the file "${form.name}" was read from. Upload it as a new form and confirm its map.`);
+  if (!form.confirmedAt && !input.preview) throw new Error(`The map for "${form.name}" is not confirmed yet. Confirm it once, then fill.`);
+
+  // Clauses first, by rule.
+  const decision = decideClauses(form.rules.map((r) => ({ ...r, clauseId: r.clauseId.toLowerCase() })), record);
+  const clauseRows: ClauseRow[] = form.clauses.map((clause) => {
+    const rules = form.rules.filter((r) => r.clauseId.toLowerCase() === clause);
+    const because = decision.because.find((b) => b.clauseId === clause);
+    const undecided = decision.undecided.find((u) => u.clauseId === clause);
+    if (!rules.length) return { clause, included: true, why: "No rule is set for this clause, so it stays in.", problem: false };
+    if (because) return { clause, included: true, why: `Rule met: ${because.rule}`, problem: false };
+    if (undecided) return { clause, included: true, problem: true, why: `Could not decide (${undecided.rule}): ${undecided.missing.map((m) => `"${m}"`).join(", ")} is empty or not a number in the record. Kept in so it is seen; check it.` };
+    return { clause, included: false, why: `Rule not met: ${rules.map((r) => r.describedAs).join("; ")}`, problem: false };
+  });
+  const include = clauseRows.filter((c) => c.included).map((c) => c.clause);
+  const notes = form.rules.filter((r) => !form.clauses.includes(r.clauseId.toLowerCase())).map((r) => `A rule names the clause "${r.clauseId}", which this form does not have.`);
+
+  // Then the value for each blank, with where it came from.
+  const today = new Intl.DateTimeFormat(input.dateLocale ?? "en-US", { dateStyle: "long" }).format(input.today ?? new Date());
+  const values: Record<string, string> = {};
+  const naming: Record<string, BlankNaming> = {};
+  const pending = new Map<string, ReportRow>();
+  const rows: ReportRow[] = form.blanks.map((b) => {
+    const base = { blank: b.id, label: b.label, line: b.line };
+    const link = form.map[b.id];
+    if (b.clause && !include.includes(b.clause)) return { ...base, state: "left_out", value: null, source: `The clause "${b.clause}" was left out.`, problem: false };
+    if (!link) return { ...base, state: "not_linked", value: null, source: "No link in the map.", problem: true };
+    if (link.fill === "by_hand") return { ...base, state: "left", value: null, source: "Left to be written in by hand.", problem: false };
+    if (link.fill === "signing") return { ...base, state: "left", value: null, source: "Left empty for signing.", problem: false };
+    const raw = link.fill === "record" ? String(record[link.field] ?? "") : link.fill === "today" ? today : link.value;
+    const source = link.fill === "record" ? `${input.recordFrom}, field "${link.field}"` : link.fill === "today" ? "The date of this fill." : "Fixed text set in the map.";
+    if (!raw.trim()) return { ...base, state: "missing", value: null, source: `${source} is empty.`, problem: true };
+    const fit = fitValue(raw, b);
+    const row: ReportRow = { ...base, state: "filled", value: fit.value, source, ...(fit.note ? { note: fit.note } : {}), problem: false };
+    values[b.token] = fit.value;
+    naming[b.token] = { part: b.part };
+    pending.set(b.token, row);
+    return row;
+  });
+
+  const result = fillDocx(formBytes(file), values, include, form.blanks.map((b) => b.token), undefined, naming);
+  for (const [token, row] of pending) {
+    if (result.filled.includes(token)) continue;
+    const why = result.notTaken?.find((n) => n.token === token)?.why ?? "absent";
+    Object.assign(row, { state: "not_placed", problem: true, note: `Not written: ${WHY_NOT[why]}.` });
+  }
+
+  // Counted from the page itself, not from the map.
+  const stillBlankOnPage = printedBlanks(textOf(result.buffer)).length;
+  const expected = rows.filter((r) => r.state !== "filled" && r.state !== "left_out").length;
+  if (stillBlankOnPage !== expected) notes.push(`The filled page shows ${stillBlankOnPage} printed blank${stillBlankOnPage === 1 ? "" : "s"}; this report accounts for ${expected}. Read the form.`);
+
+  const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: clauseRows, notes, stillBlankOnPage });
+  return { docx: result.buffer, report };
+}

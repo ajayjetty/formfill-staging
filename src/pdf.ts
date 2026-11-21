@@ -1,0 +1,106 @@
+/**
+ * A filled Word file made into a PDF by a Word engine, so the form keeps its own layout.
+ *
+ * Two ways in, tried in order:
+ *   1. GOTENBERG_URL   a Gotenberg service (LibreOffice in a container): POST the file, get the PDF.
+ *   2. LibreOffice     SOFFICE_PATH, or a well-known install path. One conversion at a time, each
+ *                      with a kill timeout, because a corrupt input can hang instead of failing.
+ * With neither, docxToPdf returns null and the caller says plainly that no PDF was made.
+ * Fonts decide how close the PDF is to Word: a font the machine lacks is swapped and lines can move.
+ */
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const CONVERT_TIMEOUT_MS = 90_000;
+
+const KNOWN_SOFFICE = [
+  "C:\\Program Files\\LibreOffice\\program\\soffice.exe",
+  "C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe",
+  "/usr/bin/soffice",
+  "/usr/bin/libreoffice",
+  "/usr/lib/libreoffice/program/soffice",
+  "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+];
+
+export function sofficePath(): string | null {
+  const set = process.env.SOFFICE_PATH?.trim();
+  if (set) return existsSync(set) ? set : null;
+  for (const p of KNOWN_SOFFICE) if (existsSync(p)) return p;
+  return null;
+}
+
+export function docxPdfEngine(): "gotenberg" | "soffice" | null {
+  if (process.env.GOTENBERG_URL?.trim()) return "gotenberg";
+  if (sofficePath()) return "soffice";
+  return null;
+}
+
+let chain: Promise<unknown> = Promise.resolve();
+function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const next = chain.then(fn, fn);
+  chain = next.catch(() => undefined);
+  return next;
+}
+
+async function viaGotenberg(bytes: Buffer, fileName: string): Promise<Buffer | null> {
+  const base = process.env.GOTENBERG_URL!.replace(/\/+$/, "");
+  const form = new FormData();
+  form.append("files", new Blob([new Uint8Array(bytes)]), fileName);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), CONVERT_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${base}/forms/libreoffice/convert`, { method: "POST", body: form, signal: ctrl.signal });
+    if (!res.ok) {
+      console.error(`[docx-pdf] gotenberg ${res.status}: ${await res.text().then((t) => t.slice(0, 200), () => "")}`);
+      return null;
+    }
+    const out = Buffer.from(await res.arrayBuffer());
+    return out.length ? out : null;
+  } catch (e) {
+    console.error(`[docx-pdf] gotenberg failed: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function viaSoffice(bytes: Buffer, fileName: string): Promise<Buffer | null> {
+  const bin = sofficePath();
+  if (!bin) return null;
+  return serial(async () => {
+    const dir = await mkdtemp(join(tmpdir(), "docx-pdf-"));
+    try {
+      const safe = fileName.replace(/[^\w.-]+/g, "-").replace(/\.docx$/i, "") + ".docx";
+      const src = join(dir, safe);
+      await writeFile(src, bytes);
+      const profile = join(tmpdir(), "docx-pdf-profile");
+      const args = [
+        "--headless", "--norestore", "--nologo", "--nodefault",
+        `-env:UserInstallation=file:///${profile.replace(/\\/g, "/")}`,
+        "--convert-to", "pdf", "--outdir", dir, src,
+      ];
+      await new Promise<void>((resolve, reject) => {
+        execFile(bin, args, { timeout: CONVERT_TIMEOUT_MS, windowsHide: true }, (err, _out, stderr) => {
+          if (err) reject(new Error(`${err.message}${stderr ? ` :: ${String(stderr).slice(0, 200)}` : ""}`));
+          else resolve();
+        });
+      });
+      const pdf = await readFile(join(dir, safe.replace(/\.docx$/i, ".pdf")));
+      return pdf.length ? pdf : null;
+    } catch (e) {
+      console.error(`[docx-pdf] soffice failed: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  });
+}
+
+export async function docxToPdf(bytes: Buffer, fileName = "document.docx"): Promise<Buffer | null> {
+  if (!bytes?.length) return null;
+  if (process.env.GOTENBERG_URL?.trim()) return viaGotenberg(bytes, fileName);
+  return viaSoffice(bytes, fileName);
+}

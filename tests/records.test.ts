@@ -1,0 +1,76 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fromApi, fromCsvText, fromJsonValue, fromQuery, fromSqlite, parseCsv, pickRecord } from "../src/records.js";
+
+test("CSV: quotes, commas, doubled quotes and line breaks inside a field", () => {
+  assert.deepEqual(parseCsv('a,b\r\n"x, y","he said ""hi"""\n"two\nlines",z\n\n'), [["a", "b"], ["x, y", 'he said "hi"'], ["two\nlines", "z"]]);
+});
+
+test("CSV records say which spreadsheet row they are", () => {
+  const set = fromCsvText("﻿name, city\nAda,Anytown\nBen,Otherville\n", "people.csv");
+  assert.deepEqual(set.fields, ["name", "city"]);
+  assert.equal(set.where(1), "row 3");
+  assert.equal(set.records[1].city, "Otherville");
+});
+
+test("CSV with a repeated or empty column name is refused", () => {
+  assert.throws(() => fromCsvText("a,a\n1,2"), /used twice/);
+  assert.throws(() => fromCsvText("a,,c\n1,2,3"), /no name/);
+});
+
+test("JSON: a list, one object, a list at a path, nested objects flattened", () => {
+  const set = fromJsonValue({ data: { items: [{ name: "Ada", address: { city: "Anytown" }, tags: ["a", "b"] }] } }, "x.json", "data.items");
+  assert.deepEqual(set.records[0], { name: "Ada", "address.city": "Anytown", tags: "a, b" });
+  assert.equal(fromJsonValue({ name: "Ada" }).records.length, 1);
+  assert.throws(() => fromJsonValue({ data: 5 }, "x.json", "data"), /expected a list/);
+});
+
+test("pickRecord: by position, by a field's value, and refuses none or several", () => {
+  const set = fromCsvText("id,name\n1,Ada\n2,Ben\n2,Cy\n");
+  assert.equal(pickRecord(set, 1).record.name, "Ben");
+  assert.equal(pickRecord(set, { field: "name", equals: "Ada" }).index, 0);
+  assert.throws(() => pickRecord(set, { field: "id", equals: "9" }), /No record/);
+  assert.throws(() => pickRecord(set, { field: "id", equals: "2" }), /2 records/);
+  assert.throws(() => pickRecord(set, 7), /no record 8/);
+});
+
+test("a database through your own driver: fromQuery names rows by their key", async () => {
+  const set = await fromQuery(async () => [{ id: 41, name: "Ada" }], { source: "clients table", key: "id" });
+  assert.equal(set.where(0), "id 41");
+  assert.deepEqual(set.fields, ["id", "name"]);
+});
+
+test("SQLite with the built-in driver, read-only", async () => {
+  const file = join(mkdtempSync(join(tmpdir(), "formfill-")), "t.db");
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(file);
+  db.exec("create table people (id integer primary key, name text); insert into people (name) values ('Ada'), ('Ben');");
+  db.close();
+  const set = await fromSqlite(file, "select * from people order by id", { key: "id" });
+  assert.equal(set.records.length, 2);
+  assert.equal(set.where(1), "id 2");
+  await assert.rejects(fromSqlite(file, "delete from people"), /readonly|read-only/i);
+});
+
+test("an API call: JSON at a path, headers sent, a query-string key never repeated", async () => {
+  let seen = "";
+  const server = createServer((req, res) => {
+    seen = String(req.headers.authorization);
+    if (req.url?.startsWith("/bad")) { res.writeHead(500); res.end(); return; }
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ results: [{ name: "Ada" }] }));
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const port = (server.address() as { port: number }).port;
+  try {
+    const set = await fromApi({ url: `http://127.0.0.1:${port}/people?key=not-shown`, path: "results", headers: { authorization: "Bearer test-token" } });
+    assert.equal(set.records[0].name, "Ada");
+    assert.equal(seen, "Bearer test-token");
+    assert.doesNotMatch(set.source, /not-shown/);
+    await assert.rejects(fromApi({ url: `http://127.0.0.1:${port}/bad?key=not-shown` }), (e: Error) => /answered 500/.test(e.message) && !/not-shown/.test(e.message));
+  } finally { server.close(); }
+});

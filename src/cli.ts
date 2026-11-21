@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+/** FormFill as a command. Run `formfill help`. */
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
+import { config } from "./config.js";
+import { confirmMap, fillForm, mapProblems, setLinks, setRules } from "./form.js";
+import type { ClauseCondition } from "./clauses.js";
+import type { Form, Link, RecordSet } from "./model.js";
+import { docxPdfEngine, docxToPdf } from "./pdf.js";
+import { proposeMap } from "./propose.js";
+import { fromApi, fromCsvFile, fromJsonFile, fromSqlite, pickRecord } from "./records.js";
+import { reportMarkdown } from "./report.js";
+import { Store } from "./store.js";
+
+const HELP = `formfill: fill your own Word forms from your own records.
+
+  formfill add <form.docx> [--name "Name"]      Read a Word form and keep it on file
+  formfill forms                                List the forms on file
+  formfill show <form>                          Show a form's blanks, map, clauses and rules
+  formfill propose <form> <records>             Propose which field each blank wants (not yet confirmed)
+  formfill link <form> <blank> <target>         Set one link by hand. Target: a field name, @today, @hand, @sign, or =fixed text
+  formfill rule <form> <clause> <field> <op> [value] [--why "text"]
+                                                Include an optional clause when the rule holds.
+                                                op: equals, notEquals, greaterThan, lessThan, exists, missing
+  formfill rule <form> <clause> --clear         Remove the rules for a clause
+  formfill confirm <form> [<records>]           Say yes to the map as shown. Needed once before filling
+  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview]
+                                                Fill the form. No model is called
+  formfill web [--port N]                       Open the small web screen on this machine
+
+<records> is one of:
+  file.csv | file.json [--path data.items]
+  --sqlite file.db --sql "select ..." [--key id]
+  --api https://... [--path data.items] [--auth-env NAME]   (sends "Authorization: Bearer $NAME")
+
+Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
+
+type Args = { _: string[]; flags: Record<string, string | true> };
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "key", "api", "auth-env", "why"]);
+function parse(argv: string[]): Args {
+  const out: Args = { _: [], flags: {} };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith("--")) { const k = a.slice(2); out.flags[k] = VALUE_FLAGS.has(k) ? argv[++i] ?? "" : true; }
+    else out._.push(a);
+  }
+  return out;
+}
+const str = (v: string | true | undefined): string | undefined => (typeof v === "string" && v ? v : undefined);
+
+async function loadRecords(file: string | undefined, f: Args["flags"]): Promise<RecordSet> {
+  if (str(f.sqlite)) {
+    if (!str(f.sql)) throw new Error("--sqlite needs --sql \"select ...\".");
+    return fromSqlite(resolve(str(f.sqlite)!), str(f.sql)!, { key: str(f.key) });
+  }
+  if (str(f.api)) {
+    const env = str(f["auth-env"]);
+    if (env && !process.env[env]) throw new Error(`The environment variable ${env} is empty.`);
+    return fromApi({ url: str(f.api)!, path: str(f.path), ...(env ? { headers: { authorization: `Bearer ${process.env[env]}` } } : {}) });
+  }
+  if (!file) throw new Error("Say where the records are: a .csv or .json file, --sqlite, or --api.");
+  if (/\.csv$/i.test(file)) return fromCsvFile(resolve(file));
+  if (/\.json$/i.test(file)) return fromJsonFile(resolve(file), str(f.path));
+  throw new Error(`Do not know how to read "${file}". Use a .csv or .json file, --sqlite, or --api.`);
+}
+
+const linkSaid = (l: Link | undefined): string =>
+  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : "left for signing";
+
+function show(form: Form): string {
+  const lines = [
+    `${form.name}  (id: ${form.id})`,
+    `Map: ${form.confirmedAt ? `confirmed ${form.confirmedAt}` : "NOT confirmed"}${form.proposedBy ? `, proposed by ${form.proposedBy}` : ""}`,
+    "", "Blanks:",
+    ...form.blanks.map((b) => `  ${b.id.padEnd(4)} ${b.label}\n       on the form: ${b.line}${b.clause ? `\n       inside optional clause: ${b.clause}` : ""}\n       filled from: ${linkSaid(form.map[b.id])}`),
+  ];
+  if (form.clauses.length) {
+    lines.push("", "Optional clauses:");
+    for (const c of form.clauses) {
+      const rules = form.rules.filter((r) => r.clauseId.toLowerCase() === c);
+      lines.push(`  ${c}: ${rules.length ? rules.map((r) => r.describedAs).join("; ") : "no rule, always in"}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+async function main(): Promise<void> {
+  const [cmd, ...rest] = process.argv.slice(2);
+  const a = parse(rest);
+  if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") { console.log(HELP); return; }
+  const c = config();
+  const store = new Store(c.dataDir);
+
+  if (cmd === "web") {
+    const { startServer } = await import("./server.js");
+    const port = Number(str(a.flags.port)) || c.port;
+    await startServer({ port, store });
+    console.log(`FormFill is open at http://127.0.0.1:${port}  (this machine only). Process id ${process.pid}. Ctrl+C to stop.`);
+    return;
+  }
+  if (cmd === "forms") {
+    const forms = await store.list();
+    console.log(forms.length ? forms.map((f) => `${f.id.padEnd(30)} ${f.blanks.length} blanks  ${f.confirmedAt ? "confirmed" : "not confirmed"}  ${f.name}`).join("\n") : "No forms on file yet. Add one: formfill add <form.docx>");
+    return;
+  }
+  if (cmd === "add") {
+    const file = a._[0];
+    if (!file) throw new Error("Which file? formfill add <form.docx>");
+    const form = await store.add(await readFile(resolve(file)), str(a.flags.name) ?? basename(file).replace(/\.docx$/i, ""), basename(file));
+    console.log(show(form));
+    console.log(`\nNext: formfill propose ${form.id} <records>`);
+    return;
+  }
+
+  if (!["show", "propose", "link", "rule", "confirm", "fill"].includes(cmd)) throw new Error(`Unknown command "${cmd}". Run: formfill help`);
+  const id = a._[0];
+  if (!id) throw new Error(`Which form? Run "formfill forms" to see them.`);
+  const form = await store.get(id);
+
+  if (cmd === "show") { console.log(show(form)); const p = mapProblems(form); if (p.length) console.log(`\nBefore this map can be confirmed:\n- ${p.join("\n- ")}`); return; }
+
+  if (cmd === "propose") {
+    const set = await loadRecords(a._[1], a.flags);
+    const proposal = await proposeMap(form, set.fields);
+    const { form: next, refused } = setLinks({ ...form, map: {} }, proposal.links, set.fields, proposal.by);
+    await store.save({ ...next, confirmedAt: null, proposedBy: proposal.by });
+    console.log(show({ ...next, proposedBy: proposal.by }));
+    for (const n of [...proposal.notes, ...refused]) console.log(`note: ${n}`);
+    console.log(`\nRead every line. Fix one with: formfill link ${form.id} <blank> <target>\nThen: formfill confirm ${form.id} <records>`);
+    return;
+  }
+  if (cmd === "link") {
+    const [, blank, ...t] = a._;
+    const target = t.join(" ");
+    if (!blank || !target) throw new Error("formfill link <form> <blank> <field | @today | @hand | @sign | =fixed text>");
+    const link: Link = target === "@today" ? { fill: "today" } : target === "@hand" ? { fill: "by_hand" } : target === "@sign" ? { fill: "signing" } : target.startsWith("=") ? { fill: "fixed", value: target.slice(1) } : { fill: "record", field: target };
+    const { form: next, refused } = setLinks(form, { [blank]: link });
+    if (refused.length) throw new Error(refused.join("; "));
+    await store.save(next);
+    console.log(`${blank}: ${linkSaid(link)}. The map needs confirming again.`);
+    return;
+  }
+  if (cmd === "rule") {
+    const [, clause, field, op, ...v] = a._;
+    if (!clause) throw new Error("formfill rule <form> <clause> <field> <op> [value]");
+    const others = form.rules.filter((r) => r.clauseId.toLowerCase() !== clause.toLowerCase());
+    if (a.flags.clear) { await store.save(setRules(form, others)); console.log(`Rules for "${clause}" removed. It is always in now.`); return; }
+    const ops = ["equals", "notEquals", "greaterThan", "lessThan", "exists", "missing"];
+    if (!field || !ops.includes(op)) throw new Error(`A rule is: <field> <op> [value], where op is one of ${ops.join(", ")}.`);
+    if (!form.clauses.includes(clause.toLowerCase())) throw new Error(`This form has no optional clause "${clause}". It has: ${form.clauses.join(", ") || "none"}.`);
+    const value = v.join(" ");
+    const when: ClauseCondition = { field, op: op as ClauseCondition["op"], ...(value ? { value } : {}) };
+    const describedAs = str(a.flags.why) ?? `${field} ${op}${value ? ` ${value}` : ""}`;
+    await store.save(setRules(form, [...form.rules, { clauseId: clause.toLowerCase(), describedAs, when: [when] }]));
+    console.log(`"${clause}" goes in when: ${describedAs}. The map needs confirming again.`);
+    return;
+  }
+  if (cmd === "confirm") {
+    const set = a._[1] || str(a.flags.sqlite) || str(a.flags.api) ? await loadRecords(a._[1], a.flags) : undefined;
+    await store.save(confirmMap(form, set?.fields));
+    console.log(`Confirmed. "${form.name}" is filled from this map from now on, with no model call.`);
+    return;
+  }
+  if (cmd === "fill") {
+    const set = await loadRecords(a._[1], a.flags);
+    const file = await store.file(form.id);
+    const where = str(a.flags.where);
+    const picks = a.flags.all ? set.records.map((_, i) => i)
+      : [where ? pickRecord(set, { field: where.split("=")[0], equals: where.split("=").slice(1).join("=") }).index : pickRecord(set, (Number(str(a.flags.row)) || 1) - 1).index];
+    const outDir = resolve(str(a.flags.out) ?? join(c.dataDir, "forms", form.id, "out"));
+    await mkdir(outDir, { recursive: true });
+    let problems = 0;
+    for (const i of picks) {
+      const { docx, report } = fillForm({ form, file, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview });
+      const base = join(outDir, `${form.id}-${set.where(i).replace(/[^\w]+/g, "-")}`);
+      await writeFile(`${base}.docx`, docx);
+      await writeFile(`${base}.report.md`, reportMarkdown(report));
+      await writeFile(`${base}.report.json`, `${JSON.stringify(report, null, 2)}\n`);
+      let pdfSaid = "";
+      if (a.flags.pdf) {
+        const pdf = await docxToPdf(docx, `${basename(base)}.docx`);
+        if (pdf) await writeFile(`${base}.pdf`, pdf);
+        pdfSaid = pdf ? "  + PDF" : docxPdfEngine() ? "  (the PDF converter failed; no PDF)" : "  (no PDF: no converter is set up, see README)";
+      }
+      problems += report.problems;
+      console.log(`${set.where(i)}: ${report.headline}\n  ${base}.docx${pdfSaid}`);
+    }
+    if (problems) process.exitCode = 2;
+    return;
+  }
+  throw new Error(`Unknown command "${cmd}". Run: formfill help`);
+}
+
+main().catch((e) => { console.error(e instanceof Error ? e.message : String(e)); process.exitCode = 1; });

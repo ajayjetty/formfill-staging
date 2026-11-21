@@ -1,0 +1,76 @@
+/**
+ * FormFill's own data model: forms, blanks, field maps, record sets.
+ * Plain data, safe to keep as JSON.
+ */
+import type { ClauseRule } from "./clauses.js";
+
+/** One place a form leaves for a value. */
+export type Blank = {
+  /** Stable within one reading of a form: "b1", "b2", in the order they stand. */
+  id: string;
+  /** Words of the form that hold the blank and stand once in its text. How the fill finds the place. */
+  token: string;
+  /** The blank itself, as printed: "________", "[   ]", "{{start_date}}". Only these letters are replaced. */
+  part: string;
+  /** A short name for people: the placeholder's own name, else the words beside or above it. */
+  label: string;
+  /** The line it stands on, shortened, for showing to the person who confirms the map. */
+  line: string;
+  /** A sign the form prints straight before the blank ("$"), so a value need not repeat it. */
+  leadingMark?: string;
+  /** Words the form prints straight after the blank ("months"), for the same reason. */
+  trailingWords?: string;
+  /** True when the words that name this blank stand more than once on the form, so its place cannot be told apart. */
+  ambiguous?: boolean;
+  /** The optional clause this blank sits inside, when it sits inside one. */
+  clause?: string;
+};
+
+/** How one blank is filled. */
+export type Link =
+  /** From a field of the record. */
+  | { fill: "record"; field: string }
+  /** The date of the fill. */
+  | { fill: "today" }
+  /** The same text every time. */
+  | { fill: "fixed"; value: string }
+  /** Left for a person to write in before it goes. Reported, never counted as a problem. */
+  | { fill: "by_hand" }
+  /** Left empty for whoever signs. Reported, never counted as a problem. */
+  | { fill: "signing" };
+
+/** Which blank takes what: blank id to link. A blank with no entry is not linked yet. */
+export type FieldMap = Record<string, Link>;
+
+/** A form on file: what was read from it once, and the map a person confirmed. */
+export type Form = {
+  id: string;
+  name: string;
+  fileName: string;
+  /** SHA-256 of the uploaded bytes. A fill refuses a file that is not the one the map was confirmed on. */
+  fileHash: string;
+  blanks: Blank[];
+  /** Optional clause ids the form declares with [[clause:id]] ... [[/clause]]. */
+  clauses: string[];
+  map: FieldMap;
+  rules: ClauseRule[];
+  /** Who proposed the map last: "stand-in" or the model id. Null when set by hand. */
+  proposedBy: string | null;
+  /** When a person said yes to this exact map. Null: not confirmed, and a fill is refused. */
+  confirmedAt: string | null;
+  createdAt: string;
+};
+
+/** One record: field name to value. */
+export type RecordRow = Record<string, string | number | boolean | null | undefined>;
+
+/** Records from somewhere, with enough said about where that a report can point back at it. */
+export type RecordSet = {
+  /** Where the records came from, in words a person would recognise: "clients.csv", "GET https://…". */
+  source: string;
+  /** Every field name seen. */
+  fields: string[];
+  records: RecordRow[];
+  /** Where record i sits in its source: "row 3", "item 2", "id 41". */
+  where: (index: number) => string;
+};

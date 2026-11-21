@@ -1,0 +1,139 @@
+/**
+ * Proposing the map: which field each blank wants.
+ *
+ * This is the only step where a model is asked anything, and its answer is only ever a proposal.
+ * A person reads the proposed map and confirms it once; after that every fill runs from the stored
+ * map with no model call.
+ *
+ * Two proposers:
+ *   stand-in   No key, no network. Compares the words beside each blank with the field names. Good
+ *              enough to run the demo and the tests; it is a matcher, not a reader.
+ *   anthropic  The builder's own key. Sends the form's blanks (their labels and the lines they stand
+ *              on) and the FIELD NAMES of the records. It never sends a record's values.
+ */
+import type { Blank, Form, Link } from "./model.js";
+import { asLink } from "./form.js";
+import { config } from "./config.js";
+
+export type Proposal = {
+  /** Blank id to proposed link. A blank the proposer could not place has no entry. */
+  links: Record<string, Link>;
+  /** "stand-in" or the model id. */
+  by: string;
+  /** Things the person confirming should know. */
+  notes: string[];
+};
+
+const words = (s: string): string[] =>
+  s.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !STOP.has(w)).map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
+const STOP = new Set(["the", "of", "a", "an", "to", "for", "and", "or", "in", "on", "is", "at", "by", "this", "that", "your", "no", "number", "nr"]);
+
+function score(blank: Blank, field: string): number {
+  const f = words(field);
+  if (!f.length) return 0;
+  const label = words(blank.label);
+  const line = words(blank.line);
+  const inLabel = f.filter((w) => label.includes(w)).length;
+  const inLine = f.filter((w) => line.includes(w)).length;
+  // Every word of the field name in the label is the strongest sign; the rest of the line counts for less.
+  return (inLabel / f.length) * 2 + (label.length ? inLabel / label.length : 0) + (inLine / f.length) * 0.5;
+}
+
+/** The stand-in proposer. Deterministic: the same form and fields always give the same proposal. */
+export function proposeStandIn(form: Pick<Form, "blanks">, fields: readonly string[]): Proposal {
+  const links: Record<string, Link> = {};
+  const notes: string[] = [];
+  for (const b of form.blanks) {
+    const label = words(b.label);
+    // A signature line is never a record's to fill, whatever else its label says.
+    if (label.some((w) => w === "signature" || w === "signed" || w === "sign")) { links[b.id] = { fill: "signing" }; continue; }
+    // A blank that says only "date", with no field that is only a date, wants the date of the fill.
+    if (label.length === 1 && label[0] === "date" && !fields.some((f) => words(f).join(" ") === "date")) { links[b.id] = { fill: "today" }; continue; }
+    const ranked = fields.map((f) => ({ f, s: score(b, f) })).sort((x, y) => y.s - x.s);
+    const best = ranked[0];
+    if (best && best.s >= 1.5 && (!ranked[1] || best.s > ranked[1].s)) { links[b.id] = { fill: "record", field: best.f }; continue; }
+    if (best && best.s >= 1.5) notes.push(`"${b.label}" could be ${ranked.filter((r) => r.s === best.s).map((r) => r.f).join(" or ")}. Pick one.`);
+  }
+  notes.unshift("Proposed by the stand-in matcher (no model). It compares words; read every line before you confirm.");
+  return { links, by: "stand-in", notes };
+}
+
+const SYSTEM = `You link the blanks of a Word form to the fields of a record set.
+For each blank you are given its id, a label, and the line of the form it stands on. You are given the field names of the records, and nothing else about them.
+For each blank choose exactly one:
+- "record": a field holds what this blank wants. Give the field name exactly as listed.
+- "today": the blank wants the date the form is filled in.
+- "signing": the blank is a signature line, or a name or date written by whoever signs.
+- "by_hand": no field fits. A person will write it in.
+Never invent a field name. When unsure between two fields, choose "by_hand" and say why in notes. A person will confirm your map before it is used.`;
+
+const SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["links", "notes"],
+  properties: {
+    links: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["blank", "fill", "field"],
+        properties: {
+          blank: { type: "string", description: "The blank's id, as given." },
+          fill: { type: "string", enum: ["record", "today", "signing", "by_hand"] },
+          field: { type: "string", description: "The field name when fill is record, else an empty string." },
+        },
+      },
+    },
+    notes: { type: "array", items: { type: "string" }, description: "Anything the person confirming should check." },
+  },
+} as const;
+
+/** What is sent to the model, exactly: blank ids, labels and lines, and field names. No record values. */
+export function proposalRequest(form: Pick<Form, "blanks" | "name">, fields: readonly string[]): string {
+  return JSON.stringify({
+    form: form.name,
+    blanks: form.blanks.map((b) => ({ id: b.id, label: b.label, line: b.line, ...(b.clause ? { insideOptionalClause: b.clause } : {}) })),
+    fields,
+  }, null, 2);
+}
+
+/** A model's answer turned into a proposal. Anything it got wrong (an unknown blank or field) is dropped and said. */
+export function readProposal(answer: unknown, form: Pick<Form, "blanks">, fields: readonly string[], by: string): Proposal {
+  const links: Record<string, Link> = {};
+  const a = (answer ?? {}) as { links?: unknown; notes?: unknown };
+  const notes = Array.isArray(a.notes) ? a.notes.filter((n): n is string => typeof n === "string") : [];
+  for (const raw of Array.isArray(a.links) ? a.links : []) {
+    const o = (raw ?? {}) as Record<string, unknown>;
+    const blank = form.blanks.find((b) => b.id === o.blank);
+    if (!blank) { notes.push(`The model named a blank this form does not have (${String(o.blank)}); ignored.`); continue; }
+    const link = asLink(o.fill === "record" ? { fill: "record", field: o.field } : { fill: o.fill });
+    if (!link) { notes.push(`"${blank.label}": the model gave no usable link; left unlinked.`); continue; }
+    if (link.fill === "record" && !fields.includes(link.field)) { notes.push(`"${blank.label}": the model named a field the records do not have ("${link.field}"); left unlinked.`); continue; }
+    links[blank.id] = link;
+  }
+  return { links, by, notes };
+}
+
+/** The model proposer, on the builder's own key. One request per proposal. */
+export async function proposeWithAnthropic(form: Pick<Form, "blanks" | "name">, fields: readonly string[], opts: { apiKey: string; model: string }): Promise<Proposal> {
+  const { default: Anthropic } = await import("@anthropic-ai/sdk");
+  const client = new Anthropic({ apiKey: opts.apiKey });
+  const response = await client.messages.create({
+    model: opts.model,
+    max_tokens: 16000,
+    system: SYSTEM,
+    messages: [{ role: "user", content: proposalRequest(form, fields) }],
+    output_config: { format: { type: "json_schema", schema: SCHEMA } },
+  });
+  if (response.stop_reason === "refusal") throw new Error("The model declined to read this form. Link the blanks by hand, or use the stand-in proposer.");
+  if (response.stop_reason === "max_tokens") throw new Error("The model's answer was cut off. This form has too many blanks for one proposal; link them by hand.");
+  const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+  return readProposal(JSON.parse(text), form, fields, opts.model);
+}
+
+/** Propose a map with whichever proposer the settings choose (config.ts). */
+export async function proposeMap(form: Pick<Form, "blanks" | "name">, fields: readonly string[]): Promise<Proposal> {
+  const c = config();
+  return c.proposer === "anthropic" && c.apiKey ? proposeWithAnthropic(form, fields, { apiKey: c.apiKey, model: c.model }) : proposeStandIn(form, fields);
+}

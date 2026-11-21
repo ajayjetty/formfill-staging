@@ -1,0 +1,150 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLinks, setRules } from "../src/form.js";
+import { proposeStandIn } from "../src/propose.js";
+import { fromCsvFile } from "../src/records.js";
+import { reportMarkdown } from "../src/report.js";
+import { textOf } from "../src/docx.js";
+import { docx, loanAgreement, membershipApplication, p, welcomeLetter } from "../examples/make-forms.js";
+
+const records = await fromCsvFile("examples/records/members.csv");
+const TODAY = new Date("2026-11-20T12:00:00Z");
+const byLabel = (form: ReturnType<typeof newForm>, start: string) => form.blanks.find((b) => b.label.startsWith(start))!;
+
+function ready(file: Buffer, name: string, fix: (f: ReturnType<typeof newForm>) => ReturnType<typeof newForm> = (f) => f) {
+  let form = newForm(file, name);
+  form = setLinks(form, proposeStandIn(form, records.fields).links, records.fields, "stand-in").form;
+  return confirmMap(fix(form), records.fields);
+}
+const fill = (form: ReturnType<typeof newForm>, file: Buffer, i: number) => fillForm({ form, file, record: records.records[i], recordFrom: `members.csv, ${records.where(i)}`, today: TODAY });
+
+test("the three example forms are read: blank counts, labels, clauses", () => {
+  const letter = readBlanks(welcomeLetter());
+  assert.equal(letter.blanks.length, 7);
+  assert.deepEqual(letter.blanks.map((b) => b.label).slice(0, 2), ["Date", "member name"]);
+  const loan = readBlanks(loanAgreement());
+  assert.equal(loan.blanks.length, 9);
+  assert.deepEqual(loan.clauses, ["late_fee", "power_tool_safety"]);
+  assert.equal(loan.blanks.find((b) => b.clause)?.clause, "late_fee");
+  assert.equal(loan.blanks.find((b) => b.label.includes("Deposit"))?.leadingMark, "$");
+  const app = readBlanks(membershipApplication());
+  assert.equal(app.blanks.length, 12);
+  assert.deepEqual(app.blanks.slice(8, 10).map((b) => b.label), ["Emergency contact (name)", "Emergency contact (phone)"]);
+});
+
+test("a file that is not a .docx is refused in plain words", () => {
+  assert.throws(() => newForm(Buffer.from("%PDF-1.7"), "x"), /Word forms only/);
+});
+
+test("a map cannot be confirmed while a blank is unlinked, and a fill is refused until it is confirmed", () => {
+  const file = loanAgreement();
+  let form = newForm(file, "Loan agreement");
+  form = setLinks(form, proposeStandIn(form, records.fields).links, records.fields).form;
+  assert.equal(mapProblems(form, records.fields).length, 1);
+  assert.throws(() => confirmMap(form, records.fields), /cannot be confirmed/);
+  assert.throws(() => fillForm({ form, file, record: records.records[0], recordFrom: "x" }), /not confirmed/);
+  const preview = fillForm({ form, file, record: records.records[0], recordFrom: "x", preview: true });
+  assert.match(preview.report.headline, /^PREVIEW/);
+  assert.equal(preview.report.rows[0].state, "not_linked");
+});
+
+test("changing the map or the rules clears the earlier yes", () => {
+  const file = welcomeLetter();
+  const form = ready(file, "Welcome letter");
+  assert.ok(form.confirmedAt);
+  assert.equal(setLinks(form, { b1: { fill: "by_hand" } }).form.confirmedAt, null);
+  assert.equal(setLinks(form, { b1: form.map.b1 }).form.confirmedAt, form.confirmedAt, "the same link again changes nothing");
+  assert.equal(setRules(form, []).confirmedAt, null);
+});
+
+test("links are checked: unknown blank, unknown field, not a link", () => {
+  const form = newForm(welcomeLetter(), "Welcome letter");
+  const { refused, form: next } = setLinks(form, { b99: { fill: "today" }, b1: { fill: "record", field: "nope" }, b2: { fill: "magic" } }, records.fields);
+  assert.equal(refused.length, 3);
+  assert.deepEqual(next.map, {});
+});
+
+test("a fill refuses a file that is not the one the map was confirmed on", () => {
+  const form = ready(welcomeLetter(), "Welcome letter");
+  assert.throws(() => fillForm({ form, file: loanAgreement(), record: records.records[0], recordFrom: "x" }), /not the file/);
+});
+
+test("letter: every value lands, the signature stays, the report names each source", () => {
+  const file = welcomeLetter();
+  const { docx: out, report } = fill(ready(file, "Welcome letter"), file, 1);
+  const text = textOf(out);
+  assert.match(text, /Date:\tNovember 20, 2026/);
+  assert.match(text, /Dear Carlos Sample & Sons,/);
+  assert.match(text, /membership number is M-1002 and you have joined on the Family plan\./);
+  assert.match(text, /annual fee of \$65\.00 is due on 15 January 2027\./);
+  assert.match(text, /_{10,} \(signature\)/);
+  assert.equal(report.problems, 0);
+  assert.equal(report.stillBlankOnPage, 1);
+  const fee = report.rows.find((r) => r.value === "65.00")!;
+  assert.equal(fee.source, 'members.csv, row 3, field "annual_fee"');
+  assert.match(fee.note!, /the form prints "\$" itself/);
+  assert.equal(report.rows[0].state, "left", "what needs a look comes before what is filled");
+});
+
+test("contract: clauses are switched by rule, and a clause that cannot be decided is kept in and flagged", () => {
+  const file = loanAgreement();
+  const form = ready(file, "Loan agreement", (f) => setRules(setLinks(f, { [byLabel(f, "Late return").id]: { fill: "record", field: "late_fee_per_day" } }, records.fields).form, [
+    { clauseId: "late_fee", describedAs: "a late fee is set", when: [{ field: "late_fee_per_day", op: "exists" }] },
+    { clauseId: "power_tool_safety", describedAs: "the item is powered", when: [{ field: "item_powered", op: "equals", value: "yes" }] },
+  ]));
+  const a = fill(form, file, 0);
+  assert.match(textOf(a.docx), /pays \$2\.00 for each day/);
+  assert.doesNotMatch(textOf(a.docx), /Powered equipment|\[\[/);
+  assert.match(textOf(a.docx), /runs for 14 days from/, "the record says '14 days' and the form prints 'days'");
+  assert.equal(a.report.problems, 0);
+
+  const b = fill(form, file, 1);
+  assert.doesNotMatch(textOf(b.docx), /Late return/);
+  assert.match(textOf(b.docx), /Powered equipment/);
+  assert.equal(b.report.rows.find((r) => r.state === "left_out")?.source, 'The clause "late_fee" was left out.');
+  assert.equal(b.report.problems, 0);
+
+  const c = fill(form, file, 2);
+  assert.match(textOf(c.docx), /Powered equipment/);
+  const undecided = c.report.clauses.find((x) => x.clause === "power_tool_safety")!;
+  assert.equal(undecided.problem, true);
+  assert.match(undecided.why, /"item_powered" is empty/);
+  assert.match(c.report.headline, /Not ready to send/);
+});
+
+test("application: table cells fill, and an empty field leaves its blank standing as a problem listed first", () => {
+  const file = membershipApplication();
+  const form = ready(file, "Membership application");
+  const { docx: out, report } = fill(form, file, 2);
+  assert.match(textOf(out), /Full name\nEfua Testcase\n/);
+  assert.match(textOf(out), /Phone\n_{5,}\n/);
+  assert.match(textOf(out), /Emergency contact: Femi Testcase \(name\)\s+555-0106 \(phone\)/);
+  assert.equal(report.rows[0].state, "missing");
+  assert.equal(report.rows[0].label, "Phone");
+  assert.match(report.rows[0].source, /field "phone" is empty/);
+  assert.equal(report.problems, 1);
+  assert.match(reportMarkdown(report), /\| Phone \| Still blank \(check\) \|/);
+});
+
+test("the page is counted after filling, and a mismatch with the report is said", () => {
+  const file = docx(p("Name: ____") + p("Ref: ____"));
+  let form = newForm(file, "Two");
+  form = confirmMap(setLinks(form, { b1: { fill: "fixed", value: "Ada" }, b2: { fill: "fixed", value: "see ____ below" } }).form);
+  const { report } = fillForm({ form, file, record: {}, recordFrom: "none" });
+  assert.equal(report.stillBlankOnPage, 1);
+  assert.match(report.notes[0], /shows 1 printed blank; this report accounts for 0/);
+});
+
+test("two blanks that read the same cannot be confirmed", () => {
+  const form = newForm(docx(p("Days: ____") + p("Days: ____")), "Twins");
+  const linked = setLinks(form, { b1: { fill: "by_hand" }, b2: { fill: "by_hand" } }).form;
+  assert.match(mapProblems(linked).join(" "), /cannot be told apart/);
+});
+
+test("fitValue drops only what the form itself prints", () => {
+  assert.deepEqual(fitValue("$50.00", { leadingMark: "$" }).value, "50.00");
+  assert.deepEqual(fitValue("14 Days", { trailingWords: "days from the date" }).value, "14");
+  assert.deepEqual(fitValue("14", { trailingWords: "days" }), { value: "14" });
+  assert.deepEqual(fitValue("Monday", { trailingWords: "day" }).value, "Monday");
+  assert.deepEqual(fitValue("$", { leadingMark: "$" }).value, "$");
+});

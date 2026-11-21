@@ -1,0 +1,166 @@
+/**
+ * The small web screen's server. It listens on this machine only (127.0.0.1) and has no sign-in,
+ * so it must never be put on a network as it is. See SECURITY.md.
+ *
+ * Records reach it only as CSV or JSON text sent from the page. It never fetches a URL or opens a
+ * database on a browser's say-so; those sources are for the library and the command.
+ */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { config } from "./config.js";
+import { confirmMap, fillForm, mapProblems, setLinks, setRules } from "./form.js";
+import type { ClauseRule } from "./clauses.js";
+import type { RecordSet } from "./model.js";
+import { docxPdfEngine, docxToPdf } from "./pdf.js";
+import { proposeMap } from "./propose.js";
+import { fromCsvText, fromJsonValue } from "./records.js";
+import { reportMarkdown } from "./report.js";
+import type { Store } from "./store.js";
+
+const MAX_BODY = 25 * 1024 * 1024;
+const PAGE = join(dirname(fileURLToPath(import.meta.url)), "..", "web", "index.html");
+
+class HttpError extends Error { constructor(readonly status: number, message: string) { super(message); } }
+
+async function body(req: IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY) throw new HttpError(413, "That file is too large (the limit is 25 MB).");
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+async function json(req: IncomingMessage): Promise<Record<string, unknown>> {
+  if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) throw new HttpError(415, "Send JSON.");
+  try { return JSON.parse((await body(req)).toString("utf8") || "{}"); } catch { throw new HttpError(400, "That is not valid JSON."); }
+}
+
+/** Records as the page sends them: { kind: "csv" | "json", text, name }. */
+function recordsFrom(v: unknown): RecordSet {
+  const o = (v ?? {}) as { kind?: string; text?: string; name?: string };
+  if (typeof o.text !== "string" || !o.text.trim()) throw new HttpError(400, "Choose a records file first.");
+  const name = String(o.name ?? "records").replace(/[^\w. -]+/g, "").slice(0, 80) || "records";
+  try { return o.kind === "json" ? fromJsonValue(JSON.parse(o.text), name) : fromCsvText(o.text, name); }
+  catch (e) { throw new HttpError(400, e instanceof Error ? e.message : "Could not read those records."); }
+}
+
+export async function startServer(opts: { port: number; store: Store; host?: string }): Promise<Server> {
+  const { store, port } = opts;
+  const host = opts.host ?? "127.0.0.1";
+  const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+
+  const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    const send = (status: number, data: unknown, type = "application/json; charset=utf-8", extra: Record<string, string> = {}) => {
+      const out = Buffer.isBuffer(data) ? data : Buffer.from(typeof data === "string" ? data : JSON.stringify(data));
+      res.writeHead(status, { "content-type": type, "content-length": out.length, "x-content-type-options": "nosniff", "cache-control": "no-store", ...extra });
+      res.end(out);
+    };
+    // Only this machine's own page may talk to it: the Host must be ours, and so must the Origin when a browser sends one.
+    if (!allowedHosts.has(String(req.headers.host ?? ""))) throw new HttpError(403, "Not allowed.");
+    const origin = req.headers.origin;
+    if (origin && !allowedHosts.has(origin.replace(/^http:\/\//, ""))) throw new HttpError(403, "Not allowed.");
+
+    const url = new URL(req.url ?? "/", `http://${host}:${port}`);
+    const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    const method = req.method ?? "GET";
+
+    if (method === "GET" && url.pathname === "/") {
+      return send(200, await readFile(PAGE), "text/html; charset=utf-8", { "content-security-policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'" });
+    }
+    if (parts[0] !== "api") throw new HttpError(404, "Not found.");
+
+    if (parts[1] === "state" && method === "GET") {
+      const c = config();
+      return send(200, { proposer: c.proposer === "anthropic" ? c.model : "stand-in", pdf: docxPdfEngine() });
+    }
+    if (parts[1] === "records" && method === "POST") {
+      const set = recordsFrom(await json(req));
+      return send(200, { source: set.source, fields: set.fields, rows: set.records.map((r, i) => ({ where: set.where(i), first: String(Object.values(r).find((x) => String(x ?? "").trim()) ?? "") })) });
+    }
+    if (parts[1] !== "forms") throw new HttpError(404, "Not found.");
+
+    if (parts.length === 2 && method === "GET") return send(200, await store.list());
+    if (parts.length === 2 && method === "POST") {
+      const fileName = (url.searchParams.get("fileName") ?? "form.docx").replace(/[^\w. -]+/g, "").slice(0, 120) || "form.docx";
+      if (!/\.docx$/i.test(fileName)) throw new HttpError(400, "FormFill reads Word .docx forms only.");
+      const name = (url.searchParams.get("name") ?? "").trim().slice(0, 120) || fileName.replace(/\.docx$/i, "");
+      try { return send(200, await store.add(await body(req), name, fileName)); }
+      catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, e instanceof Error ? e.message : "Could not read that file."); }
+    }
+
+    const id = parts[2];
+    let form;
+    try { form = await store.get(id); } catch { throw new HttpError(404, "There is no such form on file."); }
+
+    if (parts.length === 3 && method === "GET") return send(200, { form, problems: mapProblems(form) });
+    if (parts.length === 3 && method === "DELETE") { await store.remove(id); return send(200, { ok: true }); }
+
+    if (parts[3] === "propose" && method === "POST") {
+      const set = recordsFrom((await json(req)).records);
+      const proposal = await proposeMap(form, set.fields);
+      const { form: next, refused } = setLinks({ ...form, map: {} }, proposal.links, set.fields, proposal.by);
+      const saved = { ...next, confirmedAt: null, proposedBy: proposal.by };
+      await store.save(saved);
+      return send(200, { form: saved, notes: [...proposal.notes, ...refused], problems: mapProblems(saved, set.fields) });
+    }
+    if (parts[3] === "map" && method === "PUT") {
+      const b = await json(req);
+      const fields = b.records ? recordsFrom(b.records).fields : undefined;
+      let { form: next, refused } = setLinks(form, (b.links ?? {}) as Record<string, unknown>, fields);
+      if (Array.isArray(b.rules)) {
+        const rules = (b.rules as ClauseRule[]).filter((r) => r && typeof r.clauseId === "string" && typeof r.describedAs === "string");
+        if (JSON.stringify(rules) !== JSON.stringify(next.rules)) next = setRules(next, rules);
+      }
+      await store.save(next);
+      return send(200, { form: next, notes: refused, problems: mapProblems(next, fields) });
+    }
+    if (parts[3] === "confirm" && method === "POST") {
+      const b = await json(req);
+      const fields = b.records ? recordsFrom(b.records).fields : undefined;
+      let next;
+      try { next = confirmMap(form, fields); } catch (e) { throw new HttpError(409, e instanceof Error ? e.message : "Cannot confirm."); }
+      await store.save(next);
+      return send(200, { form: next, problems: [] });
+    }
+    if (parts[3] === "fill" && method === "POST") {
+      const b = await json(req);
+      const set = recordsFrom(b.records);
+      const i = Number(b.index);
+      if (!Number.isInteger(i) || !set.records[i]) throw new HttpError(400, "Pick a record.");
+      let filled;
+      try { filled = fillForm({ form, file: await store.file(id), record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: b.preview === true }); }
+      catch (e) { throw new HttpError(409, e instanceof Error ? e.message : "Could not fill."); }
+      const base = `${id}-${set.where(i).replace(/[^\w]+/g, "-")}`;
+      await store.keep(id, `${base}.docx`, filled.docx);
+      await store.keep(id, `${base}.report.md`, reportMarkdown(filled.report));
+      const pdf = b.pdf === true ? await docxToPdf(filled.docx, `${base}.docx`) : null;
+      if (pdf) await store.keep(id, `${base}.pdf`, pdf);
+      return send(200, { report: filled.report, files: { docx: `${base}.docx`, report: `${base}.report.md`, pdf: pdf ? `${base}.pdf` : null }, pdfEngine: docxPdfEngine() });
+    }
+    if (parts[3] === "out" && parts[4] && method === "GET") {
+      let path;
+      try { path = store.outPath(id, parts[4]); } catch { throw new HttpError(400, "Not a file name."); }
+      if (!existsSync(path)) throw new HttpError(404, "No such file.");
+      const type = path.endsWith(".pdf") ? "application/pdf" : path.endsWith(".md") ? "text/markdown; charset=utf-8" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      return send(200, await readFile(path), type, { "content-disposition": `attachment; filename="${parts[4]}"` });
+    }
+    throw new HttpError(404, "Not found.");
+  };
+
+  const server = createServer((req, res) => {
+    handle(req, res).catch((e) => {
+      const status = e instanceof HttpError ? e.status : 500;
+      if (status === 500) console.error(e);
+      const message = e instanceof HttpError ? e.message : "Something went wrong on the server. See its log.";
+      if (!res.headersSent) res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: message }));
+    });
+  });
+  await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, host, resolve); });
+  return server;
+}
