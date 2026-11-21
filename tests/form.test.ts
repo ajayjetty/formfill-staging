@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkFile, confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLinks, setRules } from "../src/form.js";
 import { proposeStandIn } from "../src/propose.js";
+import { formatValue, parseFormat } from "../src/format.js";
 import { fromCsvFile } from "../src/records.js";
 import { reportMarkdown } from "../src/report.js";
 import { letterheadParts, textOf, xmlToText } from "../src/docx.js";
@@ -211,4 +212,41 @@ test("checkFile: the three examples are clean, and each kind of trouble is said 
   assert.match(checkFile(docx(p("Days: ____") + p("Days: ____"))).problems.join(" "), /reads the same as another place/);
   assert.match(checkFile(docx(p("[[clause:a]]") + p("Fee: ____"))).problems.join(" "), /never closes/);
   assert.match(checkFile(Buffer.from("plain text")).problems[0], /not a Word/);
+});
+
+test("formats: dates, money, numbers and case are written as asked, and the report shows what the record had", () => {
+  const f = (raw: string, format: Parameters<typeof formatValue>[1], locale?: string) => formatValue(raw, format, locale);
+  assert.equal(f("2027-01-15", { kind: "date", style: "long" }).value, "January 15, 2027");
+  assert.equal(f("2027-01-15T23:30:00Z", { kind: "date", style: "long" }, "en-GB").value, "15 January 2027", "the day never shifts with the time zone");
+  assert.equal(f("1 March 1990", { kind: "date", style: "iso" }).value, "1990-03-01");
+  assert.equal(f("March 1, 1990", { kind: "date", style: "short" }).value, "3/1/90");
+  assert.equal(f("1234.5", { kind: "money", currency: "USD" }).value, "$1,234.50");
+  assert.equal(f("$1,234.5", { kind: "money", currency: "EUR" }, "de-DE").value.replace(/\s/g, " "), "1.234,50 €");
+  assert.equal(f("(250)", { kind: "number", decimals: 0 }).value, "-250");
+  assert.equal(f("1234567.891", { kind: "number", decimals: 2 }).value, "1,234,567.89");
+  assert.equal(f("ada example", { kind: "upper" }).value, "ADA EXAMPLE");
+  assert.equal(f("ADA", { kind: "lower" }).value, "ada");
+});
+
+test("formats never guess: an ambiguous date or a non-number goes in as written and is flagged first", () => {
+  for (const bad of ["03/04/2027", "next Tuesday", "2027-02-31", "soon"]) assert.match(formatValue(bad, { kind: "date", style: "long" }).failed ?? "", /could not be read as a date/, bad);
+  assert.match(formatValue("about ten", { kind: "money", currency: "USD" }).failed ?? "", /could not be read as a number/);
+  assert.equal(parseFormat("money:usd")?.kind, "money");
+  assert.equal(parseFormat("date:sideways"), null);
+  assert.equal(parseFormat("number:9"), null);
+
+  const file = docx(p("Start: ____") + p("Fee: $____ per month") + p("Name: ____"));
+  let form = newForm(file, "F");
+  const set = setLinks(form, { b1: { fill: "record", field: "start", format: { kind: "date", style: "long" } }, b2: { fill: "record", field: "fee", format: { kind: "money", currency: "USD" } }, b3: { fill: "record", field: "name", format: { kind: "sideways" } } });
+  assert.equal(set.refused.length, 1, "a format that is not one is refused");
+  form = confirmMap(setLinks(set.form, { b3: { fill: "record", field: "name", format: { kind: "upper" } } }).form);
+  const good = fillForm({ form, file, record: { start: "2027-01-15", fee: "1200", name: "Ada" }, recordFrom: "x" });
+  assert.equal(textOf(good.docx).trim(), "Start: January 15, 2027\nFee: $1,200.00 per month\nName: ADA");
+  assert.equal(good.report.problems, 0);
+  assert.match(good.report.rows.find((r) => r.label === "Start")!.note!, /written as a long date; the record has "2027-01-15"/);
+  const odd = fillForm({ form, file, record: { start: "03/04/2027", fee: "1200", name: "Ada" }, recordFrom: "x" });
+  assert.match(textOf(odd.docx), /Start: 03\/04\/2027/);
+  assert.equal(odd.report.rows[0].label, "Start");
+  assert.equal(odd.report.problems, 1);
+  assert.match(odd.report.headline, /1 value went in unformatted.*Not ready to send/);
 });

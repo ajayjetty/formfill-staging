@@ -29,7 +29,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 ## January 2027: Word forms, deeper
 
-- [ ] **21.** Format values by rule on the link: date style, money, number, upper or lower case. *Proof:* tests for each.
+- [x] **21.** Format values by rule on the link: date style, money, number, upper or lower case. *Proof:* tests for each.
 - [ ] **22.** Repeat a table row for each item of a list field (`[[each:items]]` row marker). *Proof:* test: three items give three rows.
 - [ ] **23.** Repeat a paragraph block for each item of a list field. *Proof:* test.
 - [ ] **24.** Place an image (a signature or logo file) into a blank marked for an image. *Proof:* test: the file holds the image part.

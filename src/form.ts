@@ -10,6 +10,7 @@ import PizZip from "pizzip";
 import { decideClauses, type ClauseRule } from "./clauses.js";
 import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, letterheadParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
+import { asFormat, formatSaid, formatValue } from "./format.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
 
 export const fileHashOf = (file: Buffer): string => createHash("sha256").update(file).digest("hex");
@@ -129,7 +130,12 @@ export function asLink(v: unknown): Link | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
   if (!LINK_KINDS.includes(o.fill as string)) return null;
-  if (o.fill === "record") return typeof o.field === "string" && o.field.trim() ? { fill: "record", field: o.field.trim() } : null;
+  if (o.fill === "record") {
+    if (typeof o.field !== "string" || !o.field.trim()) return null;
+    if (o.format === undefined || o.format === null) return { fill: "record", field: o.field.trim() };
+    const format = asFormat(o.format);
+    return format ? { fill: "record", field: o.field.trim(), format } : null;
+  }
   if (o.fill === "fixed") return typeof o.value === "string" && o.value.trim() ? { fill: "fixed", value: o.value } : null;
   return { fill: o.fill } as Link;
 }
@@ -280,8 +286,10 @@ export function fillForm(input: FillInput): Filled {
     const raw = link.fill === "record" ? String(record[link.field] ?? "") : link.fill === "today" ? today : link.value;
     const source = link.fill === "record" ? `${input.recordFrom}, field "${link.field}"` : link.fill === "today" ? "The date of this fill." : "Fixed text set in the map.";
     if (!raw.trim()) return { ...base, state: "missing", value: null, source: `${source} is empty.`, problem: true };
-    const fit = fitValue(raw, b);
-    const row: ReportRow = { ...base, state: "filled", value: fit.value, source, ...(fit.note ? { note: fit.note } : {}), problem: false };
+    const shaped = link.fill === "record" && link.format ? formatValue(raw, link.format, locale) : { value: raw };
+    const fit = fitValue(shaped.value, b);
+    const said = [link.fill === "record" && link.format && !shaped.failed ? `written ${formatSaid(link.format)}; the record has "${raw.trim()}"` : "", shaped.failed ?? "", fit.note ?? ""].filter(Boolean).join("; ");
+    const row: ReportRow = { ...base, state: "filled", value: fit.value, source, ...(said ? { note: said } : {}), problem: !!shaped.failed };
     if (b.where) for (const part of b.where) ((partValues[part] ??= {})[b.token] = fit.value);
     else { values[b.token] = fit.value; naming[b.token] = { part: b.part }; }
     pending.set(b.id, row);

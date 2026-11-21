@@ -61,7 +61,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** Put the rows in reading order (problems first), count what needs a person, and write the one line at the top. */
 export function buildReport(input: Omit<FillReport, "problems" | "headline" | "rows"> & { rows: ReportRow[] }): FillReport {
-  const rows = input.rows.map((r, i) => ({ r, i })).sort((a, b) => RANK[a.r.state] - RANK[b.r.state] || a.i - b.i).map((x) => x.r);
+  const rows = input.rows.map((r, i) => ({ r, i })).sort((a, b) => Number(b.r.problem) - Number(a.r.problem) || RANK[a.r.state] - RANK[b.r.state] || a.i - b.i).map((x) => x.r);
   const problems = rows.filter((r) => r.problem).length + input.clauses.filter((c) => c.problem).length + input.notes.length;
   const filled = rows.filter((r) => r.state === "filled").length;
   const left = rows.filter((r) => r.state === "left").length;
@@ -70,6 +70,8 @@ export function buildReport(input: Omit<FillReport, "problems" | "headline" | "r
   if (count("not_placed")) parts.push(`${plural(count("not_placed"), "value")} could not be written`);
   if (count("missing")) parts.push(`${plural(count("missing"), "blank")} had nothing in the record`);
   if (count("not_linked")) parts.push(`${plural(count("not_linked"), "blank")} not linked`);
+  const odd = rows.filter((r) => r.state === "filled" && r.problem).length;
+  if (odd) parts.push(`${plural(odd, "value")} went in unformatted`);
   const undecided = input.clauses.filter((c) => c.problem).length;
   if (undecided) parts.push(`${plural(undecided, "clause")} could not be decided`);
   if (input.notes.length) parts.push(plural(input.notes.length, "note"));

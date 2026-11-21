@@ -3,6 +3,7 @@
  * Plain data, safe to keep as JSON.
  */
 import type { ClauseRule } from "./clauses.js";
+import type { Format } from "./format.js";
 
 /** One place a form leaves for a value. */
 export type Blank = {
@@ -31,7 +32,7 @@ export type Blank = {
 /** How one blank is filled. */
 export type Link =
   /** From a field of the record. */
-  | { fill: "record"; field: string }
+  | { fill: "record"; field: string; format?: Format }
   /** The date of the fill. */
   | { fill: "today" }
   /** The same text every time. */

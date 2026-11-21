@@ -10,6 +10,7 @@ import { docxPdfEngine, docxToPdf } from "./pdf.js";
 import { proposeMap } from "./propose.js";
 import { fromApi, fromCsvFile, fromJsonFile, fromSqlite, fromSqliteTable, pickRecord } from "./records.js";
 import { reportMarkdown } from "./report.js";
+import { formatSaid, parseFormat } from "./format.js";
 import { Store } from "./store.js";
 
 const HELP = `formfill: fill your own Word forms from your own records.
@@ -21,6 +22,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill show <form>                          Show a form's blanks, map, clauses and rules
   formfill propose <form> <records>             Propose which field each blank wants (not yet confirmed)
   formfill link <form> <blank> <target>         Set one link by hand. Target: a field name, @today, @hand, @sign, @ignore, or =fixed text
+                                                With a field, add --as date:long | date:short | date:iso | money:USD | number:2 | upper | lower
   formfill rule <form> <clause> <field> <op> [value] [--why "text"]
                                                 Include an optional clause when the rule holds.
                                                 op: equals, notEquals, greaterThan, lessThan, exists, missing
@@ -39,7 +41,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -69,7 +71,7 @@ async function loadRecords(file: string | undefined, f: Args["flags"]): Promise<
 }
 
 const linkSaid = (l: Link | undefined): string =>
-  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : "left for signing";
+  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : "left for signing";
 
 function show(form: Form): string {
   const lines = [
@@ -153,6 +155,11 @@ async function main(): Promise<void> {
     const target = t.join(" ");
     if (!blank || !target) throw new Error("formfill link <form> <blank> <field | @today | @hand | @sign | @ignore | =fixed text>");
     const link: Link = target === "@today" ? { fill: "today" } : target === "@hand" ? { fill: "by_hand" } : target === "@sign" ? { fill: "signing" } : target === "@ignore" ? { fill: "ignore" } : target.startsWith("=") ? { fill: "fixed", value: target.slice(1) } : { fill: "record", field: target };
+    if (str(a.flags.as)) {
+      const format = parseFormat(str(a.flags.as)!);
+      if (!format || link.fill !== "record") throw new Error("--as goes with a field, and is one of: date:long, date:short, date:iso, money:USD (any currency code), number:2 (decimals), upper, lower.");
+      link.format = format;
+    }
     const { form: next, refused } = setLinks(form, { [blank]: link });
     if (refused.length) throw new Error(refused.join("; "));
     await store.save(next);
