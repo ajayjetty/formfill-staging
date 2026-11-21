@@ -10,6 +10,7 @@
  * Limit: this reads HTML as it is sent. A form that a page builds with scripts after loading is not
  * in that HTML and cannot be read here.
  */
+import { mapHashOf } from "./audit.js";
 import { createHash } from "node:crypto";
 import { formatSaid, formatValue } from "./format.js";
 import { valueOf } from "./values.js";
@@ -302,7 +303,7 @@ export function planWebFill(input: { form: Form; page: WebPage; record: RecordRo
     ...leftAlone.map((f) => `"${f.label}" will not be touched: ${f.why}.`),
     ...(page.frames.length ? [`This page has ${page.frames.length} frame${page.frames.length === 1 ? "" : "s"}; a form inside a frame on another site is not read.`] : []),
   ];
-  const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: today.toISOString(), preview: !form.confirmedAt, rows, clauses: [], repeats: [], notes: [], reminders, stillBlankOnPage: rows.filter((r) => r.state !== "filled").length });
+  const report = buildReport({ form: form.name, record: input.recordFrom, formHash: form.fileHash, mapHash: mapHashOf(form), madeAt: today.toISOString(), preview: !form.confirmedAt, rows, clauses: [], repeats: [], notes: [], reminders, stillBlankOnPage: rows.filter((r) => r.state !== "filled").length });
   return { actions, report: { ...report, headline: `PLAN, nothing typed yet. ${report.headline.replace(/Filled /, "Would fill ").replace(/ A blank written another way[^.]*\./, "")}` }, leftAlone, submits: false, page: { url: form.web.url, formIndex: form.web.formIndex, fieldKeys: form.web.fields.map((f) => f.key) } };
 }
 

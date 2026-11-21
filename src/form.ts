@@ -5,6 +5,7 @@
  * and one record and writes the values in (no model either). The only model call anywhere is the
  * proposal of the map (propose.ts), and a person confirms that before any fill is allowed.
  */
+import { mapHashOf } from "./audit.js";
 import { fileHashOf } from "./hash.js";
 import PizZip from "pizzip";
 import { decideClauses, type ClauseRule } from "./clauses.js";
@@ -464,6 +465,6 @@ export function fillForm(input: FillInput): Filled {
   const choicesStanding = choicesIn(textOf(filledFile));
   const reminders = (form.choices?.length ? choicesStanding : []).map((c) => `Choose one by hand and strike out the rest, on the line: "${c}".`);
   if (form.trackedChanges) reminders.unshift("This form had tracked changes. They were accepted for this copy: struck words are gone and added words are in. Check the wording is the one you mean.");
-  const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: clauseRows, repeats: (expanded?.done ?? []).map((d) => ({ ...d, source: `${input.recordFrom}, field "${d.list}"` })), notes, reminders, stillBlankOnPage });
+  const report = buildReport({ form: form.name, record: input.recordFrom, formHash: form.fileHash, mapHash: mapHashOf(form), madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: clauseRows, repeats: (expanded?.done ?? []).map((d) => ({ ...d, source: `${input.recordFrom}, field "${d.list}"` })), notes, reminders, stillBlankOnPage });
   return { docx: filledFile, report };
 }

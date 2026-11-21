@@ -24,3 +24,4 @@ export { readWebPage, fetchWebPage, newWebForm, planWebFill, planWebFills, never
 export { applyPlanInPage, collectInPage, type InPagePlan, type InPageResult } from "./inpage.js";
 export { valueOf, missingFields, fieldsOfLink } from "./values.js";
 export { fillBatch, summaryMarkdown, batchZip, type BatchItem, type BatchSummary } from "./batch.js";
+export { AuditLog, mapHashOf, verifyFilled, type LogEntry } from "./audit.js";

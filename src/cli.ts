@@ -14,6 +14,8 @@ import { proposeMap } from "./propose.js";
 import { csvWithValues, fromApi, fromCsvFile, fromJsonFile, fromSqlite, fromSqliteTable, fromXlsxFile, joinRecordSets, jsonWithValues, pickRecord } from "./records.js";
 import { batchZip, fillBatch, summaryMarkdown } from "./batch.js";
 import { existsSync } from "node:fs";
+import { userInfo } from "node:os";
+import { verifyFilled } from "./audit.js";
 import { missingFields } from "./values.js";
 import { reportMarkdown } from "./report.js";
 import { formatSaid, parseFormat } from "./format.js";
@@ -46,6 +48,9 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 Read the forms on a web page: what can be filled and what never is
   formfill plan <form> <records> [--row N | --all] [--html file.html]
                                                 For a web form: what WOULD go into each field. Nothing is typed or sent
+  formfill log [--last N] [--verify]            What was done, by whom and when; --verify checks no line was changed
+  formfill verify <filled file> <report.json> [--form <form>]
+                                                Check a filled file is the one its report was made for
   formfill web [--port N]                       Open the small web screen on this machine
 
 <records> is one of:
@@ -55,10 +60,10 @@ const HELP = `formfill: fill your own Word forms from your own records.
   --sqlite file.db --sql "select ..." [--key id]
   --api https://... [--path data.items] [--auth-env NAME]   (sends "Authorization: Bearer $NAME")
 
-Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
+Add --by "Name" to any command to say who is acting (default: your user name). Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -146,12 +151,29 @@ async function main(): Promise<void> {
   if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") { console.log(HELP); return; }
   const c = config();
   const store = new Store(c.dataDir);
+  store.who = str(a.flags.by) ?? process.env.FORMFILL_USER?.trim() ?? userInfo().username;
 
   if (cmd === "web") {
     const { startServer } = await import("./server.js");
     const port = Number(str(a.flags.port)) || c.port;
     await startServer({ port, store });
     console.log(`FormFill is open at http://127.0.0.1:${port}  (this machine only). Process id ${process.pid}. Ctrl+C to stop.`);
+    return;
+  }
+  if (cmd === "log") {
+    const check = await store.log.verify();
+    if (a.flags.verify) { console.log(check.ok ? `The log is whole: ${check.lines} lines, each following from the one before.` : `The log is BROKEN at line ${check.brokenAt}: ${check.why}.`); if (!check.ok) process.exitCode = 2; return; }
+    const entries = await store.log.read();
+    for (const e of entries.slice(-(Number(str(a.flags.last)) || 50))) console.log(`${e.at.slice(0, 16).replace("T", " ")}  ${e.who.padEnd(14)} ${e.what.padEnd(14)} ${e.form}${e.detail ? `  (${e.detail})` : ""}`);
+    if (!check.ok) { console.log(`\nThe log is BROKEN at line ${check.brokenAt}: ${check.why}.`); process.exitCode = 2; }
+    return;
+  }
+  if (cmd === "verify") {
+    const [filePath, reportPath] = a._;
+    if (!filePath || !reportPath) throw new Error("formfill verify <filled file> <its .report.json> [--form <form id>]");
+    const result = verifyFilled(await readFile(resolve(filePath)), JSON.parse(await readFile(resolve(reportPath), "utf8")), str(a.flags.form) ? await store.get(str(a.flags.form)!) : undefined);
+    for (const line of result.said) console.log(line);
+    if (!result.ok) process.exitCode = 2;
     return;
   }
   if (cmd === "forms") {
@@ -240,6 +262,7 @@ async function main(): Promise<void> {
     await mkdir(outDir, { recursive: true });
     const base = join(outDir, `${form.id}-${set.where(i).replace(/[^\w]+/g, "-")}`);
     await writeFile(`${base}.plan.json`, `${JSON.stringify(plan, null, 2)}\n`);
+    await store.filled(form, `${set.source}, ${set.where(i)}`, plan.report, true);
     await writeFile(`${base}.report.md`, reportMarkdown(plan.report));
     console.log(plan.report.headline);
     for (const act of plan.actions) console.log(`  ${act.do === "type" ? `type "${act.value}" into` : act.do === "choose" ? `choose "${act.shown}" in` : act.do === "tick" ? "tick" : "leave unticked"} ${act.field}`);
@@ -359,6 +382,7 @@ async function main(): Promise<void> {
         await writeFile(join(outDir, `${it.name}.${it.ext}`), it.file);
         await writeFile(join(outDir, `${it.name}.report.md`), reportMarkdown(it.report));
         await writeFile(join(outDir, `${it.name}.report.json`), `${JSON.stringify(it.report, null, 2)}\n`);
+        await store.filled(form, `${set.source}, ${it.where}`, it.report);
         console.log(`${it.where}: ${it.report.headline}`);
       }
       const sum = batch.summary;
@@ -377,6 +401,7 @@ async function main(): Promise<void> {
       await writeFile(`${base}.${ext}`, made);
       await writeFile(`${base}.report.md`, reportMarkdown(report));
       await writeFile(`${base}.report.json`, `${JSON.stringify(report, null, 2)}\n`);
+      await store.filled(form, `${set.source}, ${set.where(i)}`, report);
       let pdfSaid = "";
       if (a.flags.pdf && ext === "docx") {
         const pdf = await docxToPdf(made, `${basename(base)}.docx`);

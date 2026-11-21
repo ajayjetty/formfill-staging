@@ -24,7 +24,7 @@ In that run two of three records are ready. The third is held because the rule f
 
 ## What is not there yet (and is on the roadmap)
 
-- An append-only audit log, sign-in and roles (target: July 2027). Today there is one report per fill and a confirmation time on the form.
+- Sign-in and roles (target: July 2027). There is an append-only log of who added, confirmed and filled what, and a check that a filled file matches its report (see [AUDIT.md](AUDIT.md)), but the name in the log is whatever the caller gives.
 - PDF forms (February and March 2027) and website forms (April and May 2027).
 - E-signature hand-off (August 2027).
 - No certification of any kind. FormFill is not a records system and does not by itself meet a rule such as the electronic I-9 requirements; see `docs/STATE-OF-THE-ART.md` for what those rules ask.

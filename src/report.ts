@@ -47,6 +47,11 @@ export type FillReport = {
   madeAt: string;
   /** True when the map was not confirmed and this fill is only a look. */
   preview: boolean;
+  /** The fingerprint of the form file this was filled from, and of the map and rules used. */
+  formHash?: string;
+  mapHash?: string;
+  /** The fingerprint of the filled file itself, set once the file exists. */
+  outputHash?: string;
   rows: ReportRow[];
   clauses: ClauseRow[];
   repeats: RepeatRow[];
@@ -100,7 +105,7 @@ const cell = (s: string | null | undefined) => String(s ?? "").replace(/\|/g, "\
 export function reportMarkdown(r: FillReport): string {
   const out = [
     `# Fill report: ${r.form}`, "",
-    `- Record: ${r.record}`, `- Made: ${r.madeAt}`, `- Blanks still printed on the page: ${r.stillBlankOnPage}`, "",
+    `- Record: ${r.record}`, `- Made: ${r.madeAt}`, ...(r.formHash ? [`- Form version: ${r.formHash.slice(0, 12)}; map version: ${r.mapHash ?? "unknown"}`] : []), ...(r.outputHash ? [`- This file's fingerprint: ${r.outputHash.slice(0, 16)}`] : []), `- Blanks still printed on the page: ${r.stillBlankOnPage}`, "",
     `**${r.headline}**`, "",
     "| Blank | Status | What went in | Where it came from |", "|---|---|---|---|",
     ...r.rows.map((x) => `| ${cell(x.label)} | ${STATE_WORDS[x.state]}${x.problem ? " (check)" : ""} | ${cell(x.value)} | ${cell(x.source)}${x.note ? ` (${cell(x.note)})` : ""} |`),

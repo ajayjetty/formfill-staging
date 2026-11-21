@@ -10,6 +10,7 @@
  *
  * Every call to the PDF library is in this file, so the library can be changed in one place.
  */
+import { mapHashOf } from "./audit.js";
 import type { PDFDocument as PDFDocumentType, PDFField, PDFForm } from "pdf-lib";
 import { fileHashOf } from "./hash.js";
 import { formatSaid, formatValue } from "./format.js";
@@ -269,7 +270,7 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
   const reminders = form.signedPdf ? ["This PDF carried a signature before it was filled. Filling changes the file, so that signature no longer covers it."] : [];
   if (form.ocrPages?.length) reminders.push(`Page ${form.ocrPages.join(", ")} is a scan, read by the OCR that was supplied. Where each value sits depends on how well it read the page: look at this copy.`);
   if (input.flatten) reminders.push("The fields were flattened: the result can no longer be edited as a form.");
-  const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: [], repeats: [], notes, reminders, stillBlankOnPage: stillBlank });
+  const report = buildReport({ form: form.name, record: input.recordFrom, formHash: form.fileHash, mapHash: mapHashOf(form), madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: [], repeats: [], notes, reminders, stillBlankOnPage: stillBlank });
   return { pdf: out, report };
 }
 

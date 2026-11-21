@@ -4,6 +4,7 @@
  */
 import { fillForm, newForm, type FillInput } from "./form.js";
 import type { Form } from "./model.js";
+import { fileHashOf } from "./hash.js";
 import { fillPdfForm, isPdf, newPdfForm } from "./pdfform.js";
 import type { FillReport } from "./report.js";
 import type { Ocr } from "./flatpdf.js";
@@ -20,8 +21,8 @@ export async function fill(input: FillInput & { flatten?: boolean }): Promise<An
   if (input.form.kind === "web") throw new Error(`"${input.form.name}" is a form on a website. FormFill does not type into pages or submit them; planWebFill gives the plan of what would go where.`);
   if (input.form.kind === "pdf") {
     const { pdf, report } = await fillPdfForm(input);
-    return { file: pdf, ext: "pdf", report };
+    return { file: pdf, ext: "pdf", report: { ...report, outputHash: fileHashOf(pdf) } };
   }
   const { docx, report } = fillForm(input);
-  return { file: docx, ext: "docx", report };
+  return { file: docx, ext: "docx", report: { ...report, outputHash: fileHashOf(docx) } };
 }

@@ -54,6 +54,7 @@ function recordsFrom(v: unknown): RecordSet {
 
 export async function startServer(opts: { port: number; store: Store; host?: string }): Promise<Server> {
   const { store, port } = opts;
+  if (store.who === "unknown") store.who = "web screen";
   const host = opts.host ?? "127.0.0.1";
   const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
 
@@ -85,6 +86,8 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       const set = recordsFrom(await json(req));
       return send(200, { source: set.source, fields: set.fields, rows: set.records.map((r, i) => ({ where: set.where(i), first: String(Object.values(r).find((x) => String(x ?? "").trim()) ?? "") })) });
     }
+    // The log can be read here and nothing else: there is no route that changes or removes a line.
+    if (parts[1] === "log" && parts.length === 2 && method === "GET") return send(200, { entries: (await store.log.read()).slice(-200), check: await store.log.verify() });
     if (parts[1] !== "forms") throw new HttpError(404, "Not found.");
 
     if (parts.length === 2 && method === "GET") return send(200, await store.list());
@@ -156,6 +159,8 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       const base = `${id}-${set.where(i).replace(/[^\w]+/g, "-")}`;
       await store.keep(id, `${base}.${filled.ext}`, filled.file);
       await store.keep(id, `${base}.report.md`, reportMarkdown(filled.report));
+      await store.keep(id, `${base}.report.json`, `${JSON.stringify(filled.report, null, 2)}\n`);
+      await store.filled(form, `${set.source}, ${set.where(i)}`, filled.report);
       const pdf = b.pdf === true && filled.ext === "docx" ? await docxToPdf(filled.file, `${base}.docx`) : null;
       if (pdf) await store.keep(id, `${base}.pdf`, pdf);
       return send(200, { report: filled.report, missing: missingFields(form, set.records[i]).filter((m) => !(b.typed as Record<string, string> | undefined)?.[m.field]), files: { docx: `${base}.${filled.ext}`, kind: filled.ext, report: `${base}.report.md`, pdf: pdf ? `${base}.pdf` : null }, pdfEngine: docxPdfEngine() });

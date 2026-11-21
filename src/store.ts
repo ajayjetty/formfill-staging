@@ -11,11 +11,23 @@ import { join } from "node:path";
 import type { Form } from "./model.js";
 import { readForm } from "./any.js";
 import { carryOver, type CarryOver } from "./versions.js";
+import { AuditLog, mapHashOf, type LogEntry } from "./audit.js";
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 
 export class Store {
-  constructor(private readonly dataDir: string) {}
+  /** The record of what was done with these forms. Only ever added to. */
+  readonly log: AuditLog;
+  /** Who is acting, for the log: a name the caller sets. */
+  who = "unknown";
+  private note(what: LogEntry["what"], form: Form, detail?: string): Promise<void> {
+    return this.log.add({ who: this.who, what, form: form.id, formHash: form.fileHash, mapHash: mapHashOf(form), ...(detail ? { detail } : {}) });
+  }
+  /** Say in the log that a form was filled (or, for a web form, that a plan was made) for one record. Never the record's values. */
+  filled(form: Form, record: string, report: { problems: number; outputHash?: string; preview: boolean }, plan = false): Promise<void> {
+    return this.note(plan ? "plan.made" : "form.filled", form, `${record}; ${report.problems ? `${report.problems} to check` : "nothing to check"}${report.preview ? "; a preview, map not confirmed" : ""}${report.outputHash ? `; file ${report.outputHash.slice(0, 16)}` : ""}`);
+  }
+  constructor(private readonly dataDir: string) { this.log = new AuditLog(join(dataDir, "log.jsonl")); }
 
   /** An id is only ever a plain slug, so it can never reach outside the data folder. */
   private dir(id: string): string {
@@ -28,7 +40,8 @@ export class Store {
     for (let n = 2; existsSync(this.dir(form.id)); n++) form = { ...form, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
     await mkdir(this.dir(form.id), { recursive: true });
     await writeFile(join(this.dir(form.id), form.kind === "pdf" ? "form.pdf" : "form.docx"), file);
-    await this.save(form);
+    await this.write(form);
+    await this.note("form.added", form, `${form.fileName}, ${form.blanks.length} blanks`);
     return form;
   }
 
@@ -37,7 +50,8 @@ export class Store {
     let kept = form;
     for (let n = 2; existsSync(this.dir(kept.id)); n++) kept = { ...kept, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
     await mkdir(this.dir(kept.id), { recursive: true });
-    await this.save(kept);
+    await this.write(kept);
+    await this.note("form.added", kept, `${kept.fileName}, ${kept.blanks.length} blanks`);
     return kept;
   }
 
@@ -48,12 +62,24 @@ export class Store {
     if ((fresh.kind ?? "docx") !== (old.kind ?? "docx")) throw new Error("The new version is a different kind of file (Word or PDF) from the old one. Add it as a new form.");
     const result = carryOver(old, fresh);
     await writeFile(join(this.dir(id), old.kind === "pdf" ? "form.pdf" : "form.docx"), file);
-    await this.save(result.form);
+    await this.write(result.form);
+    await this.note("form.replaced", result.form, `was ${old.fileHash.slice(0, 12)}; ${result.carried.length} links carried, ${result.toLink.length} to link`);
     return result;
   }
 
-  async save(form: Form): Promise<void> {
+  private async write(form: Form): Promise<void> {
     await writeFile(join(this.dir(form.id), "form.json"), `${JSON.stringify(form, null, 2)}\n`);
+  }
+
+  /** Keep a form as it now stands. A changed map, and a yes, are each written to the log. */
+  async save(form: Form): Promise<void> {
+    const path = join(this.dir(form.id), "form.json");
+    const before = existsSync(path) ? (JSON.parse(await readFile(path, "utf8")) as Form) : null;
+    await this.write(form);
+    if (!before) return;
+    const blanksChanged = JSON.stringify(before.blanks) !== JSON.stringify(form.blanks);
+    if (mapHashOf(before) !== mapHashOf(form) || blanksChanged) await this.note("map.changed", form, `${Object.keys(form.map).length} of ${form.blanks.length} blanks linked${form.proposedBy ? `; proposed by ${form.proposedBy}` : ""}${blanksChanged ? "; blanks changed by hand" : ""}`);
+    if (form.confirmedAt && form.confirmedAt !== before.confirmedAt) await this.note("map.confirmed", form);
   }
 
   async get(id: string): Promise<Form> {
@@ -75,6 +101,8 @@ export class Store {
   }
 
   async remove(id: string): Promise<void> {
+    const form = await this.get(id).catch(() => null);
+    if (form) await this.note("form.removed", form);
     await rm(this.dir(id), { recursive: true, force: true });
   }
 
