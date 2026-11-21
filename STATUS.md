@@ -35,9 +35,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 7 of 200 (1, 2, 3, 4, 5, 6, 7).
+- Ticked: 8 of 200 (1, 2, 3, 4, 5, 6, 7, 8).
 - Waiting on the owner before this point: none.
-- Next task for a build session: 8. Write `docs/HOW-BLANKS-ARE-FOUND.md` with one example per blank style.
+- Next task for a build session: 9. Build a corpus of 12 made-up forms saved by hand in different editors (owner or contributor supplies files) under `examples/corpus/` with expected blank counts.
 
 ## Rules for whoever continues
 
