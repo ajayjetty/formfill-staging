@@ -10,12 +10,19 @@
 /** One test of a rule against a record field. */
 export type ClauseCondition = {
   field: string;
-  op: "equals" | "notEquals" | "greaterThan" | "lessThan" | "exists" | "missing";
+  /** `includes`: the field holds a list ("a, b" or a JSON list) and one of its items is the value. Whole items are compared; words inside an item are never searched. */
+  op: "equals" | "notEquals" | "greaterThan" | "lessThan" | "exists" | "missing" | "includes";
   value?: string | number | boolean;
 };
 
 /** Include clause `clauseId` when ALL conditions hold. No conditions: always included. */
-export type ClauseRule = { clauseId: string; describedAs: string; when?: ClauseCondition[] };
+export type ClauseRule = {
+  clauseId: string;
+  describedAs: string;
+  when?: ClauseCondition[];
+  /** "all" (the default): every condition must hold. "any": one is enough. */
+  match?: "all" | "any";
+};
 
 export type Facts = Record<string, string | number | boolean | null | undefined>;
 
@@ -50,6 +57,14 @@ export function evaluateCondition(cond: ClauseCondition, facts: Facts): Conditio
       return { verdict: String(value).trim().toLowerCase() === String(cond.value ?? "").trim().toLowerCase() };
     case "notEquals":
       return { verdict: String(value).trim().toLowerCase() !== String(cond.value ?? "").trim().toLowerCase() };
+    case "includes": {
+      const text = String(value).trim();
+      let items: unknown[] | null = null;
+      if (text.startsWith("[")) { try { const v = JSON.parse(text); if (Array.isArray(v)) items = v; } catch { items = null; } }
+      items ??= text.split(",");
+      const want = String(cond.value ?? "").trim().toLowerCase();
+      return { verdict: items.some((i) => String(i ?? "").trim().toLowerCase() === want) };
+    }
     case "greaterThan":
     case "lessThan": {
       const left = asNumber(value);
@@ -76,6 +91,12 @@ export function decideClauses(rules: ClauseRule[], facts: Facts): ClauseDecision
     const results = rule.when.map((c) => evaluateCondition(c, facts));
     const missing = results.filter((r) => r.verdict === "unknown").map((r) => r.missing!).filter(Boolean);
     const anyFalse = results.some((r) => r.verdict === false);
+    if (rule.match === "any") {
+      // One true condition is enough. With none true, an empty field still means "not decided", never "no".
+      if (results.some((r) => r.verdict === true)) { include.push(rule.clauseId); because.push({ clauseId: rule.clauseId, rule: rule.describedAs }); }
+      else if (missing.length) undecided.push({ clauseId: rule.clauseId, rule: rule.describedAs, missing: Array.from(new Set(missing)) });
+      continue;
+    }
     if (anyFalse) continue;
     if (missing.length) {
       undecided.push({ clauseId: rule.clauseId, rule: rule.describedAs, missing: Array.from(new Set(missing)) });

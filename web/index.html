@@ -155,7 +155,7 @@ function render() {
       const cond = rule && rule.when && rule.when[0];
       const fieldSel = h("select", {}, h("option", { value: "" }, "Always in"), ...fields.map((x) => h("option", { value: x }, "In when " + x)));
       fieldSel.value = cond ? cond.field : "";
-      const opSel = h("select", {}, ...[["exists", "has a value"], ["missing", "is empty"], ["equals", "equals"], ["notEquals", "does not equal"], ["greaterThan", "is more than"], ["lessThan", "is less than"]].map(([v, t]) => h("option", { value: v }, t)));
+      const opSel = h("select", {}, ...[["exists", "has a value"], ["missing", "is empty"], ["equals", "equals"], ["notEquals", "does not equal"], ["greaterThan", "is more than"], ["lessThan", "is less than"], ["includes", "is a list that includes"]].map(([v, t]) => h("option", { value: v }, t)));
       opSel.value = cond ? cond.op : "exists";
       const val = h("input", { type: "text", placeholder: "value", value: cond && cond.value != null ? cond.value : "" });
       const save = () => {

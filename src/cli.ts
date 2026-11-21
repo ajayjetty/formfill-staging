@@ -27,7 +27,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 For a picture: <field> --picture 40 (width in mm); give fill --pictures <folder>
   formfill rule <form> <clause> <field> <op> [value] [--why "text"]
                                                 Include an optional clause when the rule holds.
-                                                op: equals, notEquals, greaterThan, lessThan, exists, missing
+                                                op: equals, notEquals, greaterThan, lessThan, exists, missing, includes (a list field holds the value)
   formfill rule <form> <clause> --clear         Remove the rules for a clause
   formfill confirm <form> [<records>]           Say yes to the map as shown. Needed once before filling
   formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB] [--pictures folder]
@@ -198,7 +198,7 @@ async function main(): Promise<void> {
     if (!clause) throw new Error("formfill rule <form> <clause> <field> <op> [value]");
     const others = form.rules.filter((r) => r.clauseId.toLowerCase() !== clause.toLowerCase());
     if (a.flags.clear) { await store.save(setRules(form, others)); console.log(`Rules for "${clause}" removed. It is always in now.`); return; }
-    const ops = ["equals", "notEquals", "greaterThan", "lessThan", "exists", "missing"];
+    const ops = ["equals", "notEquals", "greaterThan", "lessThan", "exists", "missing", "includes"];
     if (!field || !ops.includes(op)) throw new Error(`A rule is: <field> <op> [value], where op is one of ${ops.join(", ")}.`);
     if (!form.clauses.includes(clause.toLowerCase())) throw new Error(`This form has no optional clause "${clause}". It has: ${form.clauses.join(", ") || "none"}.`);
     const value = v.join(" ");

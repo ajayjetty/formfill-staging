@@ -8,7 +8,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 - **A blank is found only if it is printed as one**: underscores, `[ ]`, `( )` holding spaces, a name in `< >` or `{ }`, or an empty table cell beside a label. A bare label with nothing after it ("Use:"), or a name in round brackets ("(Start Date)"), is not found. Retype it as a line of underscores or a `{name}`.
 - **Body, headers, footers, footnotes and endnotes.** Blanks in text boxes, shapes and comments are not found or filled. Optional clauses work in the body only.
 - **Values go in as the record has them unless the link asks for a format** (a long, short or ISO date; money in a currency; a number with set decimals; capitals or lower case). A date like "03/04/2027" is not read, because it could be either order: it goes in as written and is flagged. A value that repeats what the form prints around the blank ("$" before it, "days" after it) drops the repeat, and the report says so.
-- **Clause rules are simple.** All conditions of a rule must hold. There is no "contains". Two rules for one clause act as "either". Clauses cannot be nested.
+- **Clause rules are plain.** A rule holds when all its conditions hold, or, set to "any", when one does (the "any" setting is in the library and the form file; the command and the screen write "all" rules, and two rules for one clause act as "either"). `includes` tests a list field for a whole item; there is no search inside words. A clause may sit inside another and goes when the outer one goes.
 - **Clause markers are typed into the Word file by you.** Nothing guesses which paragraphs are optional.
 
 ## Things that can surprise you

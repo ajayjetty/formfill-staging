@@ -759,7 +759,9 @@ export function applyClauseBlocks(xml: string, include: string[]): { xml: string
   if (!paragraphs.length) return { xml, removed: [] };
   const removed: string[] = [];
   let out = xml;
-  let inside: string | null = null;
+  /** The blocks that are open here, outermost first. A block inside a block is kept only when both are. */
+  const open_: string[] = [];
+  const inside = (): string | null => (open_.length ? open_[open_.length - 1] : null);
   let keeping = true;
   const MARKER = new RegExp(`${CLAUSE_OPEN.source}|${CLAUSE_CLOSE.source}`, "gi");
   const stripMarkers = (para: string) => para.replace(new RegExp(`${CLAUSE_OPEN.source}|${CLAUSE_CLOSE.source}`, "gi"), "");
@@ -767,27 +769,28 @@ export function applyClauseBlocks(xml: string, include: string[]): { xml: string
     const plain = xmlToText(para);
     const markers = Array.from(plain.matchAll(MARKER));
     if (!markers.length) {
-      if (inside !== null && !keeping) out = out.replace(para, "");
+      if (inside() !== null && !keeping) out = out.replace(para, "");
       continue;
     }
     let cursor = 0;
     let keptText = "";
     const take = (upTo: number) => {
       const piece = plain.slice(cursor, upTo);
-      if (inside === null || keeping) keptText += piece;
+      if (inside() === null || keeping) keptText += piece;
     };
     for (const m of markers) {
       take(m.index ?? 0);
       cursor = (m.index ?? 0) + m[0].length;
       const open = new RegExp(CLAUSE_OPEN.source, "i").exec(m[0]);
       if (open) {
-        inside = open[1].toLowerCase();
-        keeping = chosen.has(inside);
-        if (!keeping && !removed.includes(inside)) removed.push(inside);
+        const id = open[1].toLowerCase();
+        open_.push(id);
+        keeping = open_.every((c) => chosen.has(c));
+        if (!chosen.has(id) && !removed.includes(id)) removed.push(id);
       } else {
-        if (inside === null) throw new Error("This template closes an optional block that was never opened.");
-        inside = null;
-        keeping = true;
+        if (inside() === null) throw new Error("This template closes an optional block that was never opened.");
+        open_.pop();
+        keeping = open_.every((c) => chosen.has(c));
       }
     }
     take(plain.length);
@@ -799,8 +802,8 @@ export function applyClauseBlocks(xml: string, include: string[]): { xml: string
       out = out.replace(para, replaceParagraphText(para, keptText));
     }
   }
-  if (inside !== null) {
-    throw new Error(`This template opens the optional block "${inside}" and never closes it.`);
+  if (inside() !== null) {
+    throw new Error(`This template opens the optional block "${inside()}" and never closes it.`);
   }
   return { xml: out, removed };
 }

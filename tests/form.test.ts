@@ -410,3 +410,33 @@ test("a file that is not a .docx is refused by what it is, with what to do", () 
   assert.equal(notADocx(welcomeLetter()), null);
   assert.throws(() => newForm(Buffer.from("{\\rtf1 x}"), "x"), /Rich Text/);
 });
+
+test("clause rules: one-is-enough rules and list fields", async () => {
+  const { decideClauses, evaluateCondition } = await import("../src/clauses.js");
+  assert.equal(evaluateCondition({ field: "tags", op: "includes", value: "Powered" }, { tags: "hand tool, powered , heavy" }).verdict, true);
+  assert.equal(evaluateCondition({ field: "tags", op: "includes", value: "power" }, { tags: "hand tool, powered" }).verdict, false, "whole items, never words inside one");
+  assert.equal(evaluateCondition({ field: "tags", op: "includes", value: "b" }, { tags: '["a","b"]' }).verdict, true);
+  assert.equal(evaluateCondition({ field: "tags", op: "includes", value: "b" }, { tags: "" }).verdict, "unknown");
+  const rule = { clauseId: "c", describedAs: "powered or heavy", match: "any" as const, when: [{ field: "powered", op: "equals" as const, value: "yes" }, { field: "weight", op: "greaterThan" as const, value: 20 }] };
+  assert.deepEqual(decideClauses([rule], { powered: "no", weight: "25" }).include, ["c"]);
+  assert.deepEqual(decideClauses([rule], { powered: "yes" }).include, ["c"], "one true condition is enough even when another is unknown");
+  assert.deepEqual(decideClauses([rule], { powered: "no", weight: "5" }), { include: [], because: [], undecided: [] });
+  assert.deepEqual(decideClauses([rule], { powered: "no" }).undecided[0].missing, ["weight"]);
+});
+
+test("a clause inside a clause: the inner one needs both, and its blanks follow", () => {
+  const file = docx(p("Start") + p("[[clause:loan]]") + p("Loan of {item}.") + p("[[clause:fee]]Late fee: ____ a day.[[/clause]]") + p("[[/clause]]") + p("End"));
+  let form = newForm(file, "Nested");
+  assert.deepEqual(form.clauses, ["loan", "fee"]);
+  assert.deepEqual(form.blanks.map((b) => [b.label, b.clause, b.clauses]), [["item", "loan", undefined], ["Late fee", "fee", ["loan", "fee"]]]);
+  const rules = (loan: string, fee: string) => [{ clauseId: "loan", describedAs: "loan", when: [{ field: "loan", op: "equals" as const, value: loan }] }, { clauseId: "fee", describedAs: "fee", when: [{ field: "fee", op: "equals" as const, value: fee }] }];
+  const linked = setLinks(form, { b1: { fill: "record", field: "item" }, b2: { fill: "record", field: "rate" } }).form;
+  const fill = (loan: string, fee: string) => fillForm({ form: confirmMap(setRules(linked, rules(loan, fee))), file, record: { loan: "yes", fee: "yes", item: "Ladder", rate: "$2" }, recordFrom: "x" });
+  assert.equal(textOf(fill("yes", "yes").docx).trim(), "Start\nLoan of Ladder.\nLate fee: $2 a day.\nEnd");
+  assert.equal(textOf(fill("yes", "no").docx).trim(), "Start\nLoan of Ladder.\nEnd");
+  const outer = fill("no", "yes");
+  assert.equal(textOf(outer.docx).trim(), "Start\nEnd", "the inner clause goes with the outer one even when its own rule is met");
+  assert.equal(outer.report.rows.find((r) => r.label === "Late fee")!.source, 'The clause "loan" was left out.');
+  assert.equal(outer.report.problems, 0);
+  assert.deepEqual(outer.report.clauses.map((c) => [c.clause, c.included, c.why]), [["loan", false, "Rule not met: loan"], ["fee", false, 'Left out with the clause "loan" around it.']]);
+});

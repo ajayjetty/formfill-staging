@@ -22,23 +22,23 @@ export const fileHashOf = (file: Buffer): string => createHash("sha256").update(
 const MARKER = /\[\[clause:([a-z0-9_-]+)\]\]|\[\[\/clause\]\]/gi;
 
 /** The form's text with its clause markers taken out, and which clause each remaining letter sits in. */
-function withoutMarkers(text: string): { text: string; clauseAt: (pos: number) => string | undefined } {
-  const spans: Array<{ from: number; to: number; clause?: string }> = [];
+function withoutMarkers(text: string): { text: string; clausesAt: (pos: number) => string[] } {
+  const spans: Array<{ from: number; to: number; clauses: string[] }> = [];
   let out = "";
   let at = 0;
-  let inside: string | undefined;
+  const open: string[] = [];
   const take = (upTo: number) => {
     const piece = text.slice(at, upTo);
-    spans.push({ from: out.length, to: out.length + piece.length, clause: inside });
+    spans.push({ from: out.length, to: out.length + piece.length, clauses: [...open] });
     out += piece;
   };
   for (const m of text.matchAll(MARKER)) {
     take(m.index!);
     at = m.index! + m[0].length;
-    inside = m[1] ? m[1].toLowerCase() : undefined;
+    if (m[1]) open.push(m[1].toLowerCase()); else open.pop();
   }
   take(text.length);
-  return { text: out, clauseAt: (pos) => spans.find((s) => pos >= s.from && pos < s.to)?.clause };
+  return { text: out, clausesAt: (pos) => spans.find((s) => pos >= s.from && pos < s.to)?.clauses ?? [] };
 }
 
 const tidy = (s: string) => s.replace(/[_\s]+/g, " ").trim();
@@ -55,7 +55,7 @@ function withBodyXml(file: Buffer, xml: string): Buffer {
 const prepared = (file: Buffer): Buffer => formBytes(withWordFieldsAsBlanks(withChangesAccepted(file).file));
 
 /** The blanks of one text (the body, or one header or footer), without ids. */
-function blanksOfText(text: string, clauseAt: (pos: number) => string | undefined): Array<Omit<Blank, "id">> {
+function blanksOfText(text: string, clausesAt: (pos: number) => string[]): Array<Omit<Blank, "id">> {
   const lines = text.split("\n");
   const lineStarts: number[] = [];
   lines.reduce((n, l) => { lineStarts.push(n); return n + l.length + 1; }, 0);
@@ -70,7 +70,8 @@ function blanksOfText(text: string, clauseAt: (pos: number) => string | undefine
     const at = pos - lineStarts[lineNo];
     const around = blanksIn(text, [p.token], { [p.token]: p.part })[0];
     const named = /^[<{]+\s*([^<>{}]+?)\s*[>}]+$/.exec(p.part)?.[1];
-    const clause = clauseAt(pos);
+    const enclosing = clausesAt(pos);
+    const clause = enclosing[enclosing.length - 1];
     // The words that name this blank: its own name; else a caption printed straight after it ("____ (phone)"), led by the
     // words that open its line; else the words between the blank before it and itself; else the words left of or above it.
     const earlier = Array.from(line.slice(0, at).matchAll(BLANK_RUN));
@@ -89,6 +90,7 @@ function blanksOfText(text: string, clauseAt: (pos: number) => string | undefine
       ...(around?.trailingWords ? { trailingWords: around.trailingWords } : {}),
       ...(places.length !== 1 ? { ambiguous: true } : {}),
       ...(clause ? { clause } : {}),
+      ...(enclosing.length > 1 ? { clauses: enclosing } : {}),
     };
   });
 }
@@ -110,18 +112,18 @@ export function choicesIn(text: string): string[] {
 }
 
 /** What a form holds: its blanks in order (the body, then headers and footers), and the optional clauses it declares. Pure; no model. */
-export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; repeats: Repeat[]; choices: string[]; text: string } {
+export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; repeats: Repeat[]; choices: string[]; clauseParents: Record<string, string[]>; text: string } {
   const whole = prepared(file);
   const repeats = findRepeats(bodyXml(whole));
   // Blanks inside a repeating part belong to its items, not to the map: the rest of the form is read without them.
   const ready = repeats.length ? withBodyXml(whole, withoutRepeats(bodyXml(whole))) : whole;
   const clauses = findClauseBlocks(ready).map((c) => c.toLowerCase());
-  const { text, clauseAt } = withoutMarkers(textOf(ready));
-  const found = blanksOfText(text, clauseAt);
+  const { text, clausesAt } = withoutMarkers(textOf(ready));
+  const found = blanksOfText(text, clausesAt);
   // A blank printed the same way in several headers or footers (first page, odd, even) is one blank.
   const inLetterhead = new Map<string, Omit<Blank, "id">>();
   for (const part of sideParts(ready)) {
-    for (const b of blanksOfText(xmlToText(part.xml), () => undefined)) {
+    for (const b of blanksOfText(xmlToText(part.xml), () => [])) {
       const key = `${b.token}\u0000${b.part}`;
       const seen = inLetterhead.get(key);
       if (seen) seen.where!.push(part.name);
@@ -129,7 +131,14 @@ export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; 
     }
   }
   const blanks = [...found, ...inLetterhead.values()].map((b, i): Blank => ({ id: `b${i + 1}`, ...b, label: b.label === "Blank" ? `Blank ${i + 1}` : b.label }));
-  return { blanks, clauses, repeats, choices: choicesIn(text), text };
+  const clauseParents: Record<string, string[]> = {};
+  const open: string[] = [];
+  for (const m of textOf(ready).matchAll(MARKER)) {
+    if (!m[1]) { open.pop(); continue; }
+    if (open.length) clauseParents[m[1].toLowerCase()] = [...open];
+    open.push(m[1].toLowerCase());
+  }
+  return { blanks, clauses, repeats, choices: choicesIn(text), clauseParents, text };
 }
 
 /**
@@ -171,9 +180,9 @@ export function notADocx(file: Buffer): string | null {
 export function newForm(file: Buffer, name: string, fileName = "form.docx"): Form {
   const why = notADocx(file);
   if (why) throw new Error(why);
-  const { blanks, clauses, repeats, choices } = readBlanks(file);
+  const { blanks, clauses, repeats, choices, clauseParents } = readBlanks(file);
   const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "form";
-  return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), ...(choices.length ? { choices } : {}), ...(withChangesAccepted(file).had ? { trackedChanges: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
+  return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), ...(choices.length ? { choices } : {}), ...(Object.keys(clauseParents).length ? { clauseParents } : {}), ...(withChangesAccepted(file).had ? { trackedChanges: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
 const LINK_KINDS = ["record", "tick", "image", "today", "fixed", "by_hand", "signing", "ignore"];
@@ -321,6 +330,11 @@ export function fillForm(input: FillInput): Filled {
     if (undecided) return { clause, included: true, problem: true, why: `Could not decide (${undecided.rule}): ${undecided.missing.map((m) => `"${m}"`).join(", ")} is empty or not a number in the record. Kept in so it is seen; check it.` };
     return { clause, included: false, why: `Rule not met: ${rules.map((r) => r.describedAs).join("; ")}`, problem: false };
   });
+  // A clause inside a clause that is out goes with it, whatever its own rule says.
+  for (const row of clauseRows) {
+    const gone = (form.clauseParents?.[row.clause] ?? []).find((parent) => !clauseRows.find((c) => c.clause === parent)?.included);
+    if (gone && row.included) Object.assign(row, { included: false, problem: false, why: `Left out with the clause "${gone}" around it.` });
+  }
   const include = clauseRows.filter((c) => c.included).map((c) => c.clause);
   const notes = form.rules.filter((r) => !form.clauses.includes(r.clauseId.toLowerCase())).map((r) => `A rule names the clause "${r.clauseId}", which this form does not have.`);
 
@@ -338,7 +352,8 @@ export function fillForm(input: FillInput): Filled {
   const rows: ReportRow[] = form.blanks.map((b) => {
     const base = { blank: b.id, label: b.label, line: b.line };
     const link = form.map[b.id];
-    if (b.clause && !include.includes(b.clause)) return { ...base, state: "left_out", value: null, source: `The clause "${b.clause}" was left out.`, problem: false };
+    const out = (b.clauses ?? (b.clause ? [b.clause] : [])).find((c) => !include.includes(c));
+    if (out) return { ...base, state: "left_out", value: null, source: `The clause "${out}" was left out.`, problem: false };
     if (!link) return { ...base, state: "not_linked", value: null, source: "No link in the map.", problem: true };
     if (link.fill === "by_hand") return { ...base, state: "left", value: null, source: "Left to be written in by hand.", problem: false };
     if (link.fill === "signing") return { ...base, state: "left", value: null, source: "Left empty for signing.", problem: false };

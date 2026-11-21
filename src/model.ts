@@ -27,6 +27,8 @@ export type Blank = {
   ambiguous?: boolean;
   /** The optional clause this blank sits inside, when it sits inside one. */
   clause?: string;
+  /** Every clause around it, outermost first, when it sits in a clause inside a clause. */
+  clauses?: string[];
 };
 
 /** How one blank is filled. */
@@ -67,6 +69,8 @@ export type Form = {
   choices?: string[];
   /** The uploaded file carried tracked changes; they are accepted whenever it is read or filled, and every report says so. */
   trackedChanges?: boolean;
+  /** For a clause inside another: the clauses around it, outermost first. */
+  clauseParents?: Record<string, string[]>;
   map: FieldMap;
   rules: ClauseRule[];
   /** Who proposed the map last: "stand-in" or the model id. Null when set by hand. */
