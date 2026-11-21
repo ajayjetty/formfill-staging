@@ -88,8 +88,24 @@ function blanksOfText(text: string, clauseAt: (pos: number) => string | undefine
   });
 }
 
+/**
+ * Lines that offer a choice to be struck out by hand: words with a spaced slash between them
+ * ("Mr / Mrs / Ms", "Yes / No", "I am / am not a member"). Found by how the line is written; numbers
+ * alone ("01 / 02") and an unspaced slash ("and/or") are not a choice. Each is the whole line, shortened.
+ */
+export function choicesIn(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\s+/g, " ").trim();
+    if (!/(?<![\w/])[A-Za-z][\w.'-]* \/ [A-Za-z][\w.'-]*(?![\w/])/.test(line)) continue;
+    const shown = line.length > 80 ? `${line.slice(0, 77)}...` : line;
+    if (!out.includes(shown)) out.push(shown);
+  }
+  return out;
+}
+
 /** What a form holds: its blanks in order (the body, then headers and footers), and the optional clauses it declares. Pure; no model. */
-export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; repeats: Repeat[]; text: string } {
+export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; repeats: Repeat[]; choices: string[]; text: string } {
   const whole = formBytes(file);
   const repeats = findRepeats(bodyXml(whole));
   // Blanks inside a repeating part belong to its items, not to the map: the rest of the form is read without them.
@@ -108,7 +124,7 @@ export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; 
     }
   }
   const blanks = [...found, ...inLetterhead.values()].map((b, i): Blank => ({ id: `b${i + 1}`, ...b, label: b.label === "Blank" ? `Blank ${i + 1}` : b.label }));
-  return { blanks, clauses, repeats, text };
+  return { blanks, clauses, repeats, choices: choicesIn(text), text };
 }
 
 /**
@@ -131,9 +147,9 @@ export function checkFile(file: Buffer): { blanks: Blank[]; clauses: string[]; p
 /** A new form on file from an uploaded Word file: read, nothing linked, not confirmed. */
 export function newForm(file: Buffer, name: string, fileName = "form.docx"): Form {
   if (file.subarray(0, 2).toString("latin1") !== "PK") throw new Error("That file is not a Word .docx file. FormFill reads Word forms only (not .doc, not PDF).");
-  const { blanks, clauses, repeats } = readBlanks(file);
+  const { blanks, clauses, repeats, choices } = readBlanks(file);
   const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "form";
-  return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
+  return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), ...(choices.length ? { choices } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
 const LINK_KINDS = ["record", "tick", "image", "today", "fixed", "by_hand", "signing", "ignore"];
@@ -375,6 +391,9 @@ export function fillForm(input: FillInput): Filled {
   const expected = rows.filter((r) => r.state !== "filled" && r.state !== "left_out" && !cleared.has(r.blank)).reduce((n, r) => n + (form.blanks.find((b) => b.id === r.blank)?.where?.length ?? 1), 0);
   if (stillBlankOnPage !== expected) notes.push(`The filled page shows ${stillBlankOnPage} printed blank${stillBlankOnPage === 1 ? "" : "s"}; this report accounts for ${expected}. Read the form.`);
 
-  const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: clauseRows, repeats: (expanded?.done ?? []).map((d) => ({ ...d, source: `${input.recordFrom}, field "${d.list}"` })), notes, stillBlankOnPage });
+  // Looked for on the filled page, so a choice inside a clause that was left out is not asked for. Read from the page as filled, so a line shows with its values in.
+  const choicesStanding = choicesIn(textOf(filledFile));
+  const reminders = (form.choices?.length ? choicesStanding : []).map((c) => `Choose one by hand and strike out the rest, on the line: "${c}".`);
+  const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: clauseRows, repeats: (expanded?.done ?? []).map((d) => ({ ...d, source: `${input.recordFrom}, field "${d.list}"` })), notes, reminders, stillBlankOnPage });
   return { docx: filledFile, report };
 }

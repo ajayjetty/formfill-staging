@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkFile, confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLinks, setRules } from "../src/form.js";
+import { checkFile, choicesIn, confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLinks, setRules } from "../src/form.js";
 import { proposeStandIn } from "../src/propose.js";
 import { formatValue, parseFormat } from "../src/format.js";
 import { readPicture } from "../src/image.js";
@@ -330,4 +330,17 @@ test("a picture is set where its blank stood: the file holds it, the report says
   const lost = fillForm({ form, file, record: { signature: "someone-else.png", stamp: "", name: "Ada" }, recordFrom: "x", pictures: { "ada-signature.png": png } });
   assert.match(textOf(lost.docx), /Signed: _{5,}/, "a picture that was not supplied leaves the blank standing");
   assert.deepEqual(lost.report.rows.slice(0, 2).map((r) => r.state).sort(), ["missing", "not_placed"]);
+});
+
+test("a line that offers a choice is left for hand, and every report says it is still to do", () => {
+  assert.deepEqual(choicesIn("Title: Mr / Mrs / Ms / Dr\nI am / am not a member\nDate 01 / 02 / 2027 and/or later\nPlease answer Yes / No here"), ["Title: Mr / Mrs / Ms / Dr", "I am / am not a member", "Please answer Yes / No here"]);
+  assert.deepEqual(choicesIn("Paid by cheque/cash, 3 / 4 full"), []);
+  const file = docx(p("Title: Mr / Mrs / Ms") + p("Name: ____") + p("[[clause:member]]Member: Yes / No[[/clause]]"));
+  let form = newForm(file, "Choice");
+  assert.deepEqual(form.choices, ["Title: Mr / Mrs / Ms", "Member: Yes / No"]);
+  form = confirmMap(setRules(setLinks(form, { b1: { fill: "record", field: "name" } }).form, [{ clauseId: "member", describedAs: "is a member", when: [{ field: "member", op: "equals", value: "yes" }] }]));
+  const out = fillForm({ form, file, record: { name: "Ada", member: "no" }, recordFrom: "x" });
+  assert.deepEqual(out.report.reminders, ['Choose one by hand and strike out the rest, on the line: "Title: Mr / Mrs / Ms".'], "a choice inside a clause that was left out is not asked for");
+  assert.equal(out.report.problems, 0);
+  assert.match(reportMarkdown(out.report), /## Still to do by hand/);
 });

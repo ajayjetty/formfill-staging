@@ -236,6 +236,7 @@ async function fill(preview) {
       r.clauses.length ? h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, "Optional clause"), h("th", {}, "In the form?"), h("th", {}, "Why"))),
         h("tbody", {}, ...r.clauses.map((c) => h("tr", {}, h("td", {}, c.clause), h("td", {}, h("span", { class: "tag" + (c.problem ? " bad" : "") }, c.included ? "In" : "Out")), h("td", {}, c.why)))))) : null,
       ...(r.repeats || []).map((x) => h("div", { class: x.problem ? "note" : "ok" }, `List "${x.list}": ${x.said}`)),
+      ...(r.reminders || []).map((n) => h("div", { class: "ok" }, n)),
       ...r.notes.map((n) => h("div", { class: "note" }, n)),
       h("p", { class: "small" }, `Blanks still printed on the filled page: ${r.stillBlankOnPage}.`));
   } catch (e) { fail(out)(e); }

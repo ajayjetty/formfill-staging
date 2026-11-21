@@ -51,6 +51,8 @@ export type FillReport = {
   clauses: ClauseRow[];
   repeats: RepeatRow[];
   notes: string[];
+  /** Things left for a person on purpose, such as a choice to strike out. Not problems. */
+  reminders: string[];
   problems: number;
   /** Printed blanks counted on the filled page itself, not from the map. */
   stillBlankOnPage: number;
@@ -105,6 +107,7 @@ export function reportMarkdown(r: FillReport): string {
   ];
   if (r.clauses.length) out.push("", "## Optional clauses", "", "| Clause | In the form? | Why |", "|---|---|---|", ...r.clauses.map((c) => `| ${cell(c.clause)} | ${c.included ? "In" : "Out"}${c.problem ? " (check)" : ""} | ${cell(c.why)} |`));
   if (r.repeats.length) out.push("", "## Repeated parts", "", "| List | What happened | Where it came from |", "|---|---|---|", ...r.repeats.map((x) => `| ${cell(x.list)} | ${cell(x.said)}${x.problem ? " (check)" : ""} | ${cell(x.source)} |`));
+  if (r.reminders.length) out.push("", "## Still to do by hand", "", ...r.reminders.map((n) => `- ${n}`));
   if (r.notes.length) out.push("", "## Notes", "", ...r.notes.map((n) => `- ${n}`));
   return `${out.join("\n")}\n`;
 }

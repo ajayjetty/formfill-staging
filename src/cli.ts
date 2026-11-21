@@ -86,6 +86,7 @@ function show(form: Form): string {
     lines.push("", "Repeating parts (one for each item of a list field):");
     for (const r of form.repeats) lines.push(`  a ${r.kind} for each item of "${r.list}", taking: ${r.fields.join(", ") || "nothing"}`);
   }
+  if (form.choices?.length) lines.push("", "Choices left for hand (FormFill does not strike options out):", ...form.choices.map((c) => `  ${c}`));
   if (form.clauses.length) {
     lines.push("", "Optional clauses:");
     for (const c of form.clauses) {

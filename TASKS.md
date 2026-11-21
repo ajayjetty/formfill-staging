@@ -34,7 +34,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **23.** Repeat a paragraph block for each item of a list field. *Proof:* test.
 - [x] **24.** Place an image (a signature or logo file) into a blank marked for an image. *Proof:* test: the file holds the image part.
 - [x] **25.** Tick-box blanks: `[ ]` beside words becomes `[x]` by rule. *Proof:* test on an application with five boxes.
-- [ ] **26.** Choose-one blanks ("Mr / Mrs / Ms" style, strike the others) left for hand with a clear report line. *Proof:* test.
+- [x] **26.** Choose-one blanks ("Mr / Mrs / Ms" style, strike the others) left for hand with a clear report line. *Proof:* test.
 - [ ] **27.** Read blanks inside text boxes and shapes. *Proof:* test.
 - [ ] **28.** Read blanks in footnotes and endnotes. *Proof:* test.
 - [ ] **29.** Handle Word content controls (structured document tags) as blanks. *Proof:* test on a form with three content controls.
