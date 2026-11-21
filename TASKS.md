@@ -25,7 +25,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **17.** Add a GitHub Actions workflow file: typecheck, tests, scan, on Node 22 and 24 (runs when the repo has Actions). *Proof:* workflow file passes `actionlint` or a dry read.
 - [x] **18.** Add `npm pack` check: the packed files install and `formfill help` runs. *Proof:* test script passes.
 - [ ] **19.** OWNER: hand test with `MANUAL_TEST.md`, including one of your own forms saved by Word and one by Google Docs, each with a table, and write findings into `KNOWN_ISSUES.md`. *Proof:* owner's yes.
-- [ ] **20.** Tag v0.1.0 in the private repo and write `CHANGELOG.md`. *Proof:* tag exists; changelog lists what is proven and what is not.
+- [ ] **20.** BLOCKED on task 19: tag v0.1.0 in the private repo (`CHANGELOG.md` is written). *Proof:* tag exists; changelog lists what is proven and what is not.
 
 ## January 2027: Word forms, deeper
 

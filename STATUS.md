@@ -36,8 +36,8 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 ## Tasks
 
 - Ticked: 14 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16, 17, 18).
-- Waiting on the owner (or blocked behind an owner task) before this point: 10, 11, 12, 13, 19.
-- Next task for a build session: 20. Tag v0.1.0 in the private repo and write `CHANGELOG.md`.
+- Waiting on the owner (or blocked behind an owner task) before this point: 10, 11, 12, 13, 19, 20.
+- Next task for a build session: 21. Format values by rule on the link: date style, money, number, upper or lower case.
 
 ## Rules for whoever continues
 
