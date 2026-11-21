@@ -166,6 +166,8 @@ function render() {
       };
       for (const el of [fieldSel, opSel, val]) el.addEventListener("change", save);
       box.append(h("div", { class: "row", style: "margin:6px 0" }, h("strong", {}, c), fieldSel, opSel, val));
+      const covers = (S.clauseTexts || {})[c];
+      if (covers) box.append(h("details", { style: "margin:0 0 10px" }, h("summary", { class: "small" }, "What this clause covers"), h("div", { class: "line", style: "white-space:pre-wrap; padding:6px 0 0 14px; font-family: ui-monospace, Menlo, monospace; font-size:12px; color: var(--soft)" }, covers)));
     }
   }
   $("mapProblems").replaceChildren(...S.problems.map((p) => h("div", { class: "note" }, p)));
@@ -181,7 +183,7 @@ async function choose(id) {
   S.notes = []; $("result").replaceChildren();
   if (!id) { S.form = null; return render(); }
   const d = await api("GET", "/api/forms/" + encodeURIComponent(id));
-  S.form = d.form; S.problems = d.problems; render();
+  S.form = d.form; S.problems = d.problems; S.clauseTexts = d.clauseTexts || {}; render();
 }
 async function saveMap(links, rules) {
   const d = await api("PUT", `/api/forms/${encodeURIComponent(S.form.id)}/map`, { links, ...(rules ? { rules } : {}), records: S.records });

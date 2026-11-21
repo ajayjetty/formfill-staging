@@ -31,6 +31,9 @@ test("the web screen's whole path: upload, propose, correct, confirm, fill, down
   const up = await call("POST", "/api/forms?fileName=loan-agreement.docx", loanAgreement());
   assert.equal(up.status, 200);
   const id = up.data.id as string;
+  const shown = await call("GET", `/api/forms/${id}`);
+  assert.match(shown.data.clauseTexts.late_fee, /^Late return\. If the item comes back after the term ends, the Borrower pays \[ +\] for each day it is late\.$/);
+  assert.match(shown.data.clauseTexts.power_tool_safety, /^Powered equipment\./);
   const proposed = await call("POST", `/api/forms/${id}/propose`, { records });
   assert.equal(proposed.data.problems.length, 1);
   assert.equal((await call("POST", `/api/forms/${id}/fill`, { records, index: 0 })).status, 409, "no fill before the yes");

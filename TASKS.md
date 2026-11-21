@@ -43,7 +43,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **32.** Accept tracked changes before reading, and say so in the report. *Proof:* test.
 - [x] **33.** Clause rules: `any of` groups and `contains` on list fields. *Proof:* tests.
 - [x] **34.** Nested optional clauses. *Proof:* test.
-- [ ] **35.** Clause preview on the web screen: show which paragraphs each clause covers. *Proof:* hand check plus a server test.
+- [x] **35.** Clause preview on the web screen: show which paragraphs each clause covers. *Proof:* hand check plus a server test.
 - [x] **36.** Refuse a `.doc`, `.rtf` or `.odt` upload with advice on saving as `.docx`. *Proof:* tests.
 - [ ] **37.** Research task: check Word mail merge, content controls and Google Docs merge add-ons; update `docs/STATE-OF-THE-ART.md` section 8. *Proof:* file updated with links.
 - [ ] **38.** Blog draft: "Your Word file is the template" at `docs/blog/`. *Proof:* file exists.

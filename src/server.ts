@@ -11,7 +11,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
-import { confirmMap, fillForm, mapProblems, setLinks, setRules } from "./form.js";
+import { clauseTexts, confirmMap, fillForm, mapProblems, setLinks, setRules } from "./form.js";
 import type { ClauseRule } from "./clauses.js";
 import type { RecordSet } from "./model.js";
 import { docxPdfEngine, docxToPdf } from "./pdf.js";
@@ -97,7 +97,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
     let form;
     try { form = await store.get(id); } catch { throw new HttpError(404, "There is no such form on file."); }
 
-    if (parts.length === 3 && method === "GET") return send(200, { form, problems: mapProblems(form) });
+    if (parts.length === 3 && method === "GET") return send(200, { form, problems: mapProblems(form), clauseTexts: form.clauses.length ? clauseTexts(await store.file(id)) : {} });
     if (parts.length === 3 && method === "DELETE") { await store.remove(id); return send(200, { ok: true }); }
 
     if (parts[3] === "propose" && method === "POST") {

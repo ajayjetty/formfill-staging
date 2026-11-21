@@ -176,6 +176,19 @@ export function notADocx(file: Buffer): string | null {
   return `That file is not a Word .docx file. ${only}`;
 }
 
+/** The words each optional clause covers, as the form prints them, for showing beside its rule. A clause inside it is shown in place. */
+export function clauseTexts(file: Buffer): Record<string, string> {
+  const text = textOf(prepared(file));
+  const out: Record<string, string> = {};
+  const open: Array<{ id: string; from: number }> = [];
+  for (const m of text.matchAll(MARKER)) {
+    if (m[1]) { open.push({ id: m[1].toLowerCase(), from: m.index! + m[0].length }); continue; }
+    const o = open.pop();
+    if (o) out[o.id] = text.slice(o.from, m.index!).replace(MARKER, "").split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+  }
+  return out;
+}
+
 /** A new form on file from an uploaded Word file: read, nothing linked, not confirmed. */
 export function newForm(file: Buffer, name: string, fileName = "form.docx"): Form {
   const why = notADocx(file);
