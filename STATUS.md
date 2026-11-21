@@ -36,9 +36,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 31 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36).
+- Ticked: 35 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40).
 - Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20, 27.
-- Next task for a build session: 37. Research task: check Word mail merge, content controls and Google Docs merge add-ons; update `docs/STATE-OF-THE-ART.md` section 8.
+- Next task for a build session: 41. Read an AcroForm PDF: list every field with its name, kind, page and the words printed beside it.
 
 ## Rules for whoever continues
 

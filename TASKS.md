@@ -45,13 +45,13 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **34.** Nested optional clauses. *Proof:* test.
 - [x] **35.** Clause preview on the web screen: show which paragraphs each clause covers. *Proof:* hand check plus a server test.
 - [x] **36.** Refuse a `.doc`, `.rtf` or `.odt` upload with advice on saving as `.docx`. *Proof:* tests.
-- [ ] **37.** Research task: check Word mail merge, content controls and Google Docs merge add-ons; update `docs/STATE-OF-THE-ART.md` section 8. *Proof:* file updated with links.
-- [ ] **38.** Blog draft: "Your Word file is the template" at `docs/blog/`. *Proof:* file exists.
+- [x] **37.** Research task: check Word mail merge, content controls and Google Docs merge add-ons; update `docs/STATE-OF-THE-ART.md` section 8. *Proof:* file updated with links.
+- [x] **38.** Blog draft: "Your Word file is the template" at `docs/blog/`. *Proof:* file exists.
 
 ## February 2027: PDF forms with fields
 
-- [ ] **39.** Research task: verify the licences of pdf-lib, pypdf, PDFBox and pdfcpu at their repositories; record in the state-of-the-art file. *Proof:* file updated with links.
-- [ ] **40.** Choose the PDF library and write the decision in `docs/DECISIONS.md`. *Proof:* decision recorded with reasons.
+- [x] **39.** Research task: verify the licences of pdf-lib, pypdf, PDFBox and pdfcpu at their repositories; record in the state-of-the-art file. *Proof:* file updated with links.
+- [x] **40.** Choose the PDF library and write the decision in `docs/DECISIONS.md`. *Proof:* decision recorded with reasons.
 - [ ] **41.** Read an AcroForm PDF: list every field with its name, kind, page and the words printed beside it. *Proof:* test on a made-up three-page form.
 - [ ] **42.** Map PDF fields the same way as Word blanks (propose, correct, confirm). *Proof:* test.
 - [ ] **43.** Fill text fields. *Proof:* test: values read back from the saved PDF.

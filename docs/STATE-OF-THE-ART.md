@@ -15,12 +15,24 @@ This was a paced pass (about a dozen searches), not a full survey. Section 8 lis
 
 **What they share:** the template author must first put the tool's own tags into the document. None of the sources found describes finding the blanks of an untouched form from its layout. Whether any of them does is **unknown**; it was not found.
 
+## 1b. What Word and Google Docs do on their own (checked 2026-11-21)
+
+| Tool | What it does | Limits stated by the source | Source |
+|---|---|---|---|
+| Word mail merge | Merge fields are inserted from the Mailings tab and filled from a spreadsheet; the column names must match the field names; preview, then Finish and Merge | All data must be on the first sheet; the first row holds unique field names; one data source only (two sheets need a workaround or an add-in) | [Mail merge using an Excel spreadsheet](https://support.microsoft.com/en-us/word/mail-merge-using-an-excel-spreadsheet), [Insert mail merge fields](https://support.microsoft.com/en-us/office/insert-mail-merge-fields-9a1ab5e3-2d7a-420d-8d7e-7cc26f26acff), [Microsoft Q&A on two sources](https://learn.microsoft.com/en-us/answers/questions/5306963/i-need-to-pull-information-from-2-separate-excel-s) |
+| Word content controls | **Unknown**: the search returned no first-hand page on them | | none |
+| Google Docs API merge | Copy a template with the Drive API, then send one `replaceAllText` per `{{PLACEHOLDER}}` in a `batchUpdate`; data can come from Google Sheets | Google's own guide says plain replacement cannot do lists or tables whose length is not known when the template is made | [Mail merge sample](https://developers.google.com/workspace/docs/api/samples/mail-merge), [Merge text into a document](https://developers.google.com/workspace/docs/api/how-tos/merge) |
+
+What this means for FormFill: both need the author to insert the tool's own fields first, and neither gives a per-value report of source. FormFill reads Word's merge fields, text form fields and content controls as blanks (built 2026-11-21, on markup made to the specification), so a form already set up for mail merge can be used as it is. Repeating rows, which Google's guide calls out as not possible with plain replacement, are built in FormFill.
+
 ## 2. PDF forms (open source and paid)
 
 | Library | What it does | Limits stated by the source | Source |
 |---|---|---|---|
-| pdf-lib (JavaScript) | Reads and fills AcroForm fields: `form.getTextField(name).setText(...)` | Does not create, change or read XFA fields. Licence: **unknown** from this pass (check the repo) | [PDFForm docs](https://pdf-lib.js.org/docs/api/classes/pdfform) |
-| pypdf (Python) | `PdfWriter.update_page_form_field_values(page, {name: value})`, with a `flatten` option | A `None` value can break writing, per a user report. Licence: **unknown** from this pass | [forms guide](https://pypdf.readthedocs.io/en/latest/user/forms.html) |
+| pdf-lib (JavaScript) | Reads and fills AcroForm fields: `form.getTextField(name).setText(...)` | Does not create, change or read XFA fields. Licence: MIT per its npm listing (checked 2026-11-21; last published 2022). A fork, `@cantoo/pdf-lib`, is MIT and was published in 2026 | [PDFForm docs](https://pdf-lib.js.org/docs/api/classes/pdfform) |
+| pypdf (Python) | `PdfWriter.update_page_form_field_values(page, {name: value})`, with a `flatten` option | A `None` value can break writing, per a user report. Licence: BSD 3-Clause per a directory listing ([LinuxLinks](https://www.linuxlinks.com/pypdf-read-manipulate-and-write-pdf-files/)), not checked at the repository | [forms guide](https://pypdf.readthedocs.io/en/latest/user/forms.html) |
+| Apache PDFBox (Java) | A PDF library that includes form filling | Licence: Apache 2.0 ([LinuxLinks](https://www.linuxlinks.com/apache-pdfbox-library-pdf-documents/)). Form API not read in this pass | [project references](https://apache.googlesource.com/pdfbox-docs/+/asf-site/content/references.html?autodive=0) |
+| pdfcpu (Go) | **Unknown**: neither its licence nor its form support was confirmed | | none |
 | acroform (Rust) | Lists, reads and updates AcroForm fields | Calls itself experimental; XFA is a stated non-goal; does not generate appearances | [README](https://docs.rs/crate/acroform/0.0.8/source/README.md) |
 | plusforta/pdf-forms (PHP) | Fills AcroForm fields, can flatten | No XFA mention | [Packagist](https://packagist.org/packages/plusforta/pdf-forms) |
 | xfa.js | Parses and renders XFA forms in the browser | Rendering, not a full filler; early | [author's post](https://dev.to/danuxbe/i-built-xfajs-the-first-open-source-xfa-forms-renderer-for-the-web-2beb) |
@@ -93,4 +105,4 @@ What others have and FormFill lacks:
 
 ## 8. Not checked in this pass
 
-Licences of pdf-lib, pypdf, Documenso and Skyvern at their repositories. Apache PDFBox, pdfcpu and PDFtk. Password-manager autofill. Healthcare referrals. Customer-service letters. Prices of any paid tool. Microsoft Word's own mail merge and content controls. Google Docs and Workspace merge add-ons. Each is a task in `TASKS.md`.
+Licences of Documenso and Skyvern at their repositories; pypdf's and PDFBox's at theirs (only directory listings were seen). pdfcpu and PDFtk. Word content controls (no first-hand page found). Password-manager autofill. Healthcare referrals. Customer-service letters. Prices of any paid tool. Google Workspace merge add-ons from the marketplace. Each is a task in `TASKS.md`.
