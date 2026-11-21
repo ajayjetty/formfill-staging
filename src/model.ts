@@ -63,8 +63,8 @@ export type Link =
   | { fill: "fixed"; value: string }
   /** Left for a person to write in before it goes. Reported, never counted as a problem. */
   | { fill: "by_hand" }
-  /** Left empty for whoever signs. Reported, never counted as a problem. */
-  | { fill: "signing" }
+  /** Left empty for whoever signs. Reported, never counted as a problem. `signer` names who: "the Borrower", "Ada Example". */
+  | { fill: "signing"; signer?: string }
   /** Not a blank at all (a ruled line, a spacer cell). Left exactly as the form has it; an empty cell stays empty. */
   | { fill: "ignore" };
 

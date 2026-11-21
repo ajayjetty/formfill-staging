@@ -232,6 +232,7 @@ export function asLink(v: unknown): Link | null {
     return { fill: "dateplus", field: o.field.trim(), days, ...(o.style === "long" || o.style === "short" || o.style === "iso" ? { style: o.style } : {}) };
   }
   if (o.fill === "fixed") return typeof o.value === "string" && o.value.trim() ? { fill: "fixed", value: o.value } : null;
+  if (o.fill === "signing") return { fill: "signing", ...(typeof o.signer === "string" && o.signer.trim() ? { signer: o.signer.trim().slice(0, 80) } : {}) };
   return { fill: o.fill } as Link;
 }
 
@@ -386,7 +387,7 @@ export function fillForm(input: FillInput): Filled {
     if (out) return { ...base, state: "left_out", value: null, source: `The clause "${out}" was left out.`, problem: false };
     if (!link) return { ...base, state: "not_linked", value: null, source: "No link in the map.", problem: true };
     if (link.fill === "by_hand") return { ...base, state: "left", value: null, source: "Left to be written in by hand.", problem: false };
-    if (link.fill === "signing") return { ...base, state: "left", value: null, source: "Left empty for signing.", problem: false };
+    if (link.fill === "signing") return { ...base, state: "left", value: null, source: link.signer ? `Left empty for signing by ${link.signer}.` : "Left empty for signing.", problem: false };
     if (link.fill === "image") {
       const named = String(record[link.field] ?? "").trim();
       const from = `${input.recordFrom}, field "${link.field}"`;

@@ -27,6 +27,11 @@ export class Store {
   readonly log: AuditLog;
   /** Who is acting, for the log: a name the caller sets. */
   who = "unknown";
+  /** Say in the log that a filled form was handed on (for signature, by email, to storage), and who approved it. */
+  handed(form: Form, record: string, sent: { how: string; where: string; approvedBy: string }): Promise<void> {
+    return this.note("form.handed", form, `${record}; ${sent.how}; approved by ${sent.approvedBy}`);
+  }
+
   /** Where to send word when a form is filled or a map changes, if anywhere. Set by whoever starts the store. */
   webhook: { url: string; secret?: string } | null = null;
   /** Sends still on their way, so a caller that is about to exit can wait for them. */

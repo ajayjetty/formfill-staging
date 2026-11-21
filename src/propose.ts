@@ -132,8 +132,22 @@ export async function proposeWithAnthropic(form: Pick<Form, "blanks" | "name">, 
   return readProposal(JSON.parse(text), form, fields, opts.model);
 }
 
-/** Propose a map with whichever proposer the settings choose (config.ts). */
-export async function proposeMap(form: Pick<Form, "blanks" | "name">, fields: readonly string[]): Promise<Proposal> {
+/**
+ * A proposer of your own: any model, anywhere, including one running on your own machine. It is given
+ * the instructions, the request (the form's blanks and the field names, as JSON text: never record
+ * values) and the shape of the answer wanted, and returns that answer as an object. Whatever it
+ * returns is checked like any model's answer: unknown blanks and fields are dropped and said.
+ */
+export type Proposer = { name: string; ask(input: { system: string; request: string; schema: unknown }): Promise<unknown> };
+
+/** Propose a map with a proposer of your own. */
+export async function proposeWith(proposer: Proposer, form: Pick<Form, "blanks" | "name">, fields: readonly string[]): Promise<Proposal> {
+  return readProposal(await proposer.ask({ system: SYSTEM, request: proposalRequest(form, fields), schema: SCHEMA }), form, fields, proposer.name);
+}
+
+/** Propose a map with whichever proposer the settings choose (config.ts), or with one of your own. */
+export async function proposeMap(form: Pick<Form, "blanks" | "name">, fields: readonly string[], opts: { proposer?: Proposer } = {}): Promise<Proposal> {
+  if (opts.proposer) return proposeWith(opts.proposer, form, fields);
   const c = config();
   return c.proposer === "anthropic" && c.apiKey ? proposeWithAnthropic(form, fields, { apiKey: c.apiKey, model: c.model }) : proposeStandIn(form, fields);
 }

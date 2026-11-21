@@ -31,7 +31,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill replace <form> <new file>            Swap in a new version of the form's file, keeping the links that still fit
   formfill show <form>                          Show a form's blanks, map, clauses and rules
   formfill propose <form> <records>             Propose which field each blank wants (not yet confirmed)
-  formfill link <form> <blank> <target>         Set one link by hand. Target: a field name, @today, @hand, @sign, @ignore, or =fixed text
+  formfill link <form> <blank> <target>         Set one link by hand. Target: a field name, @today, @hand, @sign (or @sign:Who signs), @ignore, or =fixed text
                                                 With a field, add --as date:long | date:short | date:iso | money:USD | number:2 | upper | lower
                                                 For a tick box: <field> --tick Monthly (ticked when the field is Monthly)
                                                 For a picture: <field> --picture 40 (width in mm); give fill --pictures <folder>
@@ -126,7 +126,7 @@ async function loadOne(file: string | undefined, f: Args["flags"]): Promise<Reco
 
 const placeSaid = (where: string[]): string => (where.some((w) => w.includes("header")) ? "header" : where.some((w) => w.includes("footer")) ? "footer" : where.some((w) => w.includes("footnotes")) ? "footnotes" : "endnotes");
 const linkSaid = (l: Link | undefined): string =>
-  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "join" ? `fields ${l.fields.join(" + ")} joined${l.with !== undefined ? ` with "${l.with}"` : ""}` : l.fill === "sum" ? `the sum of ${l.fields.join(" + ")}${l.currency ? ` in ${l.currency}` : ""}` : l.fill === "dateplus" ? `"${l.field}" plus ${l.days} days` : l.fill === "image" ? `a picture named in "${l.field}", ${l.widthMm ?? 40} mm wide` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : "left for signing";
+  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "join" ? `fields ${l.fields.join(" + ")} joined${l.with !== undefined ? ` with "${l.with}"` : ""}` : l.fill === "sum" ? `the sum of ${l.fields.join(" + ")}${l.currency ? ` in ${l.currency}` : ""}` : l.fill === "dateplus" ? `"${l.field}" plus ${l.days} days` : l.fill === "image" ? `a picture named in "${l.field}", ${l.widthMm ?? 40} mm wide` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : l.fill === "signing" && l.signer ? `left for signing by ${l.signer}` : "left for signing";
 
 function show(form: Form): string {
   const lines = [
@@ -343,7 +343,7 @@ async function main(): Promise<void> {
     const [, blank, ...t] = a._;
     const target = t.join(" ") || (str(a.flags.join) || str(a.flags.sum) ? "@special" : "");
     if (!blank || !target) throw new Error("formfill link <form> <blank> <field | @today | @hand | @sign | @ignore | =fixed text>");
-    const link: Link = target === "@today" ? { fill: "today" } : target === "@hand" ? { fill: "by_hand" } : target === "@sign" ? { fill: "signing" } : target === "@ignore" ? { fill: "ignore" } : target.startsWith("=") ? { fill: "fixed", value: target.slice(1) } : { fill: "record", field: target };
+    const link: Link = target === "@today" ? { fill: "today" } : target === "@hand" ? { fill: "by_hand" } : target === "@sign" || target.startsWith("@sign:") ? { fill: "signing", ...(target.length > 6 ? { signer: target.slice(6).trim() } : {}) } : target === "@ignore" ? { fill: "ignore" } : target.startsWith("=") ? { fill: "fixed", value: target.slice(1) } : { fill: "record", field: target };
     const special: Link | null =
       str(a.flags.join) ? { fill: "join", fields: str(a.flags.join)!.split(",").map((f) => f.trim()).filter(Boolean), ...(typeof a.flags.with === "string" ? { with: a.flags.with } : {}) }
       : str(a.flags.sum) ? { fill: "sum", fields: str(a.flags.sum)!.split(",").map((f) => f.trim()).filter(Boolean), ...(str(a.flags.currency) ? { currency: str(a.flags.currency)! } : {}) }

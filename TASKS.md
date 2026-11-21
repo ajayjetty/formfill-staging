@@ -159,7 +159,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **130.** A REST API with keys for builders. *Proof:* tests and an OpenAPI file.
 - [x] **131.** Webhooks: form filled, map changed. *Proof:* test with a local receiver.
 - [x] **132.** Retention settings: delete filled files after a set time. *Proof:* test.
-- [ ] **133.** Docker image and compose file (not run on the build laptop; proven in CI). *Proof:* CI job.
+- [x] **133.** Docker image and compose file (not run on the build laptop; proven in CI run 44944180556). *Proof:* CI job.
 - [x] **134.** Docs: `docs/DEPLOY.md` and `docs/AUDIT.md`. *Proof:* walk-throughs run.
 - [x] **135.** Threat model in `SECURITY.md` for the multi-user server. *Proof:* reviewed by the owner.
 - [ ] **136.** OWNER: hand test of two accounts and the log. *Proof:* owner's yes.
@@ -168,21 +168,21 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 ## August 2027: hand-offs
 
 - [ ] **138.** Research task: read the DocuSeal and Documenso API docs and licences first-hand. *Proof:* state-of-the-art file updated.
-- [ ] **139.** E-signature hand-off interface: send a filled file with signer details, get a status back. *Proof:* test with a stub signer.
+- [x] **139.** E-signature hand-off interface: send a filled file with signer details, get a status back. *Proof:* test with a stub signer.
 - [ ] **140.** DocuSeal adapter (calls its API; no AGPL code is copied in). *Proof:* test against a recorded exchange.
 - [ ] **141.** Documenso adapter. *Proof:* test against a recorded exchange.
-- [ ] **142.** Signature places in the map: a signing blank can name who signs. *Proof:* test.
-- [ ] **143.** Email hand-off through the builder's own mail function, never sent without a yes. *Proof:* test.
-- [ ] **144.** Save-to hand-offs: a folder, S3-style storage. *Proof:* tests with a local stub.
-- [ ] **145.** A print-ready PDF pack: several filled forms merged in order. *Proof:* test.
+- [x] **142.** Signature places in the map: a signing blank can name who signs. *Proof:* test.
+- [x] **143.** Email hand-off through the builder's own mail function, never sent without a yes. *Proof:* test.
+- [x] **144.** Save-to hand-offs: a folder, S3-style storage. *Proof:* tests with a local stub.
+- [x] **145.** A print-ready PDF pack: several filled forms merged in order. *Proof:* test.
 - [ ] **146.** PDF/A output option where the engine supports it. *Proof:* test or a stated limit.
 - [ ] **147.** Zapier, Make and n8n recipes as docs (calls to the REST API). *Proof:* each recipe tested against the local server.
 - [ ] **148.** A small JavaScript client for the REST API. *Proof:* tests.
 - [ ] **149.** A Python client for the REST API. *Proof:* tests.
-- [ ] **150.** Model choice: allow other model providers for the proposal step behind one interface. *Proof:* test with a stub provider.
-- [ ] **151.** A local-model option for the proposal step, documented. *Proof:* example with a stub.
-- [ ] **152.** Docs: `docs/HANDOFFS.md`. *Proof:* walk-throughs run.
-- [ ] **153.** Blog draft: "From a row to a signed PDF". *Proof:* file exists.
+- [x] **150.** Model choice: allow other model providers for the proposal step behind one interface. *Proof:* test with a stub provider.
+- [x] **151.** A local-model option for the proposal step, documented. *Proof:* example with a stub.
+- [x] **152.** Docs: `docs/HANDOFFS.md`. *Proof:* walk-throughs run.
+- [x] **153.** Blog draft: "From a row to a signed PDF". *Proof:* file exists.
 
 ## September 2027: industry packs, all made-up data
 
