@@ -28,7 +28,7 @@ const service: SigningService = {
 // Show Ben the file and where it is going; when Ben says yes, record it for exactly that.
 const emails = { "the Borrower": "ada@example.com" };
 const yes = approve("Ben", filled.file, destination.signature(service, form, emails));
-const sent = await sendForSignature(service, { form, file: filled.file, fileName: "agreement.pdf", emails, approval: yes });
+const sent = await sendForSignature(service, { form, file: filled.file, fileName: "agreement.pdf", emails, approval: yes, ledger: store.ledger() });
 ```
 
 Refused: with no `approval`, or one made for a different file or different signers; when a signing place has no signer named; when the form has no signing places.
@@ -40,9 +40,9 @@ Adapters for particular services (DocuSeal, Documenso) are planned and not writt
 ```ts
 import { sendByEmail, saveToFolder, saveWith } from "formfill";
 
-await sendByEmail(yourMailFunction, { to: ["ada@example.com"], subject: "Your agreement", text: "Attached.", file, fileName, report, approval: approve("Ben", file, destination.email(["ada@example.com"])) });
-await saveToFolder("/shared/agreements", { file, fileName, report, approval: approve("Ben", file, destination.folder("/shared/agreements", fileName)) });
-await saveWith(yourStoragePut, { file, fileName, approval: approve("Ben", file, destination.storage(fileName)) });
+await sendByEmail(yourMailFunction, { to: ["ada@example.com"], subject: "Your agreement", text: "Attached.", file, fileName, report, approval: approve("Ben", file, destination.email(["ada@example.com"])), ledger });
+await saveToFolder("/shared/agreements", { file, fileName, report, approval: approve("Ben", file, destination.folder("/shared/agreements", fileName)), ledger });
+await saveWith(yourStoragePut, { file, fileName, approval: approve("Ben", file, destination.storage(fileName)), ledger });
 ```
 
 A file name can never climb out of the folder it is saved to. The log records that a form was emailed and who approved it, not who it was sent to.
@@ -81,6 +81,6 @@ A yes is made with `approve(who, file, destination)` at the moment a person says
 - a yes for one destination does not release a different one, or the same one with a recipient added;
 - a bare name is not a yes: there is no way to pass one.
 
-Pass `ledger: store.ledger()` and the same file cannot go to the same place twice. A second send is refused unless a person approves again and the call says `again: true`. The ledger is the log itself: each hand-off written with `store.handed(...)` carries its own key.
+Every hand-off also needs a `ledger`, so the same file cannot go to the same place twice: `store.ledger()`, or `memoryLedger()` in a script that runs once. A second send is refused unless a person approves again and the call says `again: true`. The ledger is the log itself: each hand-off written with `store.handed(...)` carries its own key.
 
 One thing leaves without a yes of its own: a webhook, if the operator has set one up, is told each time a form is filled or a map changes. It carries the log line and never a record's values. Setting the webhook's address is the operator's standing yes.

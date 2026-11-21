@@ -55,6 +55,12 @@ export class AlreadySent extends Error {
 
 type Gate = { approval?: Approval; ledger?: Ledger; again?: boolean };
 
+/** A ledger that lasts as long as the program runs. For a script that sends once; a server should use `store.ledger()`, which is the log. */
+export function memoryLedger(): Ledger {
+  const seen = new Set<string>();
+  return { has: (key) => seen.has(key), add: (key) => { seen.add(key); } };
+}
+
 /**
  * The gate every hand-off passes: a person's yes, for this exact file and this exact destination, and
  * not sent before. The only yes it takes is an `approval` made with `approve`, which is checked against
@@ -68,8 +74,10 @@ async function gate(input: Gate, what: string, file: Buffer, to: string, how: st
   const by = input.approval.by.trim();
   if (!by) throw new NotApproved(what);
   const key = createHash("sha256").update(`${how}\n${fileHash}\n${to}`).digest("hex").slice(0, 24);
-  if (input.ledger && !input.again && (await input.ledger.has(key))) throw new AlreadySent(what, to);
-  return { by, key, record: async () => { await input.ledger?.add(key); } };
+  const ledger = input.ledger;
+  if (!ledger) throw new Error(`${what} needs a ledger, so the same file cannot go to the same place twice. Pass store.ledger(), or memoryLedger() in a script that runs once.`);
+  if (!input.again && (await ledger.has(key))) throw new AlreadySent(what, to);
+  return { by, key, record: async () => { await ledger.add(key); } };
 }
 
 /** Who signs a form, from its map: each signing place names its signer, and places with the same signer are one person's. */

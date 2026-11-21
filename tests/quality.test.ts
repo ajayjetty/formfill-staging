@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fill } from "../src/any.js";
 import { confirmMap, newForm, setLinks } from "../src/form.js";
-import { AlreadySent, approve, NotApproved, saveToFolder, sendByEmail } from "../src/handoff.js";
+import { AlreadySent, approve, memoryLedger, NotApproved, saveToFolder, sendByEmail } from "../src/handoff.js";
 import { proposeWith } from "../src/propose.js";
 import { startServer } from "../src/server.js";
 import { SETTINGS } from "../src/config.js";
@@ -122,14 +122,14 @@ test("F4: a yes is for one file going to one place. It does not release another 
   const sent: string[][] = [];
   const mail = async (m: { to: string[] }) => { sent.push(m.to); };
   const yes = approve("Ben", fileA, "ada@example.com");
-  await assert.rejects(sendByEmail(mail, { to: ["ada@example.com"], subject: "s", text: "t", file: fileB, fileName: "b.docx", approval: yes }), /the yes on record was for a different file/);
-  await assert.rejects(sendByEmail(mail, { to: ["someone-else@example.com"], subject: "s", text: "t", file: fileA, fileName: "a.docx", approval: yes }), /for a different destination/);
-  await assert.rejects(sendByEmail(mail, { to: ["ada@example.com", "extra@example.com"], subject: "s", text: "t", file: fileA, fileName: "a.docx", approval: yes }), /for a different destination/);
+  await assert.rejects(sendByEmail(mail, { to: ["ada@example.com"], subject: "s", text: "t", file: fileB, fileName: "b.docx", ledger: memoryLedger(), approval: yes }), /the yes on record was for a different file/);
+  await assert.rejects(sendByEmail(mail, { to: ["someone-else@example.com"], subject: "s", text: "t", file: fileA, fileName: "a.docx", ledger: memoryLedger(), approval: yes }), /for a different destination/);
+  await assert.rejects(sendByEmail(mail, { to: ["ada@example.com", "extra@example.com"], subject: "s", text: "t", file: fileA, fileName: "a.docx", ledger: memoryLedger(), approval: yes }), /for a different destination/);
   assert.deepEqual(sent, [], "nothing was sent on a yes that did not match");
-  await sendByEmail(mail, { to: ["ada@example.com"], subject: "s", text: "t", file: fileA, fileName: "a.docx", approval: yes });
+  await sendByEmail(mail, { to: ["ada@example.com"], subject: "s", text: "t", file: fileA, fileName: "a.docx", ledger: memoryLedger(), approval: yes });
   assert.deepEqual(sent, [["ada@example.com"]]);
   assert.throws(() => approve("  ", fileA, "x"), NotApproved);
-  await assert.rejects(saveToFolder(dir, { file: fileA, fileName: "a.docx", approval: approve("Ben", fileA, join(dir, "elsewhere", "a.docx")) }), /different destination/);
+  await assert.rejects(saveToFolder(dir, { file: fileA, fileName: "a.docx", ledger: memoryLedger(), approval: approve("Ben", fileA, join(dir, "elsewhere", "a.docx")) }), /different destination/);
 });
 
 test("F5: the same file cannot go to the same place twice, unless a person says again", async () => {
@@ -145,7 +145,7 @@ test("F5: the same file cannot go to the same place twice, unless a person says 
   await assert.rejects(sendByEmail(mail, args), AlreadySent);
   assert.equal(count, 1, "the second send did not happen");
   await assert.rejects(sendByEmail(mail, { ...args, to: ["ben@example.com"] }), NotApproved, "the yes for Ada does not send to Ben");
-  await sendByEmail(mail, { ...args, to: ["ben@example.com"], approval: approve("Ben", file, "ben@example.com") });
+  await sendByEmail(mail, { ...args, to: ["ben@example.com"], ledger: memoryLedger(), approval: approve("Ben", file, "ben@example.com") });
   assert.equal(count, 2, "a different recipient is a different hand-off");
   await sendByEmail(mail, { ...args, again: true });
   assert.equal(count, 3, "sent again only because a person said again");

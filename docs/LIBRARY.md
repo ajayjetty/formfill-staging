@@ -258,6 +258,8 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 | `mergePdfs` | function | Several filled PDFs as one, in the order given. |
 | `signersOf` | function | Who signs a form, from its map. |
 | `approve` | function | Record a person's yes for one file going to one place. |
+| `destination` | value | The words that name where a hand-off goes. |
+| `memoryLedger` | function | A ledger that lasts as long as the program runs. |
 | `NotApproved` | class | Thrown when a hand-off is asked for without a person's approval. |
 | `AlreadySent` | class | Thrown when the same file has already gone to the same place. |
 | `Approval` | type | A person's yes to one hand-off. |
