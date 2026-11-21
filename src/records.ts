@@ -188,6 +188,66 @@ export function jsonWithValues(value: unknown, index: number, values: Record<str
   return { value: copy, written, kept };
 }
 
+/**
+ * Records from two sources joined on a shared key: a people list and an orders list, say. Each record
+ * of the first takes the fields of the one record of the second that has the same key. The first
+ * source's own fields always win. A record with no match, or with several, takes nothing from the
+ * second and is named in `unmatched`, so a wrong join is seen and never guessed.
+ */
+export function joinRecordSets(a: RecordSet, b: RecordSet, key: string): RecordSet & { unmatched: string[] } {
+  if (!a.fields.includes(key) || !b.fields.includes(key)) throw new Error(`Both sources need the field "${key}" to be joined on it.`);
+  const byKey = new Map<string, RecordRow[]>();
+  for (const r of b.records) { const k = String(r[key] ?? "").trim(); if (k) byKey.set(k, [...(byKey.get(k) ?? []), r]); }
+  const unmatched: string[] = [];
+  const records = a.records.map((r, i) => {
+    const hits = byKey.get(String(r[key] ?? "").trim()) ?? [];
+    if (hits.length !== 1) { unmatched.push(`${a.where(i)}: ${hits.length ? `${hits.length} records` : "no record"} in ${b.source} with ${key} "${String(r[key] ?? "")}"`); return { ...r }; }
+    return { ...hits[0], ...r };
+  });
+  return { source: `${a.source} with ${b.source} (joined on ${key})`, fields: Array.from(new Set([...a.fields, ...b.fields])), records, where: a.where, unmatched };
+}
+
+/**
+ * Records from an Excel workbook (.xlsx): the first sheet, or the one named. The first row is the
+ * field names. Cells are read as Excel stores them: text as text, numbers as numbers. A cell that
+ * Excel SHOWS as a date is stored as a day count, and is read as that number; keep dates as text in
+ * the sheet, or use a CSV, when a form needs them.
+ */
+export async function fromXlsxFile(path: string, opts: { sheet?: string } = {}): Promise<RecordSet> {
+  const { default: PizZip } = await import("pizzip");
+  const zip = new PizZip(await readFile(path));
+  const text = (name: string): string => zip.file(name)?.asText() ?? "";
+  const un = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  const book = text("xl/workbook.xml");
+  if (!book) throw new Error(`${basename(path)} is not an Excel .xlsx workbook.`);
+  const sheets = Array.from(book.matchAll(/<sheet\b[^>]*\bname="([^"]*)"[^>]*\br:id="([^"]*)"/g), (m) => ({ name: un(m[1]), rid: m[2] }));
+  const want = opts.sheet ? sheets.find((s) => s.name === opts.sheet) : sheets[0];
+  if (!want) throw new Error(opts.sheet ? `${basename(path)} has no sheet "${opts.sheet}". It has: ${sheets.map((s) => s.name).join(", ")}.` : `${basename(path)} has no sheets.`);
+  const target = new RegExp(`<Relationship\\b[^>]*\\bId="${want.rid}"[^>]*\\bTarget="([^"]*)"|<Relationship\\b[^>]*\\bTarget="([^"]*)"[^>]*\\bId="${want.rid}"`).exec(text("xl/_rels/workbook.xml.rels"));
+  const sheetXml = text(`xl/${(target?.[1] ?? target?.[2] ?? "worksheets/sheet1.xml").replace(/^\/?xl\//, "").replace(/^\//, "")}`);
+  const shared = Array.from(text("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g), (m) => un(Array.from(m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g), (t) => t[1]).join("")));
+  const col = (ref: string): number => ref.replace(/\d+/g, "").split("").reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  const rows: string[][] = [];
+  for (const r of sheetXml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+    const row: string[] = [];
+    for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const ref = /\br="([A-Z]+)\d+"/.exec(c[1])?.[1];
+      const type = /\bt="([^"]*)"/.exec(c[1])?.[1];
+      const v = /<v>([\s\S]*?)<\/v>/.exec(c[2] ?? "")?.[1] ?? "";
+      const value = type === "s" ? shared[Number(v)] ?? "" : type === "inlineStr" ? un(Array.from((c[2] ?? "").matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g), (t) => t[1]).join("")) : type === "b" ? (v === "1" ? "yes" : "no") : un(v);
+      row[ref ? col(ref) : row.length] = value;
+    }
+    rows.push(Array.from(row, (x) => x ?? ""));
+  }
+  const filled = rows.filter((r) => r.some((x) => x.trim()));
+  if (!filled.length) throw new Error(`The sheet "${want.name}" of ${basename(path)} is empty.`);
+  const names = filled[0].map((h) => h.trim());
+  const dup = names.find((n, i) => n && names.indexOf(n) !== i);
+  if (dup) throw new Error(`${basename(path)}: the column name "${dup}" is used twice.`);
+  const records = filled.slice(1).map((r) => Object.fromEntries(names.map((n, i) => [n, (r[i] ?? "").trim()]).filter(([n]) => n)));
+  return { source: `${basename(path)}, sheet ${want.name}`, fields: names.filter(Boolean), records, where: (i) => `row ${i + 2}` };
+}
+
 /** The one record a fill is for: by position (0 is the first), or by a field's value. */
 export function pickRecord(set: RecordSet, pick: number | { field: string; equals: string }): { record: RecordRow; index: number } {
   if (typeof pick === "number") {

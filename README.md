@@ -172,6 +172,8 @@ The record's `items` field holds the list (a JSON source gives it as it is; in a
 | SQLite | `fromSqlite(file, sql, { key })` | `--sqlite file.db --sql "select ..." --key id` |
 | Any other database | `fromQuery(() => yourDriver.query(...), { source, key })` | library only |
 
+Excel sheets, two sources joined on a key, batches with a summary, and typing in what a record lacks are covered in [docs/RECORDS.md](docs/RECORDS.md).
+
 Every source says where each record sits ("row 3", "id 41"), and the report repeats it beside every value.
 
 ## As a library

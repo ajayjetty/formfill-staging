@@ -133,18 +133,18 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **107.** Values a person typed are marked as typed by them in the report, with the time. *Proof:* test.
 - [x] **108.** Offer to save a typed value back to a CSV or JSON source, never silently. *Proof:* test.
 - [x] **109.** Simple guided questions for a form: one page of the missing values in the form's order. *Proof:* hand check plus server test.
-- [ ] **110.** Batch fill with a summary: how many ready, how many need a look, and why. *Proof:* test on a 50-row made-up CSV.
-- [ ] **111.** One zip of a batch: files, reports and the summary. *Proof:* test.
-- [ ] **112.** Resume a batch after a stop. *Proof:* test.
-- [ ] **113.** Record filters: fill only the rows that match a rule. *Proof:* test.
+- [x] **110.** Batch fill with a summary: how many ready, how many need a look, and why. *Proof:* test on a 50-row made-up CSV.
+- [x] **111.** One zip of a batch: files, reports and the summary. *Proof:* test.
+- [x] **112.** Resume a batch after a stop. *Proof:* test.
+- [x] **113.** Record filters: fill only the rows that match a rule. *Proof:* test.
 - [x] **114.** Field transforms in the map: join two fields, take part of a field. *Proof:* tests.
 - [x] **115.** Computed values with a stated formula (a total, a date plus days). *Proof:* tests, formula shown in the report.
-- [ ] **116.** A record made from several sources joined on a key. *Proof:* test.
-- [ ] **117.** More sources: Excel sheets. *Proof:* test.
-- [ ] **118.** More sources: Postgres and MySQL through their drivers, as documented examples. *Proof:* example scripts with a stub driver test.
-- [ ] **119.** More sources: a Google Sheet through a builder-supplied fetch, documented. *Proof:* example.
-- [ ] **120.** Docs: `docs/RECORDS.md` covering every source. *Proof:* each example runs.
-- [ ] **121.** Blog draft: "One form, five hundred rows, one page to check". *Proof:* file exists.
+- [x] **116.** A record made from several sources joined on a key. *Proof:* test.
+- [x] **117.** More sources: Excel sheets. *Proof:* test.
+- [x] **118.** More sources: Postgres and MySQL through their drivers, as documented examples. *Proof:* example scripts with a stub driver test.
+- [x] **119.** More sources: a Google Sheet through a builder-supplied fetch, documented. *Proof:* example.
+- [x] **120.** Docs: `docs/RECORDS.md` covering every source. *Proof:* each example runs.
+- [x] **121.** Blog draft: "One form, five hundred rows, one page to check". *Proof:* file exists.
 
 ## July 2027: audit trail and team use
 

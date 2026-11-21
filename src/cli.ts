@@ -11,7 +11,9 @@ import type { ClauseCondition } from "./clauses.js";
 import type { Form, Link, RecordSet } from "./model.js";
 import { docxPdfEngine, docxToPdf } from "./pdf.js";
 import { proposeMap } from "./propose.js";
-import { csvWithValues, fromApi, fromCsvFile, fromJsonFile, fromSqlite, fromSqliteTable, jsonWithValues, pickRecord } from "./records.js";
+import { csvWithValues, fromApi, fromCsvFile, fromJsonFile, fromSqlite, fromSqliteTable, fromXlsxFile, joinRecordSets, jsonWithValues, pickRecord } from "./records.js";
+import { batchZip, fillBatch, summaryMarkdown } from "./batch.js";
+import { existsSync } from "node:fs";
 import { missingFields } from "./values.js";
 import { reportMarkdown } from "./report.js";
 import { formatSaid, parseFormat } from "./format.js";
@@ -38,6 +40,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill confirm <form> [<records>]           Say yes to the map as shown. Needed once before filling
   formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB] [--pictures folder] [--flatten]
                                                 [--answers file.json | --ask] [--typed-by "Name"] [--save-answers]
+                                                with --all: [--only "field op value"] [--resume] [--zip batch.zip]
                                                 Fill the form. No model is called
   formfill page <address | file.html> [--url address] [--form N] [--add --name "Name"]
                                                 Read the forms on a web page: what can be filled and what never is
@@ -46,7 +49,8 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill web [--port N]                       Open the small web screen on this machine
 
 <records> is one of:
-  file.csv | file.json [--path data.items]
+  file.csv | file.json [--path data.items] | file.xlsx [--sheet Name]
+  any of those with --join-with other.csv --on shared_field
   --sqlite file.db --table name [--key id]
   --sqlite file.db --sql "select ..." [--key id]
   --api https://... [--path data.items] [--auth-env NAME]   (sends "Authorization: Bearer $NAME")
@@ -54,7 +58,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -66,6 +70,14 @@ function parse(argv: string[]): Args {
 }
 const str = (v: string | true | undefined): string | undefined => (typeof v === "string" && v ? v : undefined);
 
+/** "field op value" as typed for --only: plan equals Family, deposit greaterThan 20, phone exists. */
+function parseCondition(text: string): ClauseCondition {
+  const [field, op, ...v] = text.trim().split(/\s+/);
+  const ops = ["equals", "notEquals", "greaterThan", "lessThan", "exists", "missing", "includes"];
+  if (!field || !ops.includes(op)) throw new Error(`--only takes: <field> <op> [value], where op is one of ${ops.join(", ")}.`);
+  return { field, op: op as ClauseCondition["op"], ...(v.length ? { value: v.join(" ") } : {}) };
+}
+
 /** A page's HTML from a saved file, or fetched from its address. A fetch is a plain GET: nothing is sent to the site but the address. */
 async function readPage(file: string | undefined, url: string): Promise<WebPage> {
   if (file) return readWebPage(await readFile(resolve(file), "utf8"), url);
@@ -74,6 +86,16 @@ async function readPage(file: string | undefined, url: string): Promise<WebPage>
 }
 
 async function loadRecords(file: string | undefined, f: Args["flags"]): Promise<RecordSet> {
+  const first = await loadOne(file, f);
+  if (!str(f["join-with"])) return first;
+  if (!str(f.on)) throw new Error("--join-with needs --on <field both sources share>.");
+  const joined = joinRecordSets(first, await loadOne(str(f["join-with"]), {}), str(f.on)!);
+  for (const u of joined.unmatched.slice(0, 5)) console.error(`not joined: ${u}`);
+  if (joined.unmatched.length > 5) console.error(`...and ${joined.unmatched.length - 5} more not joined`);
+  return joined;
+}
+
+async function loadOne(file: string | undefined, f: Args["flags"]): Promise<RecordSet> {
   if (str(f.sqlite)) {
     if (str(f.table)) return fromSqliteTable(resolve(str(f.sqlite)!), str(f.table)!, { key: str(f.key) });
     if (!str(f.sql)) throw new Error("--sqlite needs --table name, or --sql \"select ...\".");
@@ -86,8 +108,9 @@ async function loadRecords(file: string | undefined, f: Args["flags"]): Promise<
   }
   if (!file) throw new Error("Say where the records are: a .csv or .json file, --sqlite, or --api.");
   if (/\.csv$/i.test(file)) return fromCsvFile(resolve(file));
+  if (/\.xlsx$/i.test(file)) return fromXlsxFile(resolve(file), { sheet: str(f.sheet) });
   if (/\.json$/i.test(file)) return fromJsonFile(resolve(file), str(f.path));
-  throw new Error(`Do not know how to read "${file}". Use a .csv or .json file, --sqlite, or --api.`);
+  throw new Error(`Do not know how to read "${file}". Use a .csv, .json or .xlsx file, --sqlite, or --api.`);
 }
 
 const placeSaid = (where: string[]): string => (where.some((w) => w.includes("header")) ? "header" : where.some((w) => w.includes("footer")) ? "footer" : where.some((w) => w.includes("footnotes")) ? "footnotes" : "endnotes");
@@ -326,6 +349,26 @@ async function main(): Promise<void> {
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       for (const m of missingFields(form, set.records[picks[0]])) { const answer = (await rl.question(`${m.label} (field "${m.field}" is empty in ${set.where(picks[0])}): `)).trim(); if (answer) typed = { ...typed, [m.field]: answer }; }
       rl.close();
+    }
+    if (a.flags.all) {
+      // Every record (or those that pass --only), each with its own file and report, and one summary to read.
+      const only = str(a.flags.only) ? [parseCondition(str(a.flags.only)!)] : undefined;
+      const batch = await fillBatch({ form, file, set, only, preview: !!a.flags.preview, pictures, typed, typedBy, dateLocale: str(a.flags["date-locale"]), flatten: !!a.flags.flatten,
+        alreadyDone: a.flags.resume ? (name) => existsSync(join(outDir, `${name}.report.md`)) : undefined });
+      for (const it of batch.items) {
+        await writeFile(join(outDir, `${it.name}.${it.ext}`), it.file);
+        await writeFile(join(outDir, `${it.name}.report.md`), reportMarkdown(it.report));
+        await writeFile(join(outDir, `${it.name}.report.json`), `${JSON.stringify(it.report, null, 2)}\n`);
+        console.log(`${it.where}: ${it.report.headline}`);
+      }
+      const sum = batch.summary;
+      await writeFile(join(outDir, `${form.id}-SUMMARY.md`), summaryMarkdown(sum));
+      if (str(a.flags.zip)) await writeFile(resolve(str(a.flags.zip)!), batchZip(batch.items, sum));
+      console.log(`\n${sum.filled} filled: ${sum.ready} ready, ${sum.needALook} need a look.${sum.filteredOut ? ` ${sum.filteredOut} left out by the filter.` : ""}${sum.alreadyDone ? ` ${sum.alreadyDone} were already done.` : ""}`);
+      for (const r of sum.reasons.slice(0, 8)) console.log(`  ${r.records} x ${r.why}`);
+      console.log(`  ${join(outDir, `${form.id}-SUMMARY.md`)}${str(a.flags.zip) ? `\n  ${resolve(str(a.flags.zip)!)}` : ""}`);
+      if (sum.needALook) process.exitCode = 2;
+      return;
     }
     let problems = 0;
     for (const i of picks) {

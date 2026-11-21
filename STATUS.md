@@ -21,6 +21,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - The web screen shows each PDF page with its blanks outlined; on a PDF with no fields a blank can be added, moved or removed by hand. Server test, and looked at in the browser on 2026-11-21.
 - Forms on websites, reading and planning only: fields read from a page's markup, never-fill rules (passwords, codes, payment, identity, hidden, files), CAPTCHA and sign-in stops, a plan of what would go where with a report. Nothing can type into or submit a page. Proven by tests on a made-up site served locally and a tested walk-through.
 - Typing a web plan into a page (`applyPlanInPage`): text, lists, choose-one groups, tick boxes; it re-checks every never-fill rule and the page's fields at the moment of typing, and has no code to submit, click or press a key. Proven in a simulated page (jsdom) only. A browser extension is written in `extension/` and has NOT been loaded in any browser.
+- Batches: a summary of how many are ready and why the rest are not, a zip, resume, a filter. Missing values can be typed in (marked as typed in the report) and saved back on request. Values worked out from a record: joins, sums, a date plus days. More sources: Excel sheets, two sources joined on a key. All with tests; see `docs/RECORDS.md`.
 - Word extras, each with a test: value formats, repeating rows and blocks, tick boxes, pictures, footnotes, Word's own fields, tracked changes, nested clauses.
 - Record sources: CSV, JSON, API call, SQLite table or query, any database through `fromQuery`. Each has a test.
 - Command and web screen. The screen's whole path was run by hand in a browser at desktop width on 2026-11-20, and again at phone width (375 px, no sideways scroll) on 2026-11-21, from proposal through a value format, the clause preview, confirm and fill.
@@ -42,9 +43,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 103 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 114, 115).
+- Ticked: 113 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121).
 - Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20, 27, 97, 98, 104.
-- Next task for a build session: 110. Batch fill with a summary: how many ready, how many need a look, and why.
+- Next task for a build session: 122. An append-only log: who added a form, who confirmed which map, who filled what, when.
 
 ## Rules for whoever continues
 

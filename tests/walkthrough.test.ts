@@ -83,3 +83,10 @@ test("the command takes typed answers for what a record lacks, and saves them ba
   assert.match(readFileSync(csv, "utf8"), /Efua Testcase,efua@example\.net,555-0199,/);
   assert.match(run(`fill app "${csv}" --row 3`), /Filled 11 blanks/, "the saved value is now the record's own");
 });
+
+for (const [file, expects] of [["records-database", /members table: 2 records[\s\S]*"id 42"/], ["records-google-sheet", /Members sheet: 2 records[\s\S]*"row 2"/]] as const) {
+  test(`docs/RECORDS.md: examples/${file}.ts runs`, { timeout: 60_000 }, () => {
+    assert.match(execFileSync("node", ["--import", "tsx", `examples/${file}.ts`], { encoding: "utf8" }), expects);
+    assert.match(readFileSync("docs/RECORDS.md", "utf8"), new RegExp(`examples/${file}\\.ts`));
+  });
+}
