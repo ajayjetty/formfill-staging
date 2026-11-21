@@ -36,6 +36,9 @@
   .pageSvg rect.blank.hand { stroke-dasharray: 4 2; }
   .pageSvg rect.blank.sel { fill: rgba(154,74,16,.18); stroke:#9a4a10; stroke-width:1.5; }
   a { color: var(--go); }
+  :focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+  .skip { position:absolute; left:8px; top:-40px; background:var(--card); color:var(--ink); padding:8px 12px; border-radius:8px; border:1px solid var(--line); }
+  .skip:focus { top:8px; }
   @media (max-width: 640px) {
     main { padding: 16px 12px 60px; } section { padding: 14px; }
     button, select, input[type=text] { min-height: 44px; }
@@ -49,6 +52,7 @@
 </style>
 </head>
 <body>
+<a class="skip" href="#s1">Skip to the form</a>
 <main>
   <h1>FormFill</h1>
   <p class="lead">Fill your own Word forms from your own records. Each filled form comes with a report of what went where. <span id="state" class="small"></span></p>
@@ -67,7 +71,7 @@
   <section id="s1">
     <h2><span class="step">1</span>Your form</h2>
     <div class="row">
-      <select id="formPick"></select>
+      <select id="formPick" aria-label="The form to work on"></select>
       <label><button type="button" id="uploadBtn">Upload a form (Word .docx or fillable PDF)</button><input type="file" id="formFile" accept=".docx,.pdf" hidden></label>
       <button type="button" id="removeBtn">Remove this form</button>
     </div>
@@ -86,24 +90,24 @@
   <section id="s3" class="off">
     <h2><span class="step">3</span>Which field each blank wants</h2>
     <div class="row"><button type="button" id="proposeBtn">Propose a map</button><span id="mapState" class="tag"></span></div>
-    <div id="mapNotes"></div>
+    <div id="mapNotes" role="status" aria-live="polite"></div>
     <div class="wrap"><table id="mapTable" class="stack"><thead><tr><th>Blank</th><th>On the form</th><th>Filled from</th></tr></thead><tbody></tbody></table></div>
     <div id="pageView"></div>
     <div id="clauseBox"></div>
-    <div id="mapProblems"></div>
+    <div id="mapProblems" role="status" aria-live="polite"></div>
     <div class="row" style="margin-top:12px"><button type="button" class="go" id="confirmBtn">Yes, this map is right</button><span class="small">You confirm once. After that the form is filled with no model call.</span></div>
   </section>
 
   <section id="s4" class="off">
     <h2><span class="step">4</span>Fill</h2>
     <div class="row">
-      <select id="rowPick"></select>
+      <select id="rowPick" aria-label="The record to fill the form from"></select>
       <label class="small"><input type="checkbox" id="wantPdf"> also make a PDF</label>
-      <label class="small">Dates as <select id="dateLocale"><option value="en-US">November 20, 2026</option><option value="en-GB">20 November 2026</option><option value="de-DE">20. November 2026</option><option value="fr-FR">20 novembre 2026</option><option value="es-ES">20 de noviembre de 2026</option></select></label>
+      <label class="small">Dates as <select id="dateLocale" aria-label="How dates are written"><option value="en-US">November 20, 2026</option><option value="en-GB">20 November 2026</option><option value="de-DE">20. November 2026</option><option value="fr-FR">20 novembre 2026</option><option value="es-ES">20 de noviembre de 2026</option></select></label>
       <button type="button" class="go" id="fillBtn">Fill the form</button>
       <button type="button" id="previewBtn">Preview without confirming</button>
     </div>
-    <div id="result"></div>
+    <div id="result" role="status" aria-live="polite"></div>
   </section>
 </main>
 <script>
@@ -142,8 +146,8 @@ function render() {
   const fields = S.recInfo ? S.recInfo.fields : [];
   $("mapTable").tBodies[0].replaceChildren(...f.blanks.map((b) => {
     const link = f.map[b.id];
-    const fixed = h("input", { type: "text", placeholder: "the text to print", value: link && link.fill === "fixed" ? link.value : "", style: link && link.fill === "fixed" ? "" : "display:none", onchange: (e) => saveLink(b.id, { fill: "fixed", value: e.target.value }) });
-    const sel = h("select", { onchange: (e) => {
+    const fixed = h("input", { type: "text", "aria-label": `The text to print in "${b.label}"`, placeholder: "the text to print", value: link && link.fill === "fixed" ? link.value : "", style: link && link.fill === "fixed" ? "" : "display:none", onchange: (e) => saveLink(b.id, { fill: "fixed", value: e.target.value }) });
+    const sel = h("select", { "aria-label": `Where "${b.label}" is filled from`, onchange: (e) => {
       const v = e.target.value;
       if (v === "fixed") { fixed.style.display = ""; fixed.focus(); return; }
       saveLink(b.id, v === "" ? null : v.startsWith("field:") ? { fill: "record", field: v.slice(6), ...(link && link.fill === "record" && link.format ? { format: link.format } : {}) } : { fill: v });
@@ -173,11 +177,11 @@ function render() {
     for (const c of f.clauses) {
       const rule = f.rules.find((r) => r.clauseId === c);
       const cond = rule && rule.when && rule.when[0];
-      const fieldSel = h("select", {}, h("option", { value: "" }, "Always in"), ...fields.map((x) => h("option", { value: x }, "In when " + x)));
+      const fieldSel = h("select", { "aria-label": `When the clause ${c} goes in` }, h("option", { value: "" }, "Always in"), ...fields.map((x) => h("option", { value: x }, "In when " + x)));
       fieldSel.value = cond ? cond.field : "";
-      const opSel = h("select", {}, ...[["exists", "has a value"], ["missing", "is empty"], ["equals", "equals"], ["notEquals", "does not equal"], ["greaterThan", "is more than"], ["lessThan", "is less than"], ["includes", "is a list that includes"]].map(([v, t]) => h("option", { value: v }, t)));
+      const opSel = h("select", { "aria-label": `The test for the clause ${c}` }, ...[["exists", "has a value"], ["missing", "is empty"], ["equals", "equals"], ["notEquals", "does not equal"], ["greaterThan", "is more than"], ["lessThan", "is less than"], ["includes", "is a list that includes"]].map(([v, t]) => h("option", { value: v }, t)));
       opSel.value = cond ? cond.op : "exists";
-      const val = h("input", { type: "text", placeholder: "value", value: cond && cond.value != null ? cond.value : "" });
+      const val = h("input", { type: "text", "aria-label": `The value the clause ${c} is tested against`, placeholder: "value", value: cond && cond.value != null ? cond.value : "" });
       const save = () => {
         const others = f.rules.filter((r) => r.clauseId !== c);
         const needsValue = !["exists", "missing"].includes(opSel.value);
@@ -222,9 +226,10 @@ function renderPages() {
     const el = svg("svg", { class: "pageSvg", viewBox: `0 0 ${pg.width} ${pg.height}`, role: "img", "aria-label": `Page ${pg.page} with ${pg.blanks.length} blanks outlined` });
     for (const w of pg.words) { const t = svg("text", { x: w.x, y: pg.height - w.y, "font-size": w.size }); t.textContent = w.str; el.append(t); }
     for (const b of pg.blanks) {
-      const r = svg("rect", { class: "blank" + (b.byHand ? " hand" : "") + (b.id === S.selBlank ? " sel" : ""), x: b.x, y: pg.height - b.y - b.height, width: b.width, height: b.height, rx: 2 });
+      const r = svg("rect", { tabindex: "0", role: "button", "aria-label": `Blank: ${b.label}`, class: "blank" + (b.byHand ? " hand" : "") + (b.id === S.selBlank ? " sel" : ""), x: b.x, y: pg.height - b.y - b.height, width: b.width, height: b.height, rx: 2 });
       const title = svg("title"); title.textContent = b.label; r.append(title);
       r.addEventListener("click", (e) => { e.stopPropagation(); S.selBlank = b.id; renderPages(); });
+      r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); S.selBlank = b.id; renderPages(); } });
       el.append(r);
     }
     if (S.canEdit) el.addEventListener("click", (e) => {

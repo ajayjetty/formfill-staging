@@ -210,7 +210,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [ ] **172.** Right-to-left forms (Arabic, Hebrew): read and fill. *Proof:* tests.
 - [ ] **173.** CJK forms: read and fill, with the font limits stated. *Proof:* tests.
 - [ ] **174.** Translate the web screen's wording: a strings file and two languages. *Proof:* test: no hard-coded wording left.
-- [ ] **175.** Web screen accessibility pass: keyboard only, screen reader labels, contrast. *Proof:* checklist in docs, automated checks in tests.
+- [x] **175.** Web screen accessibility pass: keyboard only, screen reader labels, contrast. *Proof:* checklist in docs, automated checks in tests.
 - [ ] **176.** Phone-width pass on every screen, including the page view. *Proof:* screenshots in `docs/proof/`.
 - [x] **177.** Speed: a 200-page form and a 10,000-row CSV, measured. *Proof:* numbers recorded in `docs/PERFORMANCE.md` from a real run.
 - [ ] **178.** Stream large CSV files instead of reading them whole. *Proof:* test with a large file.
