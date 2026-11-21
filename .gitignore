@@ -8,3 +8,4 @@ examples/out/
 scratch/
 .claude/
 extension/inpage.js
+tests/.readme-snippet-*.ts

@@ -90,3 +90,40 @@ for (const [file, expects] of [["records-database", /members table: 2 records[\s
     assert.match(readFileSync("docs/RECORDS.md", "utf8"), new RegExp(`examples/${file}\\.ts`));
   });
 }
+
+test("docs/AUDIT.md: the log is written as the page says, the log verifies, and the filled file matches its report", { timeout: 120_000 }, () => {
+  const r = runPage("docs/AUDIT.md");
+  assert.equal(r.ran, 7);
+  assert.match(r.lastOut, /The file is the one this report was made for, unchanged\.[\s\S]*filled from the form now on file as "Welcome letter"[\s\S]*with the map as it stands now/);
+});
+
+test("docs/AUDIT.md: what its log table shows is what the log holds", { timeout: 120_000 }, () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "formfill-audit-"));
+  const run = (args: string) => execFileSync("sh", ["-c", `node --import tsx src/cli.ts ${args}`], { env: { ...process.env, FORMFILL_DATA_DIR: dataDir, FORMFILL_PROPOSER: "standin", ANTHROPIC_API_KEY: "" }, encoding: "utf8" });
+  run(`add examples/forms/welcome-letter.docx --name "Welcome letter" --by Ada`);
+  run("propose welcome-letter examples/records/members.csv --by Ada");
+  run("confirm welcome-letter examples/records/members.csv --by Ben");
+  run(`fill welcome-letter examples/records/members.csv --row 1 --out "${join(dataDir, "o")}" --by Ben`);
+  const log = run("log");
+  assert.match(log, /Ada +form\.added +welcome-letter +\(welcome-letter\.docx, 7 blanks\)/);
+  assert.match(log, /Ada +map\.changed +welcome-letter +\(b1: not linked -> today, b2: not linked -> record full_name, .*; 7 of 7 blanks linked; proposed by stand-in\)/);
+  assert.match(log, /Ben +map\.confirmed +welcome-letter/);
+  assert.match(log, /Ben +form\.filled +welcome-letter +\(members\.csv, row 2; nothing to check; file [0-9a-f]{16}\)/);
+  assert.match(run("log --verify"), /The log is whole: 4 lines/);
+});
+
+test("docs/RECORDS.md: its commands run, and a join names what it could not match", { timeout: 120_000 }, async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "formfill-rec-"));
+  const commands = Array.from(readFileSync("docs/RECORDS.md", "utf8").matchAll(/```bash\nnpm run cli -- (.+)\n```/g), (m) => m[1]);
+  assert.equal(commands.length, 4);
+  const { spawnSync } = await import("node:child_process");
+  let out = "", err = "";
+  for (const c of commands) {
+    const r = spawnSync("sh", ["-c", `node --import tsx src/cli.ts ${c}`], { env: { ...process.env, FORMFILL_DATA_DIR: dataDir, FORMFILL_PROPOSER: "standin", ANTHROPIC_API_KEY: "" }, encoding: "utf8" });
+    assert.ok(r.status === 0 || r.status === 2, `"${c}" failed: ${r.stderr}`);
+    out = r.stdout; err = r.stderr;
+  }
+  assert.match(err, /not joined: row 3: 2 records in visits\.csv with membership_number "M-1002"/);
+  assert.match(err, /not joined: row 4: no record in visits\.csv with membership_number "M-1003"/);
+  assert.match(out, /3 filled: 3 ready/);
+});

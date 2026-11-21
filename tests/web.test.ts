@@ -73,6 +73,14 @@ test("passwords, one-time codes, card details and identity numbers are never pla
   const form = newWebForm(page, "Join");
   assert.deepEqual(form.blanks.map((b) => b.token), ["full_name", "email"], "only two fields can ever be linked");
   assert.equal(setLinks(form, { b3: { fill: "fixed", value: "hunter2" } }).refused.length, 1, "there is no blank to hang a password on");
+  // A password box is refused by what it is, even when nothing in its name or label says so.
+  const quiet = readWebPage('<form><label for="m">Memorable word</label><input id="m" type="password" name="memorable_word"><input name="city"></form>', "https://site.example/x");
+  assert.deepEqual(quiet.forms[0].fields.map((f) => f.never ?? ""), ["a password is never filled", ""]);
+  assert.equal(neverFill({ tag: "input", type: "password", name: "q7", id: "", label: "Answer", autocomplete: "" }, false), "a password is never filled");
+  // And by the browser's own hint, whatever its type or name.
+  assert.equal(neverFill({ tag: "input", type: "text", name: "q8", id: "", label: "Answer", autocomplete: "new-password" }, false), "a password is never filled");
+  assert.equal(neverFill({ tag: "input", type: "text", name: "q9", id: "", label: "Answer", autocomplete: "cc-number" }, false), "payment and bank details are never filled");
+  assert.equal(neverFill({ tag: "input", type: "tel", name: "q10", id: "", label: "Answer", autocomplete: "one-time-code" }, false), "a one-time code is never filled");
   for (const [name, expected] of [["user_pwd", /password/], ["otp", /one-time code/], ["expiry", /payment/], ["iban", /payment/], ["passport_no", /identity/], ["first_name", null]] as const) {
     const why = neverFill({ tag: "input", type: "text", name, id: "", label: "", autocomplete: "" }, false);
     if (expected) assert.match(why ?? "", expected, name); else assert.equal(why, null);

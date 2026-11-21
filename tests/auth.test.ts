@@ -49,7 +49,7 @@ test("with accounts, the web screen needs a sign-in, each role does only its own
     const res = await fetch(`${base}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, password }) });
     const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0];
     return { status: res.status, cookieFlags: res.headers.get("set-cookie") ?? "", call: async (method: string, path: string, body?: unknown) => {
-      const r = await fetch(base + path, { method, headers: { cookie, ...(body && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}) }, body: Buffer.isBuffer(body) ? body : body ? JSON.stringify(body) : undefined });
+      const r = await fetch(base + path, { method, headers: { cookie, ...(body && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}) }, body: Buffer.isBuffer(body) ? new Uint8Array(body) : body ? JSON.stringify(body) : undefined });
       return { status: r.status, data: await r.json().catch(() => ({})) as Record<string, any> };
     } };
   };
@@ -92,7 +92,7 @@ test("the two-person rule: whoever changed a map last cannot be the one to confi
   const session = async (name: string, password: string) => {
     const res = await fetch(`${base}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, password }) });
     const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0];
-    return async (method: string, path: string, body?: unknown) => { const r = await fetch(base + path, { method, headers: { cookie, ...(body && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}) }, body: Buffer.isBuffer(body) ? body : body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => ({})) as Record<string, any> }; };
+    return async (method: string, path: string, body?: unknown) => { const r = await fetch(base + path, { method, headers: { cookie, ...(body && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}) }, body: Buffer.isBuffer(body) ? new Uint8Array(body) : body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => ({})) as Record<string, any> }; };
   };
   try {
     const ada = await session("Ada", pass.a), ben = await session("Ben", pass.b);
@@ -129,7 +129,7 @@ test("a program's key: shown once, kept only as a hash, bound to its roles, and 
   const port = 41885;
   const server = await startServer({ port, store });
   const base = `http://127.0.0.1:${port}`;
-  const call = async (key: string | null, method: string, path: string, body?: unknown) => { const r = await fetch(base + path, { method, headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), ...(body && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}) }, body: Buffer.isBuffer(body) ? body : body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => ({})) as Record<string, any> }; };
+  const call = async (key: string | null, method: string, path: string, body?: unknown) => { const r = await fetch(base + path, { method, headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), ...(body && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}) }, body: Buffer.isBuffer(body) ? new Uint8Array(body) : body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => ({})) as Record<string, any> }; };
   try {
     assert.equal((await call(null, "GET", "/api/forms")).status, 401, "a key existing turns protection on");
     assert.equal((await call("ffk_not-a-real-key-at-all-000000000000000000000", "GET", "/api/forms")).status, 401);

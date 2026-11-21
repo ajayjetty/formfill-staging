@@ -28,9 +28,27 @@ Runnable examples for the last two, with stand-ins so they need no database and 
 
 ## Two sources, joined
 
+The commands on this page run against the example letter (a test runs them). Put it on file first:
+
 ```bash
-npm run cli -- fill welcome-letter people.csv --join-with fees.csv --on membership_number --all
+npm run cli -- add examples/forms/welcome-letter.docx --name "Welcome letter"
 ```
+
+```bash
+npm run cli -- propose welcome-letter examples/records/members.csv
+```
+
+```bash
+npm run cli -- confirm welcome-letter examples/records/members.csv
+```
+
+Then fill it from the members list joined to a second list, `examples/records/visits.csv`, on the membership number:
+
+```bash
+npm run cli -- fill welcome-letter examples/records/members.csv --join-with examples/records/visits.csv --on membership_number --all
+```
+
+In the example, one member has one row in the second list, one has two and one has none. The first is joined; the other two are named as not joined and filled from the first list alone.
 
 Each record of the first source takes the fields of the one record of the second with the same key. The first source's own fields win. A record with no match, or several, takes nothing and is named, so a wrong join is seen. Library: `joinRecordSets(a, b, key)`.
 

@@ -257,7 +257,11 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 | `saveWith` | function | Save through your own storage function (object storage, a document system). |
 | `mergePdfs` | function | Several filled PDFs as one, in the order given. |
 | `signersOf` | function | Who signs a form, from its map. |
+| `approve` | function | Record a person's yes for one file going to one place. |
 | `NotApproved` | class | Thrown when a hand-off is asked for without a person's approval. |
+| `AlreadySent` | class | Thrown when the same file has already gone to the same place. |
+| `Approval` | type | A person's yes to one hand-off. |
+| `Ledger` | type | What was already handed on, so the same file cannot go to the same place twice. |
 | `SigningService` | type | A signing service, as FormFill needs it. |
 | `Signer` | type | A person who signs, and the signing places on the form that are theirs. |
 | `SignatureRequest` | type | A filled file with the people who are to sign it. |

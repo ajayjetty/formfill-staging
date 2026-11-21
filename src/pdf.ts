@@ -13,6 +13,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pdfSettings } from "./config.js";
 
 const CONVERT_TIMEOUT_MS = 90_000;
 
@@ -26,7 +27,7 @@ const KNOWN_SOFFICE = [
 ];
 
 export function sofficePath(): string | null {
-  const set = process.env.SOFFICE_PATH?.trim();
+  const set = pdfSettings().sofficePath;
   if (set) return existsSync(set) ? set : null;
   for (const p of KNOWN_SOFFICE) if (existsSync(p)) return p;
   return null;
@@ -34,7 +35,7 @@ export function sofficePath(): string | null {
 
 /** Which PDF converter a conversion would use right now, or null when none is set up. */
 export function docxPdfEngine(): "gotenberg" | "soffice" | null {
-  if (process.env.GOTENBERG_URL?.trim()) return "gotenberg";
+  if (pdfSettings().gotenbergUrl) return "gotenberg";
   if (sofficePath()) return "soffice";
   return null;
 }
@@ -47,7 +48,7 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 async function viaGotenberg(bytes: Buffer, fileName: string): Promise<Buffer | null> {
-  const base = process.env.GOTENBERG_URL!.replace(/\/+$/, "");
+  const base = pdfSettings().gotenbergUrl!.replace(/\/+$/, "");
   const form = new FormData();
   form.append("files", new Blob([new Uint8Array(bytes)]), fileName);
   const ctrl = new AbortController();
@@ -95,7 +96,8 @@ async function viaSoffice(bytes: Buffer, fileName: string): Promise<Buffer | nul
       console.error(`[docx-pdf] soffice failed: ${e instanceof Error ? e.message : String(e)}`);
       return null;
     } finally {
-      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      // The PDF, if there is one, has already been read. A temp folder that will not go is said, not hidden.
+      await rm(dir, { recursive: true, force: true }).catch((e) => console.error(`[docx-pdf] could not remove the temp folder ${dir}: ${e instanceof Error ? e.message : String(e)}`));
     }
   });
 }
@@ -103,6 +105,6 @@ async function viaSoffice(bytes: Buffer, fileName: string): Promise<Buffer | nul
 /** A PDF of a Word file, made by LibreOffice or a Gotenberg service. Null when neither is set up or the conversion failed. */
 export async function docxToPdf(bytes: Buffer, fileName = "document.docx"): Promise<Buffer | null> {
   if (!bytes?.length) return null;
-  if (process.env.GOTENBERG_URL?.trim()) return viaGotenberg(bytes, fileName);
+  if (pdfSettings().gotenbergUrl) return viaGotenberg(bytes, fileName);
   return viaSoffice(bytes, fileName);
 }

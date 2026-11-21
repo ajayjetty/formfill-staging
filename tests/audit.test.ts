@@ -74,7 +74,7 @@ test("the web server lets the log be read and has no way to change it", async ()
   const server = await startServer({ port, store });
   try {
     const base = `http://127.0.0.1:${port}`;
-    await fetch(`${base}/api/forms?fileName=card.docx`, { method: "POST", body: file });
+    await fetch(`${base}/api/forms?fileName=card.docx`, { method: "POST", body: new Uint8Array(file) });
     const got = await (await fetch(`${base}/api/log`)).json() as { entries: Array<{ who: string; what: string }>; check: { ok: boolean } };
     assert.deepEqual(got.entries.map((e) => [e.who, e.what]), [["web screen", "form.added"]]);
     assert.equal(got.check.ok, true);

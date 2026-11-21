@@ -5,7 +5,7 @@
  *   <dataDir>/forms/<id>/form.json    what was read from it, the map, the rules, the yes
  *   <dataDir>/forms/<id>/out/         filled files and their reports
  */
-import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import { join } from "node:path";
@@ -20,6 +20,18 @@ export class StaleForm extends Error {
   constructor(name: string) { super(`"${name}" was changed by someone else since you opened it. Open it again and make your change on the newest copy.`); }
 }
 
+const linkWords = (l: Form["map"][string] | undefined): string =>
+  !l ? "not linked" : l.fill === "record" || l.fill === "tick" || l.fill === "image" || l.fill === "dateplus" ? `${l.fill} ${l.field}` : l.fill === "join" || l.fill === "sum" ? `${l.fill} ${l.fields.join("+")}` : l.fill === "fixed" ? "fixed text" : l.fill;
+
+/** What changed in a map, blank by blank, from what to what: for the log. Links and rules only; never a record's values. */
+function linkChanges(before: Form, after: Form): string {
+  const ids = Array.from(new Set([...Object.keys(before.map), ...Object.keys(after.map)]));
+  const changed = ids.filter((id) => JSON.stringify(before.map[id]) !== JSON.stringify(after.map[id])).map((id) => `${id}: ${linkWords(before.map[id])} -> ${linkWords(after.map[id])}`);
+  const rules = JSON.stringify(before.rules) !== JSON.stringify(after.rules) ? [`rules: ${before.rules.length} -> ${after.rules.length}`] : [];
+  const all = [...changed, ...rules];
+  return all.length ? all.join(", ") : "no link changed";
+}
+
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 
 /** Forms on file as plain files in one folder, with the log, the accounts and the keys beside them. */
@@ -28,16 +40,37 @@ export class Store {
   readonly log: AuditLog;
   /** Who is acting, for the log: a name the caller sets. */
   who = "unknown";
+  /**
+   * Say in the log that a model was asked for a proposal: which model, how many tokens went in and came
+   * out, and how long it took. FormFill holds no price list, so it records the counts a bill is made from, not a cost.
+   */
+  modelCalled(form: Form, usage: { model: string; inputTokens: number | null; outputTokens: number | null; ms: number }): Promise<void> {
+    const tokens = usage.inputTokens === null && usage.outputTokens === null ? "token counts not given" : `${usage.inputTokens ?? "?"} tokens in, ${usage.outputTokens ?? "?"} out`;
+    return this.note("model.called", form, `${usage.model}; ${tokens}; ${usage.ms} ms`);
+  }
+
   /** Say in the log that a filled form was handed on (for signature, by email, to storage), and who approved it. */
-  handed(form: Form, record: string, sent: { how: string; where: string; approvedBy: string }): Promise<void> {
-    return this.note("form.handed", form, `${record}; ${sent.how}; approved by ${sent.approvedBy}`);
+  handed(form: Form, record: string, sent: { how: string; where: string; approvedBy: string; key?: string }): Promise<void> {
+    return this.note("form.handed", form, `${record}; ${sent.how}; approved by ${sent.approvedBy}${sent.key ? `; hand-off ${sent.key}` : ""}`);
+  }
+
+  /**
+   * What has already been handed on, read from the log, so the same file cannot go to the same place twice.
+   * Pass it to a hand-off as its `ledger`, and write `handed(...)` once the hand-off returns.
+   */
+  ledger(): { has(key: string): Promise<boolean>; add(key: string): Promise<void> } {
+    return {
+      has: async (key) => (await this.log.read()).some((e) => e.what === "form.handed" && (e.detail ?? "").includes(`hand-off ${key}`)),
+      add: async () => undefined, // the line written by `handed` is the record
+    };
   }
 
   /** Where to send word when a form is filled or a map changes, if anywhere. Set by whoever starts the store. */
   webhook: { url: string; secret?: string } | null = null;
-  /** Sends still on their way, so a caller that is about to exit can wait for them. */
-  private sending: Promise<unknown> = Promise.resolve();
-  settled(): Promise<unknown> { return Object.getPrototypeOf(this) instanceof Store ? (Object.getPrototypeOf(this) as Store).sending : this.sending; }
+  /** Sends still on their way. One object, shared by every view of this store (see `as`), so any of them can wait for all of them. */
+  private readonly outbox = { sending: Promise.resolve() as Promise<unknown> };
+  /** Resolves when every webhook message sent so far has been delivered or has failed. */
+  settled(): Promise<unknown> { return this.outbox.sending; }
 
   private async note(what: LogEntry["what"], form: Form, detail?: string): Promise<void> {
     const entry = { who: this.who, what, form: form.id, formHash: form.fileHash, mapHash: mapHashOf(form), ...(detail ? { detail } : {}) };
@@ -47,8 +80,7 @@ export class Store {
     // Told after the log is written, and never waited on: a receiver that is slow or down cannot hold up or fail a fill.
     // The message is the log line: names and fingerprints, never a record's values or a filled file.
     const body = JSON.stringify({ event: what, at: new Date().toISOString(), ...entry });
-    const root = Object.getPrototypeOf(this) instanceof Store ? (Object.getPrototypeOf(this) as Store) : this;
-    root.sending = root.sending.then(() => fetch(hook.url, {
+    this.outbox.sending = this.outbox.sending.then(() => fetch(hook.url, {
       method: "POST",
       headers: { "content-type": "application/json", "user-agent": "formfill-webhook", ...(hook.secret ? { "x-formfill-signature": `sha256=${createHmac("sha256", hook.secret).update(body).digest("hex")}` } : {}) },
       body, signal: AbortSignal.timeout(10_000), redirect: "error",
@@ -127,7 +159,7 @@ export class Store {
     form = { ...form, ...(mapChanged ? { changedBy: this.who } : {}), ...(nowConfirmed ? { confirmedBy: this.who } : !form.confirmedAt ? { confirmedBy: undefined } : {}) };
     await this.write(form);
     if (!before) return form;
-    if (mapChanged) await this.note("map.changed", form, `${Object.keys(form.map).length} of ${form.blanks.length} blanks linked${form.proposedBy ? `; proposed by ${form.proposedBy}` : ""}${blanksChanged ? "; blanks changed by hand" : ""}`);
+    if (mapChanged) await this.note("map.changed", form, `${linkChanges(before!, form)}; ` + `${Object.keys(form.map).length} of ${form.blanks.length} blanks linked${form.proposedBy ? `; proposed by ${form.proposedBy}` : ""}${blanksChanged ? "; blanks changed by hand" : ""}`);
     if (nowConfirmed) await this.note("map.confirmed", form);
     return form;
   }
@@ -150,10 +182,38 @@ export class Store {
     return Promise.all(ids.sort().map((id) => this.get(id)));
   }
 
-  async remove(id: string): Promise<void> {
-    const form = await this.get(id).catch(() => null);
-    if (form) await this.note("form.removed", form);
-    await rm(this.dir(id), { recursive: true, force: true });
+  /**
+   * Take a form off the list. Nothing is deleted: the form, its file, its map and its filled files are
+   * moved aside whole, and `restore` brings them back. The log says who removed it.
+   */
+  async remove(id: string): Promise<string> {
+    const form = await this.get(id);
+    const aside = join(this.dataDir, "removed");
+    await mkdir(aside, { recursive: true });
+    const name = `${id}--${new Date().toISOString().replace(/[:.]/g, "-")}`;
+    await rename(this.dir(id), join(aside, name));
+    await this.note("form.removed", form, `moved aside as removed/${name}; nothing was deleted`);
+    return name;
+  }
+
+  /** The forms that were removed and can be brought back, newest first. */
+  async removed(): Promise<Array<{ name: string; id: string; removedAt: string }>> {
+    const aside = join(this.dataDir, "removed");
+    if (!existsSync(aside)) return [];
+    return (await readdir(aside)).filter((n) => n.includes("--")).sort().reverse().map((name) => ({ name, id: name.split("--")[0], removedAt: name.split("--")[1] }));
+  }
+
+  /** Bring a removed form back, as it was. Refused when a form of that id is on file again. */
+  async restore(name: string): Promise<Form> {
+    if (!/^[a-z0-9][a-z0-9-]*--[0-9TZ-]+$/.test(name)) throw new Error(`"${name}" is not the name of a removed form.`);
+    const from = join(this.dataDir, "removed", name);
+    const id = name.split("--")[0];
+    if (!existsSync(from)) throw new Error(`There is no removed form "${name}".`);
+    if (existsSync(this.dir(id))) throw new Error(`A form "${id}" is on file again. Remove or rename it before bringing the old one back.`);
+    await rename(from, this.dir(id));
+    const form = await this.get(id);
+    await this.note("form.restored", form, `brought back from removed/${name}`);
+    return form;
   }
 
   /**

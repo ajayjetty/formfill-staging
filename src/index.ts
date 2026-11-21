@@ -26,5 +26,5 @@ export { valueOf, missingFields, fieldsOfLink } from "./values.js";
 export { fillBatch, summaryMarkdown, batchZip, type BatchItem, type BatchSummary } from "./batch.js";
 export { AuditLog, mapHashOf, verifyFilled, type LogEntry } from "./audit.js";
 export { Accounts, ApiKeys, may, ROLES, type Role, type Account } from "./auth.js";
-export { sendForSignature, sendByEmail, saveToFolder, saveWith, mergePdfs, signersOf, NotApproved, type SigningService, type Signer, type SignatureRequest, type SignatureAnswer, type Sent, type Mail } from "./handoff.js";
+export { sendForSignature, sendByEmail, saveToFolder, saveWith, mergePdfs, signersOf, approve, NotApproved, AlreadySent, type Approval, type Ledger, type SigningService, type Signer, type SignatureRequest, type SignatureAnswer, type Sent, type Mail } from "./handoff.js";
 export { fileHashOf } from "./hash.js";

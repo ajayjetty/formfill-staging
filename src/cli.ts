@@ -2,7 +2,7 @@
 /** FormFill as a command. Run `formfill help`. */
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
-import { config } from "./config.js";
+import { actingUser, config, newPasswordSetting, serverSettings } from "./config.js";
 import { checkFile, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
 import { isPdf, readPdfBlanks } from "./pdfform.js";
@@ -51,6 +51,8 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 For a web form: what WOULD go into each field. Nothing is typed or sent
   formfill user add <name> --roles editor,confirmer,filler | user list | user remove <name>
                                                 Accounts for the web screen. With none, it has no sign-in
+  formfill remove <form>                        Take a form off the list. Nothing is deleted; it is moved aside
+  formfill restore [<removed name>]             List removed forms, or bring one back
   formfill sweep --days N                       Remove filled files and reports older than N days (forms and the log stay)
   formfill key add <name> --roles filler | key list | key remove <name>
                                                 Keys for programs that call the web server (see docs/API.md)
@@ -158,12 +160,12 @@ async function main(): Promise<void> {
   const c = config();
   const store = new Store(c.dataDir);
   store.webhook = c.webhook;
-  store.who = str(a.flags.by) ?? process.env.FORMFILL_USER?.trim() ?? userInfo().username;
+  store.who = str(a.flags.by) ?? actingUser() ?? userInfo().username;
 
   if (cmd === "web") {
     const { startServer } = await import("./server.js");
     const port = Number(str(a.flags.port)) || c.port;
-    const host = process.env.FORMFILL_HOST?.trim() || "127.0.0.1";
+    const host = serverSettings().host;
     const local = host === "127.0.0.1" || host === "localhost" || host === "::1";
     // Listening beyond this machine with no sign-in would hand every form and filled file to anyone who can reach it.
     if (!local && !(await store.accounts.on()) && !(await store.keys.on())) throw new Error(`FORMFILL_HOST is ${host}, which other machines can reach, and there is no account and no key. Add one first: formfill user add <name> --roles admin`);
@@ -182,7 +184,7 @@ async function main(): Promise<void> {
     if (action === "add" && name) {
       const roles = (str(a.flags.roles) ?? "").split(",").map((r) => r.trim()).filter(Boolean) as Role[];
       // The password is never taken from the command line, where it would be kept in the shell's history.
-      let password = process.env.FORMFILL_NEW_PASSWORD ?? "";
+      let password = newPasswordSetting();
       if (!password) {
         if (!process.stdin.isTTY) throw new Error("Give the password at the prompt (run this in a terminal), or in the FORMFILL_NEW_PASSWORD setting.");
         const { createInterface } = await import("node:readline/promises");
@@ -198,6 +200,19 @@ async function main(): Promise<void> {
       return;
     }
     throw new Error("formfill user list | formfill user add <name> --roles editor,confirmer,filler,admin | formfill user remove <name>");
+  }
+  if (cmd === "remove") {
+    const id = a._[0];
+    if (!id) throw new Error("formfill remove <form>");
+    const name = await store.remove(id);
+    console.log(`"${id}" is off the list. Nothing was deleted: it was moved aside as ${name}. Bring it back with: formfill restore ${name}`);
+    return;
+  }
+  if (cmd === "restore") {
+    if (!a._[0]) { const gone = await store.removed(); console.log(gone.length ? gone.map((g) => `${g.name}`).join("\n") : "No removed forms."); return; }
+    const form = await store.restore(a._[0]);
+    console.log(`"${form.name}" is back on file as ${form.id}, as it was.`);
+    return;
   }
   if (cmd === "sweep") {
     const days = Number(str(a.flags.days));
@@ -332,6 +347,7 @@ async function main(): Promise<void> {
   if (cmd === "propose") {
     const set = await loadRecords(a._[1], a.flags);
     const proposal = await proposeMap(form, set.fields);
+    if (proposal.usage) await store.modelCalled(form, proposal.usage);
     const { form: next, refused } = setLinks({ ...form, map: {} }, proposal.links, set.fields, proposal.by);
     await store.save({ ...next, confirmedAt: null, proposedBy: proposal.by });
     console.log(show({ ...next, proposedBy: proposal.by }));

@@ -10,7 +10,7 @@ import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { config } from "./config.js";
+import { config, serverSettings } from "./config.js";
 import { clauseTexts, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
 import { missingFields } from "./values.js";
@@ -26,6 +26,20 @@ import { StaleForm, type Store } from "./store.js";
 
 const MAX_BODY = 25 * 1024 * 1024;
 const PAGE = join(dirname(fileURLToPath(import.meta.url)), "..", "web", "index.html");
+
+/** Values a person typed for fields a record lacks. One that is too long is refused whole: it is never cut short. */
+function typedValues(b: Record<string, unknown>): { typed?: Record<string, string>; typedBy?: string } {
+  if (!b.typed || typeof b.typed !== "object") return {};
+  const typed: Record<string, string> = {};
+  for (const [field, value] of Object.entries(b.typed as Record<string, unknown>)) {
+    if (typeof value !== "string") throw new HttpError(400, `The value typed for "${field}" is not text.`);
+    if (value.length > 2000) throw new HttpError(400, `The value typed for "${field}" is ${value.length} letters long; the most a typed value may be is 2,000. Nothing was filled.`);
+    typed[field] = value;
+  }
+  const by = typeof b.typedBy === "string" ? b.typedBy.trim() : "";
+  if (by.length > 80) throw new HttpError(400, "The name of the person typing is longer than 80 letters. Nothing was filled.");
+  return { typed, ...(by ? { typedBy: by } : {}) };
+}
 
 class HttpError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
@@ -55,11 +69,12 @@ function recordsFrom(v: unknown): RecordSet {
 
 export async function startServer(opts: { port: number; store: Store; host?: string }): Promise<Server> {
   const { store: base, port } = opts;
-  const twoPerson = (process.env.FORMFILL_TWO_PERSON ?? "").toLowerCase() === "on";
+  const settings = serverSettings();
+  const twoPerson = settings.twoPerson;
   base.webhook ??= config().webhook;
   const host = opts.host ?? "127.0.0.1";
   // The names this server answers to. Others are refused, which stops a page on another site reaching it through a made-up name.
-  const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, ...(process.env.FORMFILL_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean)]);
+  const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, ...settings.allowedHosts]);
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const send = (status: number, data: unknown, type = "application/json; charset=utf-8", extra: Record<string, string> = {}) => {
@@ -90,6 +105,8 @@ export async function startServer(opts: { port: number; store: Store; host?: str
     }
     if (parts[0] !== "api") throw new HttpError(404, "Not found.");
 
+    // Open to anyone who can reach the server: it says only that the server is up and can read its store.
+    if (parts[1] === "health" && method === "GET") { await base.list(); return send(200, { ok: true }); }
     if (parts[1] === "state" && method === "GET") {
       const c = config();
       return send(200, { proposer: c.proposer === "anthropic" ? c.model : "stand-in", pdf: docxPdfEngine(), auth: authOn, user: account?.name ?? null, roles: account?.roles ?? [], twoPerson });
@@ -150,6 +167,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       need("editor");
       const set = recordsFrom((await json(req)).records);
       const proposal = await proposeMap(form, set.fields);
+      if (proposal.usage) await store.modelCalled(form, proposal.usage);
       const { form: next, refused } = setLinks({ ...form, map: {} }, proposal.links, set.fields, proposal.by);
       const saved = { ...next, confirmedAt: null, proposedBy: proposal.by };
       const kept = await store.save(saved);
@@ -185,8 +203,8 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       const i = Number(b.index);
       if (!Number.isInteger(i) || !set.records[i]) throw new HttpError(400, "Pick a record.");
       let filled;
-      try { filled = await fill({ form, file: await store.file(id), record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: b.preview === true, ...(typeof b.dateLocale === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(b.dateLocale) ? { dateLocale: b.dateLocale } : {}) , flatten: b.flatten === true, ...(b.typed && typeof b.typed === "object" ? { typed: Object.fromEntries(Object.entries(b.typed as Record<string, unknown>).filter(([, v]) => typeof v === "string").map(([k, v]) => [k, String(v).slice(0, 2000)])), typedBy: typeof b.typedBy === "string" ? b.typedBy.slice(0, 80) : undefined } : {}) }); }
-      catch (e) { throw new HttpError(409, e instanceof Error ? e.message : "Could not fill."); }
+      try { filled = await fill({ form, file: await store.file(id), record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: b.preview === true, ...(typeof b.dateLocale === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(b.dateLocale) ? { dateLocale: b.dateLocale } : {}) , flatten: b.flatten === true, ...typedValues(b) }); }
+      catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(409, e instanceof Error ? e.message : "Could not fill."); }
       const base = `${id}-${set.where(i).replace(/[^\w]+/g, "-")}`;
       await store.keep(id, `${base}.${filled.ext}`, filled.file);
       await store.keep(id, `${base}.report.md`, reportMarkdown(filled.report));

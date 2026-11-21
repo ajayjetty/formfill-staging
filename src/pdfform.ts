@@ -323,10 +323,9 @@ export async function pdfPages(file: Buffer, form: Form): Promise<PageView[]> {
     for (const b of form.blanks) {
       if ((b.page ?? 1) !== i + 1) continue;
       if (b.pos) { blanks.push({ id: b.id, label: b.label, kind: b.kind ?? "flat", x: b.pos.x, y: b.pos.y - 2, width: b.pos.width, height: b.pos.size + 3, byHand: !!b.byHand }); continue; }
-      try {
-        const rect = pdf.getField(b.token).acroField.getWidgets()[0]?.getRectangle();
-        if (rect) blanks.push({ id: b.id, label: b.label, kind: b.kind ?? "text", x: rect.x, y: rect.y, width: rect.width, height: rect.height, byHand: false });
-      } catch { /* a field that cannot be found is simply not drawn */ }
+      // The form on file was read from this very file, so its fields are in it; if one is not, that is a fault to be seen, not hidden.
+      const rect = pdf.getField(b.token).acroField.getWidgets()[0]?.getRectangle();
+      if (rect) blanks.push({ id: b.id, label: b.label, kind: b.kind ?? "text", x: rect.x, y: rect.y, width: rect.width, height: rect.height, byHand: false });
     }
     return { page: i + 1, width, height, words: (text[i]?.items ?? []).map((w) => ({ str: w.str, x: w.x, y: w.y, size: w.size })), blanks };
   });
@@ -342,8 +341,9 @@ const num = (v: unknown, what: string, min: number, max: number): number => {
 /** A blank a person drew on the page: a line to write on, where the reader found none (a ruled line drawn as a graphic, say). Clears the yes. */
 export function addFlatBlank(form: Form, at: { page: unknown; x: unknown; y: unknown; width: unknown; size?: unknown; label: unknown }): Form {
   flatOnly(form);
-  const label = String(at.label ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  const label = String(at.label ?? "").replace(/\s+/g, " ").trim();
   if (!label) throw new Error("Give the blank a name.");
+  if (label.length > 80) throw new Error("A blank's name may be 80 letters at most.");
   const n = form.blanks.reduce((m, b) => Math.max(m, Number(b.id.slice(1)) || 0), 0) + 1;
   const page = num(at.page, "The page", 1, 5000);
   const blank: Blank = { id: `b${n}`, token: `page ${page} #${n}`, part: "", label, line: `page ${page}: drawn by hand`, kind: "flat", page, byHand: true,

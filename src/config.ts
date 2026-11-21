@@ -43,3 +43,40 @@ export function config(): Config {
     webhook: process.env.FORMFILL_WEBHOOK_URL?.trim() ? { url: process.env.FORMFILL_WEBHOOK_URL.trim(), ...(process.env.FORMFILL_WEBHOOK_SECRET?.trim() ? { secret: process.env.FORMFILL_WEBHOOK_SECRET.trim() } : {}) } : null,
   };
 }
+
+/**
+ * Every other setting FormFill reads, each in its own small reader so that reading one never depends
+ * on another being valid. This file is the only one that reads the environment for a named setting.
+ * (Two readings elsewhere are of names the person chooses at the time: the variable named by
+ * `--auth-env`, and FORMFILL_NEW_PASSWORD for the one command that adds an account.)
+ */
+export const SETTINGS = [
+  "ANTHROPIC_API_KEY", "FORMFILL_PROPOSER", "FORMFILL_MODEL", "FORMFILL_DATA_DIR", "FORMFILL_PORT", "FORMFILL_HOST", "FORMFILL_ALLOWED_HOSTS",
+  "FORMFILL_TWO_PERSON", "FORMFILL_USER", "FORMFILL_WEBHOOK_URL", "FORMFILL_WEBHOOK_SECRET", "FORMFILL_NEW_PASSWORD", "SOFFICE_PATH", "GOTENBERG_URL",
+] as const;
+
+/** The PDF converter settings: a Gotenberg address, and where LibreOffice is when it is not in a usual place. */
+export function pdfSettings(): { gotenbergUrl: string | null; sofficePath: string | null } {
+  return { gotenbergUrl: process.env.GOTENBERG_URL?.trim() || null, sofficePath: process.env.SOFFICE_PATH?.trim() || null };
+}
+
+/** Where the web server listens, the extra names it answers to, and whether the two-person rule is on. */
+export function serverSettings(): { host: string; allowedHosts: string[]; twoPerson: boolean } {
+  loadEnvOnce();
+  return {
+    host: process.env.FORMFILL_HOST?.trim() || "127.0.0.1",
+    allowedHosts: (process.env.FORMFILL_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
+    twoPerson: (process.env.FORMFILL_TWO_PERSON ?? "").toLowerCase() === "on",
+  };
+}
+
+/** The name to write in the log for someone using the command, when they set one. */
+export function actingUser(): string | null {
+  loadEnvOnce();
+  return process.env.FORMFILL_USER?.trim() || null;
+}
+
+/** The password for the one command that adds an account, when it is given as a setting instead of typed. */
+export function newPasswordSetting(): string {
+  return process.env.FORMFILL_NEW_PASSWORD ?? "";
+}

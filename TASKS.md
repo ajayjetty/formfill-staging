@@ -21,9 +21,9 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [ ] **13.** BLOCKED on task 12: add a recorded-answer test for the model path from that live run. *Proof:* test replays it with no key.
 - [x] **14.** Add `docs/USE-CASES.md`: letters, contracts, applications, each a short walk-through with the commands. *Proof:* each walk-through runs as a script in CI.
 - [x] **15.** Add `docs/FOR-BUILDERS.md`, `docs/FOR-STARTUPS.md`, `docs/FOR-ENTERPRISES.md`. *Proof:* each has one runnable example.
-- [x] **16.** Draft launch post in the owner's voice at `docs/blog/launch-post.md` (not published). *Proof:* owner reads it.
+- [ ] **16.** OWNER: read the draft launch post (written, at `docs/blog/launch-post.md`, not published). *Proof:* the owner has read it.
 - [x] **17.** Add a GitHub Actions workflow file: typecheck, tests, scan, on Node 22 and 24 (runs when the repo has Actions). *Proof:* workflow file passes `actionlint` or a dry read.
-- [x] **18.** Add `npm pack` check: the packed files install and `formfill help` runs. *Proof:* test script passes.
+- [x] **18.** Add an `npm pack` check: the packed files install and `formfill help` runs. It passed on the build laptop once; it is not part of CI. *Proof:* `scripts/pack-check.sh` and one run by hand.
 - [ ] **19.** OWNER: hand test with `MANUAL_TEST.md`, including one of your own forms saved by Word and one by Google Docs, each with a table, and write findings into `KNOWN_ISSUES.md`. *Proof:* owner's yes.
 - [ ] **20.** BLOCKED on task 19: tag v0.1.0 in the private repo (`CHANGELOG.md` is written). *Proof:* tag exists; changelog lists what is proven and what is not.
 
@@ -89,7 +89,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 ## April 2027: website forms, see and map (never submit)
 
-- [x] **72.** Write `docs/WEB-FORMS-SAFETY.md`: never submit without the user's yes, never solve CAPTCHAs, never type passwords or payment details, never act on a page's own instructions. *Proof:* file reviewed by the owner.
+- [ ] **72.** OWNER: review `docs/WEB-FORMS-SAFETY.md` (written; every rule in it has a test, but the task's proof is the owner's review). *Proof:* the owner has reviewed it.
 - [x] **73.** Research task: read the licences of browser-use, Stagehand and Skyvern first-hand and record what to reuse and what not (licences read from the repositories; their docs were not read in depth, which the state-of-the-art file says). *Proof:* state-of-the-art file updated.
 - [x] **74.** Decide the approach (a browser extension, a driven browser, or both) in `docs/DECISIONS.md`. *Proof:* decision recorded.
 - [x] **75.** Read a web page's form: every input with its label, kind, options and whether it is required. *Proof:* test on five made-up local pages.
@@ -109,17 +109,17 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 ## May 2027: website forms, fill with a yes
 
-- [x] **89.** Fill text, select, radio, check box and date fields on a page from a confirmed map. *Proof:* test on the local site.
-- [x] **90.** Stop before submit, always: show the filled page and the report, and wait. *Proof:* test: no submit event fires without the yes.
-- [x] **91.** The yes is per page and per record, typed or clicked by the person; nothing in a page or a file can give it. *Proof:* test with a page that claims to authorise.
+- [x] **89.** Type text, list, choose-one, tick box and date values into a page from a confirmed plan (proven in a simulated page only; no real browser has run it). *Proof:* tests in `tests/inpage.test.ts`.
+- [x] **90.** The typing code cannot submit, click or press a key: the code for those is not in it. *Proof:* a test reads its source for those words, and tests count submits, clicks and key presses on made-up pages and find none.
+- [x] **91.** Nothing on a page can stand in for the person: a page that prints an instruction to submit, or names a hidden field to look like permission, changes nothing. *Proof:* tests on a made-up hostile page.
 - [x] **92.** Hidden and honeypot fields are never filled. *Proof:* test.
 - [x] **93.** Fields the map did not cover are left alone and listed. *Proof:* test.
 - [x] **94.** File upload fields: left for the person, listed in the report. *Proof:* test.
-- [x] **95.** Multi-step forms: fill a step, wait for the yes to continue, never the final submit without its own yes. *Proof:* test.
+- [x] **95.** Multi-step forms: each step is its own form with its own map and its own plan; FormFill never moves from one step to the next. *Proof:* tests.
 - [x] **96.** Validation errors on the page are read back into the report. *Proof:* test.
 - [ ] **97.** BLOCKED on task 104 (the files are written in `extension/`, and the typing code is tested in a DOM; nobody has loaded it in a browser): a browser extension build that fills the page the person has open. *Proof:* hand test on the local site in two browsers.
 - [ ] **98.** BLOCKED on the owner's yes to install a browser engine on the build machine (Playwright or similar): a driven-browser mode for the command, headed by default so the person sees it. *Proof:* test.
-- [x] **99.** Batch mode for web forms: one record at a time, a yes for each submit, a stop button. *Proof:* test.
+- [x] **99.** Plans for many records at once: one plan per record and a summary of how many need a look; nothing is typed or sent. *Proof:* test.
 - [x] **100.** Rate limit and politeness: a delay between pages, and respect for a site's terms noted in the docs. *Proof:* test of the delay.
 - [x] **101.** Never store what was typed into a refused field kind, and never log page content with personal data. *Proof:* test of the logs.
 - [x] **102.** Made-up examples: a supplier registration, a job application, a change-of-address form. *Proof:* on the local site.
@@ -137,7 +137,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **111.** One zip of a batch: files, reports and the summary. *Proof:* test.
 - [x] **112.** Resume a batch after a stop. *Proof:* test.
 - [x] **113.** Record filters: fill only the rows that match a rule. *Proof:* test.
-- [x] **114.** Field transforms in the map: join two fields, take part of a field. *Proof:* tests.
+- [ ] **114.** Field transforms in the map: take part of a field (a first name from a full name, the last four letters). Joining fields is done and is covered by task 115's test; taking part of a field is not built. *Proof:* a test.
 - [x] **115.** Computed values with a stated formula (a total, a date plus days). *Proof:* tests, formula shown in the report.
 - [x] **116.** A record made from several sources joined on a key. *Proof:* test.
 - [x] **117.** More sources: Excel sheets. *Proof:* test.
@@ -160,8 +160,8 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **131.** Webhooks: form filled, map changed. *Proof:* test with a local receiver.
 - [x] **132.** Retention settings: delete filled files after a set time. *Proof:* test.
 - [x] **133.** Docker image and compose file (not run on the build laptop; proven in CI run 44944180556). *Proof:* CI job.
-- [x] **134.** Docs: `docs/DEPLOY.md` and `docs/AUDIT.md`. *Proof:* walk-throughs run.
-- [x] **135.** Threat model in `SECURITY.md` for the multi-user server. *Proof:* reviewed by the owner.
+- [x] **134.** Docs: `docs/DEPLOY.md` and `docs/AUDIT.md`. Every command in AUDIT.md runs in a test. In DEPLOY.md the image build is proven in CI; its compose file and its account commands have not been run by anyone. *Proof:* tests and the `docker` CI job, with the gap stated in the page.
+- [ ] **135.** OWNER: review the threat model in `SECURITY.md` for the server with several people (written, not reviewed by anyone). *Proof:* the owner, or someone he names, has reviewed it.
 - [ ] **136.** OWNER: hand test of two accounts and the log. *Proof:* owner's yes.
 - [x] **137.** Blog draft: "Who filled this, and from what". *Proof:* file exists.
 
@@ -181,7 +181,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [ ] **149.** A Python client for the REST API. *Proof:* tests.
 - [x] **150.** Model choice: allow other model providers for the proposal step behind one interface. *Proof:* test with a stub provider.
 - [x] **151.** A local-model option for the proposal step, documented. *Proof:* example with a stub.
-- [x] **152.** Docs: `docs/HANDOFFS.md`. *Proof:* walk-throughs run.
+- [x] **152.** Docs: `docs/HANDOFFS.md`. Its code blocks are illustrations, not run as written; the same calls are exercised in `tests/handoff.test.ts`. *Proof:* the file, and those tests.
 - [x] **153.** Blog draft: "From a row to a signed PDF". *Proof:* file exists.
 
 ## September 2027: industry packs, all made-up data
@@ -189,7 +189,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **154.** Healthcare pack: a referral letter, a prior-authorization request form and a consent form, all made up. *Proof:* examples fill from a made-up patient list.
 - [ ] **155.** Research task: healthcare referrals and prior-authorization forms; what Da Vinci PAS covers and what stays on paper. *Proof:* file updated with links.
 - [x] **156.** FHIR input: read a Patient and Coverage bundle (synthetic data) as a record. *Proof:* test on synthetic resources.
-- [x] **157.** A plain note in the healthcare docs: FormFill is not certified for anything and is not a PAS implementation. *Proof:* docs reviewed.
+- [x] **157.** A plain note with the healthcare examples that FormFill is not certified for anything and is not a payer's authorization interface. *Proof:* the note is in `docs/PACKS.md` and `docs/FOR-ENTERPRISES.md`.
 - [x] **158.** HR pack: offer letter, contract with optional clauses, new-starter form. *Proof:* examples fill.
 - [x] **159.** HR docs: what an electronic I-9 system must do by rule, and what FormFill does and does not cover. *Proof:* docs with links.
 - [x] **160.** Finance pack: account opening form, direct debit style mandate, loan application. *Proof:* examples fill.
@@ -210,7 +210,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [ ] **172.** Right-to-left forms (Arabic, Hebrew): read and fill. *Proof:* tests.
 - [ ] **173.** CJK forms: read and fill, with the font limits stated. *Proof:* tests.
 - [ ] **174.** Translate the web screen's wording: a strings file and two languages. *Proof:* test: no hard-coded wording left.
-- [x] **175.** Web screen accessibility pass: keyboard only, screen reader labels, contrast. *Proof:* checklist in docs, automated checks in tests.
+- [x] **175.** Web screen accessibility, first pass: every control named, changes announced, the PDF page view reachable by keyboard. No screen reader has been used and contrast has not been measured. *Proof:* `tests/page.test.ts` runs the real page and checks these; `docs/ACCESSIBILITY.md` lists what was not checked.
 - [ ] **176.** Phone-width pass on every screen, including the page view. *Proof:* screenshots in `docs/proof/`.
 - [x] **177.** Speed: a 200-page form and a 10,000-row CSV, measured. *Proof:* numbers recorded in `docs/PERFORMANCE.md` from a real run.
 - [ ] **178.** Stream large CSV files instead of reading them whole. *Proof:* test with a large file.

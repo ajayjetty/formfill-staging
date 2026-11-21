@@ -64,7 +64,8 @@ test("email and storage hand-offs go through the builder's own functions, only w
   const form = await store.add(file, "Agreement", "agreement.docx");
   await store.as("Ben").handed(form, "people.csv, row 2", mailed);
   const last = (await store.log.read()).at(-1)!;
-  assert.deepEqual([last.who, last.what, last.detail], ["Ben", "form.handed", "people.csv, row 2; emailed; approved by Ben"]);
+  assert.deepEqual([last.who, last.what], ["Ben", "form.handed"]);
+  assert.match(last.detail!, /^people\.csv, row 2; emailed; approved by Ben; hand-off [0-9a-f]{24}$/);
   assert.equal(JSON.stringify(last).includes("ada@example.com"), false, "the log does not keep who it was sent to");
 });
 

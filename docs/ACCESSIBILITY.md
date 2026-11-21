@@ -16,8 +16,8 @@ What has been done, what was checked, and what has not. This is a first pass, no
 
 ## Checked
 
-- A test (`tests/a11y.test.ts`) fails if a select or input in the page is built without a name, if the result region stops being announced, or if a button has no words.
-- The page was looked at in a browser at desktop and phone width while it was built.
+- `tests/page.test.ts` runs the real page against a real server in a simulated browser, uses it as a person would, and fails if any select or text box on screen has no name, if a button has no words, if the announced regions are not marked, or if a blank on the PDF page view cannot be reached and chosen with the keyboard. (It found one unnamed control that an earlier, weaker check had passed.)
+- The page was looked at in a real browser at desktop and phone width while it was built. The simulated browser does no layout, so nothing here checks how it looks.
 
 ## Not checked
 

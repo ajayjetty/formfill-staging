@@ -67,6 +67,12 @@ test("checked again at the moment of typing: bank details and passwords are refu
   assert.deepEqual(result.done.map((d) => d.field), ["invoice_email"]);
   assert.deepEqual(result.skipped.map((s) => [s.field, s.why]), [["account_number", "payment and bank details are never filled"], ["sort_code", "payment and bank details are never filled"], ["tax_id", "an identity number is never filled"], ["insurance", "a file is never uploaded"]]);
   assert.equal((w.document.querySelector('[name="account_number"]') as HTMLInputElement).value, "");
+  // A password box with nothing in its name to give it away is still refused, by its type.
+  const quiet = new JSDOM('<form><input type="password" name="memorable_word"><input name="city"></form>', { url: "https://site.example/x" });
+  Object.assign(globalThis, { document: quiet.window.document, window: quiet.window, location: quiet.window.location });
+  const typed = applyPlanInPage({ formIndex: 1, fieldKeys: ["city"], actions: [{ do: "type", field: "memorable_word", value: "x" }, { do: "type", field: "city", value: "Anytown" }] });
+  assert.deepEqual([typed.done.map((d) => d.field), typed.skipped.map((s) => s.why)], [["city"], ["a password is never filled"]]);
+  assert.equal((quiet.window.document.querySelector('[name="memorable_word"]') as HTMLInputElement).value, "");
   open("/join");
   const join = applyPlanInPage({ formIndex: 1, fieldKeys: ["full_name", "email"], actions: [{ do: "type", field: "new_password", value: "hunter2" }, { do: "type", field: "sms_code", value: "123456" }, { do: "type", field: "cardnumber", value: "4111" }, { do: "type", field: "ssn", value: "000" }] });
   assert.deepEqual(join.done, []);

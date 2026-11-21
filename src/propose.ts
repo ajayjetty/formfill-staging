@@ -23,6 +23,8 @@ export type Proposal = {
   by: string;
   /** Things the person confirming should know. */
   notes: string[];
+  /** When a model was asked: how big the request and the answer were, and how long it took. Absent for the stand-in. */
+  usage?: { model: string; inputTokens: number | null; outputTokens: number | null; ms: number };
 };
 
 const words = (s: string): string[] =>
@@ -143,6 +145,7 @@ export function readProposal(answer: unknown, form: Pick<Form, "blanks">, fields
 export async function proposeWithAnthropic(form: Pick<Form, "blanks" | "name">, fields: readonly string[], opts: { apiKey: string; model: string }): Promise<Proposal> {
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const client = new Anthropic({ apiKey: opts.apiKey });
+  const started = Date.now();
   const response = await client.messages.create({
     model: opts.model,
     max_tokens: 16000,
@@ -153,7 +156,7 @@ export async function proposeWithAnthropic(form: Pick<Form, "blanks" | "name">, 
   if (response.stop_reason === "refusal") throw new Error("The model declined to read this form. Link the blanks by hand, or use the stand-in proposer.");
   if (response.stop_reason === "max_tokens") throw new Error("The model's answer was cut off. This form has too many blanks for one proposal; link them by hand.");
   const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-  return readProposal(JSON.parse(text), form, fields, opts.model);
+  return { ...readProposal(JSON.parse(text), form, fields, opts.model), usage: { model: opts.model, inputTokens: response.usage?.input_tokens ?? null, outputTokens: response.usage?.output_tokens ?? null, ms: Date.now() - started } };
 }
 
 /**
@@ -166,7 +169,12 @@ export type Proposer = { name: string; ask(input: { system: string; request: str
 
 /** Propose a map with a proposer of your own. */
 export async function proposeWith(proposer: Proposer, form: Pick<Form, "blanks" | "name">, fields: readonly string[]): Promise<Proposal> {
-  return readProposal(await proposer.ask({ system: SYSTEM, request: proposalRequest(form, fields), schema: SCHEMA }), form, fields, proposer.name);
+  const started = Date.now();
+  const answer = await proposer.ask({ system: SYSTEM, request: proposalRequest(form, fields), schema: SCHEMA });
+  // A proposer of your own may say how big its request and answer were, in an `usage` object beside its answer.
+  const said = (answer ?? {}) as { usage?: { inputTokens?: unknown; outputTokens?: unknown } };
+  const count = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  return { ...readProposal(answer, form, fields, proposer.name), usage: { model: proposer.name, inputTokens: count(said.usage?.inputTokens), outputTokens: count(said.usage?.outputTokens), ms: Date.now() - started } };
 }
 
 /** Propose a map with whichever proposer the settings choose (config.ts), or with one of your own. */

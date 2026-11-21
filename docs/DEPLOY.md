@@ -8,6 +8,7 @@ The plain way to use FormFill is on your own machine: `sh setup.sh`, then `npm r
 
 - The server with accounts, roles, keys, the two-person rule and the log: by the test suite.
 - The container image builds and fills the example forms to Word and PDF: in this repository's CI (job `docker`), not on the machine it was written on, which has no Docker.
+- **Not run by anyone yet:** `compose.yaml`, and the commands below that add an account inside a container. They are written from how the image and the command behave in tests.
 - Nobody has yet run it for a real team.
 
 ## With Docker

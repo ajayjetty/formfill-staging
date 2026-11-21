@@ -9,11 +9,13 @@ You upload a form you already use: a letter, a contract, an application, as a Wo
 - Use it as a library, a command, or a small web screen.
 - MIT licence. Runs on your machine. The demo needs no key.
 
-**Forms it fills today:** Word files (`.docx`), PDF forms that have fields, and PDFs with printed lines and no fields (where the lines are text). **Not yet:** a scanned form, an old `.doc` file, or typing into a form on a website (reading and planning a web form is built) (see [ROADMAP.md](ROADMAP.md)). The full list of limits is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+**How far to trust it today:** every statement on this page is checked by a test or a CI job, listed in [QUALITY-AUDIT.md](QUALITY-AUDIT.md). What has not been proven is listed there and in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) just as plainly: no form saved by Microsoft Word or Google Docs has been tested yet, the model call has never been run on a live key, and nobody outside the build has used it.
+
+**Forms it fills today:** Word files (`.docx`), PDF forms that have fields, and PDFs with printed lines and no fields (where the lines are text). **Not yet:** a scanned form (unless you supply your own OCR), an old `.doc` file, or filling a form on a website in a real browser. A web form can be read, mapped and planned, and the code that types a plan into a page exists, but that code has only been run in a simulated page (see [ROADMAP.md](ROADMAP.md)). The full list of limits is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## Quick start
 
-Needs Node 22 or later.
+Needs Node 22.13 or later.
 
 ```bash
 sh setup.sh
@@ -137,7 +139,7 @@ A PDF with fields goes through the same steps: its fields are the blanks. Text f
 
 ## Forms on websites
 
-Reading and planning only, for now. FormFill reads the forms on a web page, says which fields can be filled and which never are (passwords, one-time codes, card and bank details, identity numbers, hidden fields), and makes a plan of what would go where with the usual report. It does not type into pages and has no way to submit one. Walk-through: [docs/WEB-FORMS.md](docs/WEB-FORMS.md). The rules: [docs/WEB-FORMS-SAFETY.md](docs/WEB-FORMS-SAFETY.md).
+FormFill reads the forms on a web page, says which fields can be filled and which never are (passwords, one-time codes, card and bank details, identity numbers, hidden fields), and makes a plan of what would go where with the usual report. A small piece of code can type that plan into a page; it has been run only in a simulated page, never in a real browser. Nothing in FormFill can submit a page, click a button or press a key: you read the filled page and press the button. Walk-through: [docs/WEB-FORMS.md](docs/WEB-FORMS.md). The rules: [docs/WEB-FORMS-SAFETY.md](docs/WEB-FORMS-SAFETY.md).
 
 ## Optional clauses
 
@@ -149,7 +151,7 @@ Late return. The Borrower pays ...
 [[/clause]]
 ```
 
-Then give it a rule over the record. Operators: `equals`, `notEquals`, `greaterThan`, `lessThan`, `exists`, `missing`. All conditions of one rule must hold. A clause with no rule is always in. The markers never appear in a filled form. A clause that is opened and never closed is an error, not a guess.
+Then give it a rule over the record. Operators: `equals`, `notEquals`, `greaterThan`, `lessThan`, `exists`, `missing`, and `includes` (a list field holds the value). All conditions of one rule must hold, unless the rule is set to need only one. A clause with no rule is always in. A clause may sit inside another. The markers never appear in a filled form. A clause that is opened and never closed is an error, not a guess.
 
 ## Repeating rows and blocks
 
@@ -182,21 +184,21 @@ Every source says where each record sits ("row 3", "id 41"), and the report repe
 import { readFile, writeFile } from "node:fs/promises";
 import { newForm, proposeMap, setLinks, confirmMap, fillForm, fromCsvFile, reportMarkdown } from "formfill";
 
-const file = await readFile("loan-agreement.docx");
+const file = await readFile("welcome-letter.docx");
 const records = await fromCsvFile("members.csv");
 
-let form = newForm(file, "Loan agreement");              // finds the blanks, no model
+let form = newForm(file, "Welcome letter");              // finds the blanks, no model
 const proposal = await proposeMap(form, records.fields); // stand-in, or a model on your key
 form = setLinks(form, proposal.links, records.fields).form;
-// Show form.blanks and form.map to a person. On their yes:
-form = confirmMap(form, records.fields);
+// Show form.blanks and form.map to a person, and let them correct it. On their yes:
+form = confirmMap(form, records.fields);                 // throws while any blank is unlinked
 
 const { docx, report } = fillForm({ form, file, record: records.records[0], recordFrom: `${records.source}, ${records.where(0)}` });
 await writeFile("filled.docx", docx);
 await writeFile("filled.report.md", reportMarkdown(report));
 ```
 
-`form` is plain JSON. Keep it wherever you keep things. The lower-level Word engine is exported as `docx` for anyone who wants to work on the file directly.
+This runs as written against the example letter and records (a test runs it). `form` is plain JSON. Keep it wherever you keep things. The lower-level Word engine is exported as `docx` for anyone who wants to work on the file directly.
 
 ## The model, and your key
 
@@ -225,10 +227,10 @@ Twenty made-up forms across seven kinds of work, each shown before and after: [d
 More, with a runnable example: [docs/FOR-BUILDERS.md](docs/FOR-BUILDERS.md).
 
 
-- A TypeScript library with one runtime dependency for Word files, and an optional model call.
+- A TypeScript library with four runtime dependencies: one for Word files, two for PDFs, and the model SDK, which is loaded only if you ask a model for a proposal.
 - Forms and maps are plain JSON; record sources are functions that return rows. Wire it into your own app, queue or script.
 - The pieces are separate and pure: reading (`readBlanks`), proposing (`proposeMap`), filling (`fillForm`), clause rules (`decideClauses`), the report (`buildReport`).
-- Tests run with no key and no network: `npm test`.
+- Tests run with no key and no outside service: `npm test`. The only network they use is this machine talking to itself.
 
 ## For startups
 
@@ -243,9 +245,9 @@ More, with a runnable example: [docs/FOR-STARTUPS.md](docs/FOR-STARTUPS.md).
 More, with a runnable example: [docs/FOR-ENTERPRISES.md](docs/FOR-ENTERPRISES.md).
 
 - Runs on your own machines. Records are read where they are and are not sent anywhere by a fill.
-- Deterministic after the map is confirmed: the same form, map and record give the same document.
+- The same form, map, record and date give the same document, byte for byte (a test checks it).
 - A fill refuses a form file that differs from the one the map was confirmed on, and refuses an unconfirmed map.
-- Read [SECURITY.md](SECURITY.md) before putting it in front of users: the web screen has no sign-in and is for one person on one machine.
+- Read [SECURITY.md](SECURITY.md) before putting it in front of users: the web screen's sign-in is optional and basic, and the server speaks plain HTTP.
 
 ## Several people, or programs
 
@@ -265,7 +267,7 @@ After `npm run build` the same command is `node dist/cli.js`, or `formfill` when
 npm test
 ```
 
-No key and no network needed. See [MANUAL_TEST.md](MANUAL_TEST.md) for a hand test.
+No key and no outside service needed. See [MANUAL_TEST.md](MANUAL_TEST.md) for a hand test, and [QUALITY-AUDIT.md](QUALITY-AUDIT.md) for what each test proves.
 
 ## Where this came from
 

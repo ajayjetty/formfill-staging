@@ -6,16 +6,36 @@ Two questions come up about any filled form, sometimes months later: **who agree
 
 Every store of forms has a log beside it (`formfill-data/log.jsonl`). It is only ever added to.
 
+To see it, put a form on file, confirm its map and fill it once (every command on this page is run by the test suite):
+
+```bash
+npm run cli -- add examples/forms/welcome-letter.docx --name "Welcome letter" --by Ada
+```
+
+```bash
+npm run cli -- propose welcome-letter examples/records/members.csv --by Ada
+```
+
+```bash
+npm run cli -- confirm welcome-letter examples/records/members.csv --by Ben
+```
+
+```bash
+npm run cli -- fill welcome-letter examples/records/members.csv --row 1 --out examples/out/audit --by Ben
+```
+
 ```bash
 npm run cli -- log
 ```
 
 | It records | For example |
 |---|---|
-| A form put on file, replaced or removed | `Ada  form.added  loan-agreement  (loan-agreement.docx, 9 blanks)` |
-| A map changed | `Ada  map.changed  loan-agreement  (9 of 9 blanks linked; proposed by stand-in)` |
-| A map confirmed | `Ben  map.confirmed  loan-agreement` |
-| A form filled for a record | `Ben  form.filled  loan-agreement  (members.csv, row 3; nothing to check; file 3fa9...)` |
+| A form put on file, replaced, removed (moved aside, never deleted) or brought back | `Ada  form.added  welcome-letter  (welcome-letter.docx, 7 blanks)` |
+| A map changed, link by link, from what to what | `Ada  map.changed  welcome-letter  (b1: not linked -> today, b2: not linked -> record full_name, ...; 7 of 7 blanks linked; proposed by stand-in)` |
+| A map confirmed | `Ben  map.confirmed  welcome-letter` |
+| A form filled for a record | `Ben  form.filled  welcome-letter  (members.csv, row 2; nothing to check; file 3fa9...)` |
+| A model asked for a proposal | `Ada  model.called  welcome-letter  (claude-opus-5-5; 812 tokens in, 240 out; 3100 ms)` (the figures here are made up to show the shape) |
+| A filled form handed on | `Ben  form.handed  welcome-letter  (members.csv, row 2; emailed; approved by Ben; file 3fa9...)` |
 | A plan made for a web form | `Ben  plan.made  contact-form  (people.json, item 1; nothing to check)` |
 
 Each line also holds the form file's fingerprint and the map's at that moment. **It never holds a record's values**: it names the record ("members.csv, row 3"), not what was in it.
@@ -37,7 +57,7 @@ This finds a change made to the file afterwards. It does not stop someone with a
 Every report now carries three fingerprints: the form file it was filled from, the map and rules used, and the filled file itself.
 
 ```bash
-npm run cli -- verify filled.docx filled.report.json --form loan-agreement
+npm run cli -- verify examples/out/audit/welcome-letter-row-2.docx examples/out/audit/welcome-letter-row-2.report.json --form welcome-letter
 ```
 
 It says whether the file is the one the report was made for, unchanged; whether it was filled from the form now on file; and whether the map has changed since. A file edited after filling no longer matches its report.
