@@ -155,10 +155,10 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **126.** Roles: who may upload, who may confirm a map, who may fill. *Proof:* tests.
 - [x] **127.** Two-person rule option: one person proposes a map change, another confirms. *Proof:* test.
 - [ ] **128.** Storage behind an interface: files (today), SQLite, Postgres. *Proof:* tests on the first two.
-- [ ] **129.** File locking so two people cannot lose each other's change. *Proof:* test.
+- [x] **129.** File locking so two people cannot lose each other's change. *Proof:* test.
 - [ ] **130.** A REST API with keys for builders. *Proof:* tests and an OpenAPI file.
 - [ ] **131.** Webhooks: form filled, map changed. *Proof:* test with a local receiver.
-- [ ] **132.** Retention settings: delete filled files after a set time. *Proof:* test.
+- [x] **132.** Retention settings: delete filled files after a set time. *Proof:* test.
 - [ ] **133.** Docker image and compose file (not run on the build laptop; proven in CI). *Proof:* CI job.
 - [ ] **134.** Docs: `docs/DEPLOY.md` and `docs/AUDIT.md`. *Proof:* walk-throughs run.
 - [ ] **135.** Threat model in `SECURITY.md` for the multi-user server. *Proof:* reviewed by the owner.

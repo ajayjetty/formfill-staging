@@ -35,6 +35,6 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 
 - **Sign-in is optional and basic.** With no accounts the screen is for one person on this machine. With accounts there are roles and an optional two-person rule, but no HTTPS, no password reset and no single sign-on, and the sign-in form has not been looked at in a browser yet (the server side is tested). See `SECURITY.md`.
 - **The web screen takes CSV and JSON files only.** API and database sources are for the library and the command.
-- **Forms are kept as plain files with no locking.** Two people changing one form's map at the same moment can lose a change.
+- **Forms are kept as plain files.** A save made from a copy older than the one on file is refused ("changed by someone else"), so one person's change cannot silently overwrite another's; there is no merging. Filled files stay until you remove them: `formfill sweep --days N` removes old ones.
 - **Uploads are limited to 25 MB.**
 - **Node 22 prints an "experimental" warning** when the built-in SQLite source is used.

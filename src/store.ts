@@ -5,7 +5,7 @@
  *   <dataDir>/forms/<id>/form.json    what was read from it, the map, the rules, the yes
  *   <dataDir>/forms/<id>/out/         filled files and their reports
  */
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Form } from "./model.js";
@@ -13,6 +13,11 @@ import { readForm } from "./any.js";
 import { carryOver, type CarryOver } from "./versions.js";
 import { AuditLog, mapHashOf, type LogEntry } from "./audit.js";
 import { Accounts } from "./auth.js";
+
+/** Thrown when a form is saved from a copy that is older than the one on file. */
+export class StaleForm extends Error {
+  constructor(name: string) { super(`"${name}" was changed by someone else since you opened it. Open it again and make your change on the newest copy.`); }
+}
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 
@@ -82,18 +87,22 @@ export class Store {
   }
 
   /** Keep a form as it now stands. A changed map, and a yes, are each written to the log. */
-  async save(form: Form): Promise<void> {
+  async save(form: Form): Promise<Form> {
     const path = join(this.dir(form.id), "form.json");
     const before = existsSync(path) ? (JSON.parse(await readFile(path, "utf8")) as Form) : null;
+    // The copy being saved must be the newest one: if someone else saved since it was read, this save is refused, not merged.
+    if (before && (before.rev ?? 0) !== (form.rev ?? 0)) throw new StaleForm(form.name);
+    form = { ...form, rev: (form.rev ?? 0) + 1 };
     const blanksChanged = !!before && JSON.stringify(before.blanks) !== JSON.stringify(form.blanks);
     const mapChanged = !!before && (mapHashOf(before) !== mapHashOf(form) || blanksChanged);
     const nowConfirmed = !!before && !!form.confirmedAt && form.confirmedAt !== before.confirmedAt;
     // Who changed the map last, and who said yes, travel with the form.
     form = { ...form, ...(mapChanged ? { changedBy: this.who } : {}), ...(nowConfirmed ? { confirmedBy: this.who } : !form.confirmedAt ? { confirmedBy: undefined } : {}) };
     await this.write(form);
-    if (!before) return;
+    if (!before) return form;
     if (mapChanged) await this.note("map.changed", form, `${Object.keys(form.map).length} of ${form.blanks.length} blanks linked${form.proposedBy ? `; proposed by ${form.proposedBy}` : ""}${blanksChanged ? "; blanks changed by hand" : ""}`);
     if (nowConfirmed) await this.note("map.confirmed", form);
+    return form;
   }
 
   async get(id: string): Promise<Form> {
@@ -118,6 +127,28 @@ export class Store {
     const form = await this.get(id).catch(() => null);
     if (form) await this.note("form.removed", form);
     await rm(this.dir(id), { recursive: true, force: true });
+  }
+
+  /**
+   * Remove filled files and reports older than a number of days, for every form. The forms, their maps
+   * and the log are never touched. Returns how many files went; the log says who swept and how many.
+   */
+  async sweep(olderThanDays: number, now = Date.now()): Promise<number> {
+    if (!(olderThanDays >= 1)) throw new Error("Give a whole number of days, one or more.");
+    let removed = 0;
+    for (const form of await this.list()) {
+      const out = join(this.dir(form.id), "out");
+      if (!existsSync(out)) continue;
+      let here = 0;
+      for (const name of await readdir(out)) {
+        const path = join(out, name);
+        const info = await stat(path);
+        if (info.isFile() && now - info.mtimeMs > olderThanDays * 86_400_000) { await rm(path); here++; }
+      }
+      if (here) await this.log.add({ who: this.who, what: "files.swept", form: form.id, detail: `${here} filled files and reports older than ${olderThanDays} days removed` });
+      removed += here;
+    }
+    return removed;
   }
 
   /** Keep a made file under the form's out folder and return its path. The name is made safe. */

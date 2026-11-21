@@ -18,11 +18,10 @@ test("the log says who added a form, who changed and confirmed its map, and who 
   store.who = "Ada";
   let form = await store.add(file, "Card", "card.docx");
   form = setLinks(form, { b1: { fill: "record", field: "name" }, b2: { fill: "record", field: "plan" } }).form;
-  await store.save(form);
-  await store.save(form); // saved again unchanged: nothing to say
+  form = await store.save(form);
+  form = await store.save(form); // saved again unchanged: nothing to say
   store.who = "Ben";
-  form = confirmMap(form);
-  await store.save(form);
+  form = await store.save(confirmMap(form));
   const out = await fill({ form, file, record: { name: "Carlos Sample", plan: "Family" }, recordFrom: "people.csv, row 2" });
   await store.filled(form, "people.csv, row 2", out.report);
   const entries = await store.log.read();
@@ -37,9 +36,9 @@ test("a line changed or taken out later is found", async () => {
   const dir = mkdtempSync(join(tmpdir(), "formfill-log-"));
   const store = new Store(dir);
   store.who = "Ada";
-  const form = await store.add(file, "Card", "card.docx");
-  await store.save(setLinks(form, { b1: { fill: "by_hand" } }).form);
-  await store.save(setLinks(form, { b1: { fill: "by_hand" }, b2: { fill: "by_hand" } }).form);
+  let form = await store.add(file, "Card", "card.docx");
+  form = await store.save(setLinks(form, { b1: { fill: "by_hand" } }).form);
+  form = await store.save(setLinks(form, { b2: { fill: "by_hand" } }).form);
   const path = join(dir, "log.jsonl");
   const lines = readFileSync(path, "utf8").trim().split("\n");
   writeFileSync(path, `${[lines[0], lines[1].replace('"who":"Ada"', '"who":"Eve"'), lines[2]].join("\n")}\n`);
@@ -83,4 +82,35 @@ test("the web server lets the log be read and has no way to change it", async ()
     assert.equal((await fetch(`${base}/api/log/1`, { method: "DELETE" })).status, 404);
     assert.equal((await store.log.read()).length, 1);
   } finally { server.close(); }
+});
+
+test("two people cannot lose each other's change: a save from an older copy is refused, not merged", async () => {
+  const { StaleForm } = await import("../src/store.js");
+  const store = new Store(mkdtempSync(join(tmpdir(), "formfill-log-")));
+  const added = await store.add(file, "Card", "card.docx");
+  const adas = await store.get(added.id), bens = await store.get(added.id);
+  const saved = await store.as("Ada").save(setLinks(adas, { b1: { fill: "by_hand" } }).form);
+  assert.equal(saved.rev, 1);
+  await assert.rejects(store.as("Ben").save(setLinks(bens, { b2: { fill: "by_hand" } }).form), StaleForm);
+  assert.deepEqual(Object.keys((await store.get(added.id)).map), ["b1"], "Ada's change is still there");
+  const again = await store.as("Ben").save(setLinks(await store.get(added.id), { b2: { fill: "by_hand" } }).form);
+  assert.deepEqual([Object.keys(again.map), again.rev, again.changedBy], [["b1", "b2"], 2, "Ben"]);
+});
+
+test("old filled files can be swept away; forms, maps and the log stay, and the sweep is logged", async () => {
+  const { utimesSync, existsSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "formfill-log-"));
+  const store = new Store(dir);
+  store.who = "Ada";
+  const form = await store.add(file, "Card", "card.docx");
+  const oldPath = await store.keep(form.id, "old.docx", "x");
+  const newPath = await store.keep(form.id, "new.docx", "y");
+  const longAgo = new Date(Date.now() - 40 * 86_400_000);
+  utimesSync(oldPath, longAgo, longAgo);
+  assert.equal(await store.sweep(30), 1);
+  assert.deepEqual([existsSync(oldPath), existsSync(newPath)], [false, true]);
+  assert.equal((await store.get(form.id)).id, form.id);
+  const last = (await store.log.read()).at(-1)!;
+  assert.deepEqual([last.who, last.what], ["Ada", "files.swept"]);
+  await assert.rejects(store.sweep(0), /one or more/);
 });

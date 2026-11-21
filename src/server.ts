@@ -22,7 +22,7 @@ import { docxPdfEngine, docxToPdf } from "./pdf.js";
 import { proposeMap } from "./propose.js";
 import { fromCsvText, fromJsonValue } from "./records.js";
 import { reportMarkdown } from "./report.js";
-import type { Store } from "./store.js";
+import { StaleForm, type Store } from "./store.js";
 
 const MAX_BODY = 25 * 1024 * 1024;
 const PAGE = join(dirname(fileURLToPath(import.meta.url)), "..", "web", "index.html");
@@ -139,7 +139,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
         else if (method === "DELETE" && parts[4]) next = removeFlatBlank(form, parts[4]);
         else throw new HttpError(404, "Not found.");
       } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, e instanceof Error ? e.message : "Could not change that blank."); }
-      await store.save(next);
+      next = await store.save(next);
       return send(200, { form: next, problems: mapProblems(next), pages: await pdfPages(await store.file(id), next) });
     }
     if (parts[3] === "propose" && method === "POST") {
@@ -148,8 +148,8 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       const proposal = await proposeMap(form, set.fields);
       const { form: next, refused } = setLinks({ ...form, map: {} }, proposal.links, set.fields, proposal.by);
       const saved = { ...next, confirmedAt: null, proposedBy: proposal.by };
-      await store.save(saved);
-      return send(200, { form: saved, notes: [...proposal.notes, ...refused], problems: mapProblems(saved, set.fields) });
+      const kept = await store.save(saved);
+      return send(200, { form: kept, notes: [...proposal.notes, ...refused], problems: mapProblems(saved, set.fields) });
     }
     if (parts[3] === "map" && method === "PUT") {
       need("editor");
@@ -160,7 +160,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
         const rules = (b.rules as ClauseRule[]).filter((r) => r && typeof r.clauseId === "string" && typeof r.describedAs === "string");
         if (JSON.stringify(rules) !== JSON.stringify(next.rules)) next = setRules(next, rules);
       }
-      await store.save(next);
+      next = await store.save(next);
       return send(200, { form: next, notes: refused, problems: mapProblems(next, fields) });
     }
     if (parts[3] === "confirm" && method === "POST") {
@@ -171,7 +171,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       const fields = b.records ? recordsFrom(b.records).fields : undefined;
       let next;
       try { next = confirmMap(form, fields); } catch (e) { throw new HttpError(409, e instanceof Error ? e.message : "Cannot confirm."); }
-      await store.save(next);
+      next = await store.save(next);
       return send(200, { form: next, problems: [] });
     }
     if (parts[3] === "fill" && method === "POST") {
@@ -204,9 +204,9 @@ export async function startServer(opts: { port: number; store: Store; host?: str
 
   const server = createServer((req, res) => {
     handle(req, res).catch((e) => {
-      const status = e instanceof HttpError ? e.status : 500;
+      const status = e instanceof HttpError ? e.status : e instanceof StaleForm ? 409 : 500;
       if (status === 500) console.error(e);
-      const message = e instanceof HttpError ? e.message : "Something went wrong on the server. See its log.";
+      const message = e instanceof HttpError || e instanceof StaleForm ? e.message : "Something went wrong on the server. See its log.";
       if (!res.headersSent) res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ error: message }));
     });

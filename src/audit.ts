@@ -17,7 +17,7 @@ import type { FillReport } from "./report.js";
 export type LogEntry = {
   at: string;
   who: string;
-  what: "form.added" | "form.replaced" | "form.removed" | "map.changed" | "map.confirmed" | "form.filled" | "plan.made";
+  what: "form.added" | "form.replaced" | "form.removed" | "map.changed" | "map.confirmed" | "form.filled" | "plan.made" | "files.swept";
   form: string;
   /** The form file's fingerprint and the map's, at that moment. */
   formHash?: string;

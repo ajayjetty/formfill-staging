@@ -51,6 +51,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 For a web form: what WOULD go into each field. Nothing is typed or sent
   formfill user add <name> --roles editor,confirmer,filler | user list | user remove <name>
                                                 Accounts for the web screen. With none, it has no sign-in
+  formfill sweep --days N                       Remove filled files and reports older than N days (forms and the log stay)
   formfill log [--last N] [--verify]            What was done, by whom and when; --verify checks no line was changed
   formfill verify <filled file> <report.json> [--form <form>]
                                                 Check a filled file is the one its report was made for
@@ -66,7 +67,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Add --by "Name" to any command to say who is acting (default: your user name). Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -190,6 +191,12 @@ async function main(): Promise<void> {
       return;
     }
     throw new Error("formfill user list | formfill user add <name> --roles editor,confirmer,filler,admin | formfill user remove <name>");
+  }
+  if (cmd === "sweep") {
+    const days = Number(str(a.flags.days));
+    const removed = await store.sweep(days);
+    console.log(`${removed} filled file${removed === 1 ? "" : "s"} and report${removed === 1 ? "" : "s"} older than ${days} days removed. Forms, maps and the log were not touched.`);
+    return;
   }
   if (cmd === "log") {
     const check = await store.log.verify();

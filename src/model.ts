@@ -110,6 +110,8 @@ export type Form = {
   rules: ClauseRule[];
   /** Who proposed the map last: "stand-in" or the model id. Null when set by hand. */
   proposedBy: string | null;
+  /** Counts each save. A save made from an older copy than the one on file is refused, so two people cannot lose each other's change. */
+  rev?: number;
   /** Who last changed the map or the blanks, and who said yes, as the store was told. */
   changedBy?: string;
   confirmedBy?: string;

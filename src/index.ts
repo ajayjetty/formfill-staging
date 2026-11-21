@@ -6,7 +6,7 @@ export { fromCsvText, fromCsvFile, fromJsonValue, fromJsonFile, fromApi, fromQue
 export { decideClauses, evaluateCondition, type ClauseRule, type ClauseCondition, type ClauseDecision } from "./clauses.js";
 export { buildReport, reportMarkdown, type FillReport, type ReportRow, type ClauseRow, type RowState } from "./report.js";
 export { docxToPdf, docxPdfEngine } from "./pdf.js";
-export { Store } from "./store.js";
+export { Store, StaleForm } from "./store.js";
 export { config, type Config } from "./config.js";
 /** The lower-level Word engine, for builders who want to work on the file directly. */
 export * as docx from "./docx.js";
