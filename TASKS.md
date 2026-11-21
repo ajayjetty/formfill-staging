@@ -212,7 +212,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [ ] **174.** Translate the web screen's wording: a strings file and two languages. *Proof:* test: no hard-coded wording left.
 - [ ] **175.** Web screen accessibility pass: keyboard only, screen reader labels, contrast. *Proof:* checklist in docs, automated checks in tests.
 - [ ] **176.** Phone-width pass on every screen, including the page view. *Proof:* screenshots in `docs/proof/`.
-- [ ] **177.** Speed: a 200-page form and a 10,000-row CSV, measured. *Proof:* numbers recorded in `docs/PERFORMANCE.md` from a real run.
+- [x] **177.** Speed: a 200-page form and a 10,000-row CSV, measured. *Proof:* numbers recorded in `docs/PERFORMANCE.md` from a real run.
 - [ ] **178.** Stream large CSV files instead of reading them whole. *Proof:* test with a large file.
 - [x] **179.** Memory and time limits on uploads, with a zip-bomb test. *Proof:* tests.
 - [x] **180.** Fuzz the Word reader with broken files. *Proof:* no crash across the fuzz run.

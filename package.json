@@ -36,6 +36,7 @@
     "cli": "tsx src/cli.ts",
     "scan": "sh scripts/scan.sh",
     "packs": "tsx examples/packs.ts",
+    "measure": "tsx examples/measure.ts",
     "docs:packs": "tsx examples/make-packs-doc.ts",
     "extension": "npm run build && cp dist/inpage.js extension/inpage.js",
     "pack-check": "sh scripts/pack-check.sh",
