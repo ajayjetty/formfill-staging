@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+/** Runs every `npm run cli -- ...` command of a docs page, in order, against a fresh data folder. */
+function runPage(page: string): { ran: number; lastOut: string; files: string[] } {
+  const dataDir = mkdtempSync(join(tmpdir(), "formfill-walk-"));
+  const commands = Array.from(readFileSync(page, "utf8").matchAll(/```bash\nnpm run cli -- (.+)\n```/g), (m) => m[1]);
+  let lastOut = "";
+  for (const c of commands) {
+    try {
+      lastOut = execFileSync("sh", ["-c", `node --import tsx src/cli.ts ${c}`], { env: { ...process.env, FORMFILL_DATA_DIR: dataDir, FORMFILL_PROPOSER: "standin", ANTHROPIC_API_KEY: "" }, encoding: "utf8" });
+    } catch (e) {
+      const err = e as { status?: number; stdout?: string; stderr?: string };
+      // Exit code 2 means "filled, and something needs a look". Anything else is a broken walk-through.
+      assert.equal(err.status, 2, `"${c}" failed: ${err.stderr}`);
+      lastOut = err.stdout ?? "";
+    }
+  }
+  const forms = join(dataDir, "forms");
+  const files = readdirSync(forms).flatMap((id) => { try { return readdirSync(join(forms, id, "out")); } catch { return []; } });
+  return { ran: commands.length, lastOut, files };
+}
+
+test("docs/USE-CASES.md: every command runs, and the three walk-throughs make their files", { timeout: 120_000 }, () => {
+  const r = runPage("docs/USE-CASES.md");
+  assert.equal(r.ran, 16);
+  assert.equal(r.files.filter((f) => f.endsWith(".docx")).length, 7, "three letters, three agreements, one application");
+  assert.equal(r.files.filter((f) => f.endsWith(".report.md")).length, 7);
+  assert.match(r.lastOut, /1 blank had nothing in the record/);
+});

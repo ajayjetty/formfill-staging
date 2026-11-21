@@ -16,10 +16,10 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **8.** Write `docs/HOW-BLANKS-ARE-FOUND.md` with one example per blank style. *Proof:* every example is also a test case.
 - [x] **9.** Build a corpus of 12 made-up forms saved as `.docx` by a writer other than this project's own builder, under `examples/corpus/`, with blank counts a person counted (done with macOS `textutil`, which drops tables; forms saved by Word and Google Docs are asked for in task 19). *Proof:* tests read and fill all 12.
 - [ ] **10.** OWNER: install LibreOffice, run `npm test`, and tick when the PDF test passes. *Proof:* the skipped test passes.
-- [ ] **11.** After PDF runs: compare each PDF's text with the Word text for the three forms. *Proof:* test: same words in the same order.
+- [ ] **11.** BLOCKED on task 10: compare each PDF's text with the Word text for the three forms. *Proof:* test: same words in the same order.
 - [ ] **12.** OWNER: put a key in `.env` and run one live proposal on the loan agreement. *Proof:* the proposal is saved to `docs/proof/live-proposal.json` with the key absent.
-- [ ] **13.** Add a recorded-answer test for the model path from that live run. *Proof:* test replays it with no key.
-- [ ] **14.** Add `docs/USE-CASES.md`: letters, contracts, applications, each a short walk-through with the commands. *Proof:* each walk-through runs as a script in CI.
+- [ ] **13.** BLOCKED on task 12: add a recorded-answer test for the model path from that live run. *Proof:* test replays it with no key.
+- [x] **14.** Add `docs/USE-CASES.md`: letters, contracts, applications, each a short walk-through with the commands. *Proof:* each walk-through runs as a script in CI.
 - [ ] **15.** Add `docs/FOR-BUILDERS.md`, `docs/FOR-STARTUPS.md`, `docs/FOR-ENTERPRISES.md`. *Proof:* each has one runnable example.
 - [ ] **16.** Draft launch post in the owner's voice at `docs/blog/launch-post.md` (not published). *Proof:* owner reads it.
 - [ ] **17.** Add a GitHub Actions workflow file: typecheck, tests, scan, on Node 22 and 24 (runs when the repo has Actions). *Proof:* workflow file passes `actionlint` or a dry read.
