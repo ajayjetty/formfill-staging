@@ -48,18 +48,16 @@ Rules of the code:
 - **A4, fails. Words decide meaning in three files.** The stand-in proposer (`src/propose.ts`) matches the words of a blank's label against field names to suggest a link. The never-fill rules for web pages (`src/web.ts`, `src/inpage.ts`) read a field's name and label for words like "password" and "card number". The first only suggests and a person confirms; the second only ever refuses a field. Both are still word matching. What to do: nothing to work around; whether to replace them is the owner's decision.
 - **A3, fails. Unused code has not been looked for with a tool.** What to do: run `npx knip` yourself.
 - **A7, part.** Settings come from the environment and are read in one file. But forms and the log are kept in a folder on the server's own disk, and the log is a file, not standard output. What to do: put the data folder on a disk that is backed up; run one server per data folder.
-- **B4 and B6, part.** Bad input is refused in plain words where it has been tested (uploads, records, damaged files, a model's answer). There is no written schema per route, not every route has its own bad-input test, and nothing tests what an unexpected failure shows.
 - **J1, part.** The log says what changed, from what, to what, who and when, and a line caused through the web server carries its request's id. A change made with the command or the library carries no request id: there is no request.
-- **J2 and J3, part.** Each model call is logged with the model, the size of the request and answer, and the time taken. No cost in money is recorded, because no price is on file and none is invented. No real call has been made, so no real figure exists. Fill times are in `docs/PERFORMANCE.md`; the median and slow end per task are not.
-- **J5, part.** `/api/health` answers, and a PDF conversion and an API read each have a time limit. Nothing tests a model call that hangs.
+- **J2 and J3, part.** Each model call is logged with the model, the size of the request and answer, and the time taken. No cost in money is recorded, because no price is on file and none is invented. No real call has been made, so no real figure exists. Fill times, with the median and the slow end, are in `docs/PERFORMANCE.md`.
 - **J6, fails.** There is no trace export.
-- **K1 and K2, part and fails.** A data folder saved on 2026-11-21 is kept in the tests and must stay readable. Nothing older is tested, the stored form carries no format number, and there is no `UPGRADING.md`. Nothing has been released, so there is nothing yet to upgrade from.
-- **K4 and K5, fail.** No restore drill has been run and there is no release to roll back. What to do: back up the data folder; it is plain files.
+- **K1, K2 and K5, part.** A data folder saved on 2026-11-21 is kept in the tests and must stay readable, `UPGRADING.md` says how to upgrade and go back, and its checks run against that folder. Nothing has been released, so nobody has upgraded or rolled back a real installation, and the stored form carries no format number.
+- **K4, fails.** No restore drill has been run. What to do: back up the data folder; it is plain files.
 - **H6, fails.** There is no export or erase of one person's data. FormFill keeps forms, maps, filled files and a log; your records stay where they are. Filled files older than a number of days can be swept (`sweep`), and that is a true delete.
 
 The model:
 
-- **C6, D1, D2, D3, D4, D5, D6, D7, F7, fail; E3 and F1, part. Nothing here has been run against a real model.** There is no eval set, no recorded run, and no test of a real model being told to misbehave by the words of a form. What is tested is what would be sent (blank labels and field names, never values) and that whatever comes back is checked before use. What to do: treat a model's proposal as a draft, which the confirm step already makes you do.
+- **C6, D2, D3, D4, D5, D6, D7, F7, fail; E3 and F1, part. Nothing here has been run against a real model.** The success criteria, eight graded cases and a runner exist (`evals/`, `npm run eval`), but there is no recorded run against a real model, and no test of a real model being told to misbehave by the words of a form. What is tested is what would be sent (blank labels and field names, never values) and that whatever comes back is checked before use. What to do: treat a model's proposal as a draft, which the confirm step already makes you do.
 
 Secrets, names, supply chain:
 

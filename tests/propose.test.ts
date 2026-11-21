@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newForm } from "../src/form.js";
-import { proposalRequest, proposeStandIn, readProposal } from "../src/propose.js";
+import { createServer } from "node:http";
+import { proposalRequest, proposeStandIn, proposeWithAnthropic, readProposal } from "../src/propose.js";
 import { config } from "../src/config.js";
 import { membershipApplication, welcomeLetter } from "../examples/make-forms.js";
 
@@ -99,4 +100,24 @@ test("the stand-in can try a form in Spanish, French, German, Portuguese or Hind
     const got = form.blanks.map((b) => { const l = proposeStandIn(form, fields).links[b.id]; return !l ? "-" : l.fill === "record" ? l.field : l.fill; });
     assert.deepEqual(got, ["full_name", "date_of_birth", "address", "city", "phone", "email", "signing"], language);
   }
+});
+
+test("J5: a model call that hangs is stopped with a clear message, tried once, and changes nothing", { timeout: 30_000 }, async () => {
+  // A stand-in for the model's address on this machine: it takes the request and never answers.
+  let requests = 0;
+  const open = new Set<import("node:net").Socket>();
+  const hung = createServer(() => { requests++; });
+  hung.on("connection", (s) => { open.add(s); s.on("close", () => open.delete(s)); });
+  await new Promise<void>((r) => hung.listen(0, "127.0.0.1", r));
+  const baseURL = `http://127.0.0.1:${(hung.address() as { port: number }).port}`;
+  const form = newForm(welcomeLetter(), "Welcome letter");
+  try {
+    const started = Date.now();
+    await assert.rejects(proposeWithAnthropic(form, ["full_name"], { apiKey: "test-key-not-real", model: "test-model", timeoutMs: 1000, baseURL }), /The model did not answer within 1 second, so the request was stopped\. Nothing was changed\./);
+    assert.ok(Date.now() - started < 5000, "it stopped at the limit, not later");
+    assert.equal(requests, 1, "asked once: no quiet second try");
+    assert.deepEqual(form.map, {}, "the form is as it was");
+    // And an address nothing listens on is said as that, not as a timeout.
+    await assert.rejects(proposeWithAnthropic(form, ["full_name"], { apiKey: "test-key-not-real", model: "test-model", timeoutMs: 2000, baseURL: "http://127.0.0.1:9" }), /The model could not be reached\. Nothing was changed\./);
+  } finally { for (const s of open) s.destroy(); hung.close(); }
 });

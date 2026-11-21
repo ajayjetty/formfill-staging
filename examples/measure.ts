@@ -22,3 +22,23 @@ const a = performance.now();
 const batch = await fillBatch({ form: card, file: small, set: { ...set, records: set.records.slice(0, 1000) } });
 console.log(`fill a 4-blank form for 1,000 records (in memory, no files written): ${(performance.now() - a).toFixed(0)} ms, ${batch.summary.ready} ready`);
 console.log(`memory at the end: ${(process.memoryUsage().rss / 1024 / 1024).toFixed(0)} MB`);
+
+// Per task, the middle and the slow end: each of the three example forms, read 200 times and filled 200 times.
+const { EXAMPLE_FORMS } = await import("./make-forms.js");
+const { proposeStandIn } = await import("../src/propose.js");
+const { fromCsvFile } = await import("../src/records.js");
+const members = await fromCsvFile("examples/records/members.csv");
+const spread = (ms: number[]) => { const s = [...ms].sort((x, y) => x - y); return `median ${s[Math.floor(s.length / 2)].toFixed(1)} ms, slowest 1 in 20 at ${s[Math.floor(s.length * 0.95)].toFixed(1)} ms or more, slowest ${s[s.length - 1].toFixed(1)} ms`; };
+console.log("\nPer task, 200 runs each (file to file in memory; no disk, no model):");
+for (const ex of EXAMPLE_FORMS) {
+  const bytes = ex.make();
+  const reads: number[] = [], fills: number[] = [];
+  let f = newForm(bytes, ex.name);
+  for (let i = 0; i < 200; i++) { const s = performance.now(); f = newForm(bytes, ex.name); reads.push(performance.now() - s); }
+  // Whatever the stand-in could not place is left for hand, so the map can be confirmed: the timing is of the fill, not of the map.
+  f = setLinks(f, proposeStandIn(f, members.fields).links, members.fields).form;
+  f = confirmMap(setLinks(f, Object.fromEntries(f.blanks.filter((b) => !f.map[b.id]).map((b) => [b.id, { fill: "by_hand" }]))).form);
+  for (let i = 0; i < 200; i++) { const s = performance.now(); fillForm({ form: f, file: bytes, record: members.records[i % members.records.length], recordFrom: "members.csv" }); fills.push(performance.now() - s); }
+  console.log(`  ${ex.name}: read and find blanks: ${spread(reads)}`);
+  console.log(`  ${ex.name}: fill one record: ${spread(fills)}`);
+}

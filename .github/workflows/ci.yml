@@ -40,6 +40,9 @@ jobs:
       # Every ticked task still has its evidence.
       - run: npm run evidence
         if: matrix.node == 22
+      # Progress by version in VERSIONS.md and STATUS.md is what the task list and the evidence file say.
+      - run: npm run versions
+        if: matrix.node == 22
       # A list of everything the published package would depend on, kept with each run.
       - run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
         if: matrix.node == 22

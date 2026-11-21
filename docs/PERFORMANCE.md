@@ -14,6 +14,23 @@ npm run measure
 | Fill a four-blank form for 1,000 records, in memory | 452 ms |
 | Memory in use at the end of the whole run | 251 MB |
 
+## Per task: the middle and the slow end
+
+From the same command, run again on 2026-11-21 (Node 22.20, the same laptop, other work running). Each of the three example forms was read 200 times and filled 200 times, in memory, with no disk and no model.
+
+| Task | Median | Slowest 1 in 20 took at least | Slowest of 200 |
+|---|---|---|---|
+| Welcome letter: read and find blanks | 0.3 ms | 0.4 ms | 0.8 ms |
+| Welcome letter: fill one record | 0.5 ms | 0.7 ms | 0.9 ms |
+| Loan agreement: read and find blanks | 0.4 ms | 0.4 ms | 0.8 ms |
+| Loan agreement: fill one record | 0.5 ms | 0.8 ms | 1.2 ms |
+| Membership application: read and find blanks | 0.4 ms | 0.5 ms | 0.6 ms |
+| Membership application: fill one record | 0.6 ms | 0.9 ms | 1.2 ms |
+
+These are one-page forms built by this project's code. A form saved by Word carries more markup and will be slower; that has not been measured.
+
+**The cost and time of a model call are not here, because none has been made.** A proposal is one request per form. When a key is on file, `npm run eval` records the size of each request and answer in tokens and the time each took; a price is your own rate times those tokens. A call that has not answered in two minutes is stopped.
+
 ## What these do and do not say
 
 - Reading and filling are plain code with no model call, so the time is the file work alone.

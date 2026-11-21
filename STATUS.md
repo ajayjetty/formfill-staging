@@ -2,11 +2,24 @@
 
 Updated: 2026-11-21. Private staging repo: `ajayjetty/formfill-staging`. Nothing is published.
 
+## Progress by version
+
+<!-- versions:start -->
+| Version | Tasks | Ticked | Counts? | Quality level asked | Checks passing | Gate |
+|---|---|---|---|---|---|---|
+| **V1** (December 2026) | 1 to 20 | 15 of 20 | yes | 2 | 35 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
+| **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 35 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 35 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 38 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
+
+Working on **V1** only. Its gate is not passed: 5 of its tasks are open (12, 13, 16, 19, 20; all need the owner or a key) and 24 quality checks are not yet a pass (0 the build session can move, 16 wait for the owner, 8 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
+<!-- versions:end -->
+
 ## Quality (the owner's order of 2026-11-21: quality outranks task count)
 
-Audited against the 84-check standard. **FormFill does not hold level 1 yet.** Of 84 checks: 34 pass, 15 part, 25 fail, 10 do not apply. Level 1: 14 of 19 pass; A4 fails (word matching decides meaning in three files, an owner decision); J1, J2 and K1 are part. The audit, what was fixed, and what waits for the owner: [QUALITY-AUDIT.md](QUALITY-AUDIT.md). One line of evidence per check: [quality/EVIDENCE.md](quality/EVIDENCE.md). Each README claim and its proof: [quality/CLAIMS.md](quality/CLAIMS.md).
+Audited against the 84-check standard. **FormFill does not hold level 1 yet.** Of 84 checks: 38 pass, 14 part, 22 fail, 10 do not apply. Level 1: 14 of 19 pass; A4 fails (word matching decides meaning in three files, an owner decision); J1, J2 and K1 are part. The audit, what was fixed, and what waits for the owner: [QUALITY-AUDIT.md](QUALITY-AUDIT.md). One line of evidence per check: [quality/EVIDENCE.md](quality/EVIDENCE.md). Each README claim and its proof: [quality/CLAIMS.md](quality/CLAIMS.md).
 
-No new features are being added. 159 of 200 tasks are ticked, each with evidence a script resolves (`npm run evidence`); tasks 16, 72, 114 and 135 were unticked.
+No new features are being added. Tasks 16, 72, 114 and 135 were unticked in the audit. Only V1's ticks count today (see the table above).
 
 ## How to run it
 

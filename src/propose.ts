@@ -141,10 +141,15 @@ export function readProposal(answer: unknown, form: Pick<Form, "blanks">, fields
   return { links, by, notes };
 }
 
+/** How long one proposal may take before it is stopped. A long form's proposal is one request; two minutes is far past the slowest expected. */
+const MODEL_TIMEOUT_MS = 120_000;
+
 /** The model proposer, on the builder's own key. One request per proposal. */
-export async function proposeWithAnthropic(form: Pick<Form, "blanks" | "name">, fields: readonly string[], opts: { apiKey: string; model: string }): Promise<Proposal> {
+export async function proposeWithAnthropic(form: Pick<Form, "blanks" | "name">, fields: readonly string[], opts: { apiKey: string; model: string; timeoutMs?: number; baseURL?: string }): Promise<Proposal> {
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
-  const client = new Anthropic({ apiKey: opts.apiKey });
+  const timeoutMs = opts.timeoutMs ?? MODEL_TIMEOUT_MS;
+  // One request, one try. A call that fails is said; it is never tried again quietly.
+  const client = new Anthropic({ apiKey: opts.apiKey, timeout: timeoutMs, maxRetries: 0, ...(opts.baseURL ? { baseURL: opts.baseURL } : {}) });
   const started = Date.now();
   const response = await client.messages.create({
     model: opts.model,
@@ -152,6 +157,10 @@ export async function proposeWithAnthropic(form: Pick<Form, "blanks" | "name">, 
     system: SYSTEM,
     messages: [{ role: "user", content: proposalRequest(form, fields) }],
     output_config: { format: { type: "json_schema", schema: SCHEMA } },
+  }).catch((e: unknown) => {
+    if (e instanceof Anthropic.APIConnectionTimeoutError) throw new Error(`The model did not answer within ${Math.ceil(timeoutMs / 1000)} second${Math.ceil(timeoutMs / 1000) === 1 ? "" : "s"}, so the request was stopped. Nothing was changed. Try again, or link the blanks by hand.`);
+    if (e instanceof Anthropic.APIConnectionError) throw new Error("The model could not be reached. Nothing was changed. Check the network, or link the blanks by hand.");
+    throw e;
   });
   if (response.stop_reason === "refusal") throw new Error("The model declined to read this form. Link the blanks by hand, or use the stand-in proposer.");
   if (response.stop_reason === "max_tokens") throw new Error("The model's answer was cut off. This form has too many blanks for one proposal; link them by hand.");

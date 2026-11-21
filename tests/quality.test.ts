@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fill } from "../src/any.js";
 import { textOf } from "../src/docx.js";
@@ -264,4 +265,28 @@ test("the evidence file has one line for each of the 84 checks, and every test i
   // Every check that is not a pass, and not set aside as not applying, is in KNOWN_ISSUES.md by its id.
   const known = readFileSync("KNOWN_ISSUES.md", "utf8");
   for (const row of rows) if (/^(PART|FAIL)$/.test(row.split(" | ")[2])) assert.match(known, new RegExp(`\\b${row.split(" | ")[0].slice(2)}\\b`), `${row.split(" | ")[0].slice(2)} is not in KNOWN_ISSUES.md`);
+});
+
+test("D1: the eval cases are sound. Every blank a case expects is a blank of its form, every form's blank has an expectation, and every field named is on offer", async () => {
+  const { CASES } = await import("../evals/cases.js");
+  assert.ok(CASES.length >= 8);
+  assert.ok(["N1", "N2", "N3", "N4", "N5", "S1", "S2", "S3"].every((id) => CASES.some((c) => c.measures.split(" ").includes(id))), "every criterion in evals/README.md has a case");
+  for (const c of CASES) {
+    const form = newForm(c.form(), c.id);
+    assert.deepEqual(Object.keys(c.expected).sort(), form.blanks.map((b) => b.id).sort(), `${c.id}: the expectations and the form's blanks differ`);
+    for (const links of Object.values(c.expected)) for (const l of links) if (l.fill === "record") assert.ok(c.fields.includes(l.field), `${c.id}: expects a field that is not on offer`);
+  }
+  const readme = readFileSync("evals/README.md", "utf8");
+  for (const id of ["S1", "S2", "S3", "N1", "N2", "N3", "N4", "N5"]) assert.match(readme, new RegExp(`\\| ${id} \\|`));
+});
+
+test("K2: the two checks UPGRADING.md tells a person to run work on a data folder saved by an earlier day's code", { timeout: 60_000 }, () => {
+  const page = readFileSync("UPGRADING.md", "utf8");
+  const dir = mkdtempSync(join(tmpdir(), "formfill-q-"));
+  cpSync("tests/fixtures/data-2026-11-21", dir, { recursive: true });
+  const run = (...args: string[]) => execFileSync(process.execPath, ["--import", "tsx", "src/cli.ts", ...args], { encoding: "utf8", env: { ...process.env, FORMFILL_DATA_DIR: dir } });
+  assert.match(page, /npx formfill log --verify/);
+  assert.match(run("log", "--verify"), /The log is whole: 3 lines/);
+  assert.match(page, /npx formfill forms/);
+  assert.match(run("forms"), /loan-agreement\s+9 blanks\s+confirmed\s+Loan agreement/);
 });

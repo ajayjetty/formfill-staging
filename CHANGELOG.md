@@ -4,6 +4,8 @@
 
 First cut of FormFill as a tool of its own.
 
+**To go back from this version:** there is no earlier release. Remove the package; your data folder is plain files and stays as it is. See `UPGRADING.md`.
+
 **Changed by the quality audit of 2026-11-21** (see `QUALITY-AUDIT.md`)
 - A hand-off takes only an `approval` made with `approve(who, file, destination)`; the name-only `approvedBy` is gone. Every hand-off needs a `ledger`, and the same file cannot go to the same place twice.
 - Removing a form moves it aside; `restore` brings it back.

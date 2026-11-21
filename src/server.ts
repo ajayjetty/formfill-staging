@@ -26,11 +26,14 @@ import { reportMarkdown } from "./report.js";
 import { StaleForm, type Store } from "./store.js";
 
 const MAX_BODY = 25 * 1024 * 1024;
+const OPS: readonly string[] = ["equals", "notEquals", "greaterThan", "lessThan", "exists", "missing", "includes"];
 const PAGE = join(dirname(fileURLToPath(import.meta.url)), "..", "web", "index.html");
 
 /** Values a person typed for fields a record lacks. One that is too long is refused whole: it is never cut short. */
 function typedValues(b: Record<string, unknown>): { typed?: Record<string, string>; typedBy?: string } {
-  if (!b.typed || typeof b.typed !== "object") return {};
+  if (b.typedBy !== undefined && typeof b.typedBy !== "string") throw new HttpError(400, "typedBy must be a name, as text. Nothing was filled.");
+  if (b.typed === undefined) return {};
+  if (!b.typed || typeof b.typed !== "object" || Array.isArray(b.typed)) throw new HttpError(400, "typed must be a set of field names, each with the text typed for it. Nothing was filled.");
   const typed: Record<string, string> = {};
   for (const [field, value] of Object.entries(b.typed as Record<string, unknown>)) {
     if (typeof value !== "string") throw new HttpError(400, `The value typed for "${field}" is not text.`);
@@ -56,7 +59,10 @@ async function body(req: IncomingMessage): Promise<Buffer> {
 }
 async function json(req: IncomingMessage): Promise<Record<string, unknown>> {
   if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) throw new HttpError(415, "Send JSON.");
-  try { return JSON.parse((await body(req)).toString("utf8") || "{}"); } catch { throw new HttpError(400, "That is not valid JSON."); }
+  let value: unknown;
+  try { value = JSON.parse((await body(req)).toString("utf8") || "{}"); } catch { throw new HttpError(400, "That is not valid JSON."); }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "Send a JSON object: names and values inside { }.");
+  return value as Record<string, unknown>;
 }
 
 /** Records as the page sends them: { kind: "csv" | "json", text, name }. */
@@ -182,8 +188,20 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       const b = await json(req);
       const fields = b.records ? recordsFrom(b.records).fields : undefined;
       let { form: next, refused } = setLinks(form, (b.links ?? {}) as Record<string, unknown>, fields);
+      if (b.rules !== undefined && !Array.isArray(b.rules)) throw new HttpError(400, "rules must be a list. Nothing was saved.");
+      if (b.links !== undefined && (!b.links || typeof b.links !== "object" || Array.isArray(b.links))) throw new HttpError(400, "links must be a set of blank ids, each with a link. Nothing was saved.");
       if (Array.isArray(b.rules)) {
-        const rules = (b.rules as ClauseRule[]).filter((r) => r && typeof r.clauseId === "string" && typeof r.describedAs === "string");
+        // A rule that is not in shape is refused with the whole request. It is never dropped quietly: a dropped rule would change which clauses a form prints.
+        const rules = (b.rules as unknown[]).map((raw, n) => {
+          const r = raw as Partial<ClauseRule> | null;
+          const bad = (why: string): never => { throw new HttpError(400, `Rule ${n + 1} is not a rule: ${why}. Nothing was saved.`); };
+          if (!r || typeof r !== "object") return bad("it is not a set of names and values");
+          if (typeof r.clauseId !== "string" || !form.clauses.includes(r.clauseId)) bad(`its clause is not one of this form's (${form.clauses.join(", ") || "the form has none"})`);
+          if (typeof r.describedAs !== "string") bad("it has no describedAs sentence");
+          if (r.when !== undefined && (!Array.isArray(r.when) || r.when.some((c) => !c || typeof c.field !== "string" || !OPS.includes(c.op)))) bad(`each condition needs a field and an op, and an op is one of: ${OPS.join(", ")}`);
+          if (r.match !== undefined && r.match !== "all" && r.match !== "any") bad("match is all or any");
+          return r as ClauseRule;
+        });
         if (JSON.stringify(rules) !== JSON.stringify(next.rules)) next = setRules(next, rules);
       }
       next = await store.save(next);
@@ -204,8 +222,10 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       need("filler");
       const b = await json(req);
       const set = recordsFrom(b.records);
-      const i = Number(b.index);
-      if (!Number.isInteger(i) || !set.records[i]) throw new HttpError(400, "Pick a record.");
+      const i = b.index;
+      if (typeof i !== "number" || !Number.isInteger(i) || !set.records[i]) throw new HttpError(400, `Pick a record: index must be a whole number from 0 to ${set.records.length - 1}. Nothing was filled.`);
+      for (const flag of ["preview", "pdf", "flatten"]) if (b[flag] !== undefined && typeof b[flag] !== "boolean") throw new HttpError(400, `${flag} must be true or false. Nothing was filled.`);
+      if (b.dateLocale !== undefined && b.dateLocale !== "" && (typeof b.dateLocale !== "string" || !/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(b.dateLocale))) throw new HttpError(400, "dateLocale must be a language tag such as en-GB. Nothing was filled.");
       let filled;
       try { filled = await fill({ form, file: await store.file(id), record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: b.preview === true, ...(typeof b.dateLocale === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(b.dateLocale) ? { dateLocale: b.dateLocale } : {}) , flatten: b.flatten === true, ...typedValues(b) }); }
       catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(409, e instanceof Error ? e.message : "Could not fill."); }

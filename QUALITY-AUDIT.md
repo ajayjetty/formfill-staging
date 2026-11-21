@@ -12,14 +12,14 @@ A test (`tests/quality.test.ts`) fails if the evidence file is missing a check, 
 
 ## The short answer
 
-**FormFill does not hold level 1 yet.** It holds no level.
+**FormFill does not hold level 1 yet.** It holds no level. Work goes version by version ([VERSIONS.md](VERSIONS.md)); the version being worked on is V1, whose gate asks for level 2.
 
 | Level | Checks | Pass | Part | Fail | Does not apply |
 |---|---|---|---|---|---|
 | 1. Private build | 19 | 14 | 3 | 1 | 1 |
-| 2. Public release | 47 | 17 | 10 | 14 | 6 |
+| 2. Public release | 47 | 21 | 9 | 11 | 6 |
 | 3. Enterprise ready | 18 | 3 | 2 | 10 | 3 |
-| All | 84 | 34 | 15 | 25 | 10 |
+| All | 84 | 38 | 14 | 22 | 10 |
 
 A "part" is not counted as a pass. "Does not apply" is the build session's reading (no walled-off accounts, no model tools, no phone app) and needs the owner's agreement.
 
@@ -63,6 +63,11 @@ Each of these was found by the audit, fixed, and is held by a named test.
 | Nothing tested that a password field is refused by its type alone | Tested (found by the deliberate breaks) | `tests/web.test.ts`, `tests/inpage.test.ts` |
 | The README's library example did not run as written | It runs, and a test runs it | `tests/claims.test.ts` |
 | The README gave the wrong Node version, three dependencies for four, and overstated web forms and sign-in | Corrected; each bullet now has a row in `quality/CLAIMS.md` | `tests/claims.test.ts`, L1 |
+| A request body of `null`, a list or a bare word made the server answer 500 | Refused with a 400 and a sentence. Every published route now faces over 150 wrong requests in a test | `tests/routes.test.ts` |
+| A clause rule that was not in shape was dropped without a word, which would change what a form prints | The whole request is refused and nothing is saved | `tests/routes.test.ts` |
+| A row number sent as text, or typed values of the wrong kind, were coerced or ignored | Refused, with what is wanted | `tests/routes.test.ts` |
+| A model call had no time limit of its own, and the SDK would retry a failed call twice without saying | One try, stopped at two minutes, with a clear message | `tests/propose.test.ts`, J5 |
+| There were no written success criteria for the model's one task | `evals/README.md`, eight graded cases and a runner. Not yet run against a real model | `tests/quality.test.ts`, D1 |
 | CI actions were named by tag | Pinned by commit; a tool proposes updates | `quality/EVIDENCE.md`, I8 |
 | There was no architecture page, conduct page or licence list | `ARCHITECTURE.md`, `CODE_OF_CONDUCT.md`, `THIRD_PARTY_NOTICES.md` (checked in CI) | A1, L6, I2 |
 
@@ -112,6 +117,7 @@ None of these cuts a value short or stops work part way. Each refuses the whole 
 | A join of fields: 2 to 12 fields. A date offset: up to 36,600 days | `src/form.ts` | The link is refused when the map is set |
 | A PDF conversion: 90 seconds | `src/pdf.ts` | An error that says the PDF was not made; the filled Word file stands |
 | An API read: 30 seconds unless set | `src/records.ts` | An error |
+| A model call: two minutes, one try | `src/propose.ts` | An error that says it was stopped; nothing is changed |
 | Sign-in: five wrong tries for one name in ten minutes; a session lasts eight hours | `src/auth.ts` | A wait; a new sign-in |
 | A value too long for a flat PDF's line | `src/pdfform.ts` | Made smaller to a floor, then refused and reported, never clipped |
 
@@ -119,7 +125,7 @@ Shortening for display only (a line of the form shown in the report or the map, 
 
 ### Every remaining `catch` (B5)
 
-There is no empty `catch`. The 32 that remain:
+There is no empty `catch`. The 33 that remain:
 
 | Where | What it does |
 |---|---|
@@ -132,6 +138,7 @@ There is no empty `catch`. The 32 that remain:
 | `src/clauses.ts` (1), `src/repeat.ts` (1) | Answers "is this text a list?" with no. The value is then treated as the plain text it is |
 | `src/web.ts` (2) | A frame whose address cannot be read is not followed (the page's frames are still counted and said); an address that is not a URL is used as given in the page's fingerprint |
 | `src/demo.ts` (1) | Prints a failed PDF conversion and goes on |
+| `src/propose.ts` (1) | Re-raises a model call that timed out or could not connect, in plain words; anything else is passed on as it is |
 
 ### Every delete (K3)
 

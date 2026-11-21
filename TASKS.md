@@ -4,6 +4,8 @@ Exactly 200 tasks to get to the roadmap in `ROADMAP.md`, grouped by month. Each 
 
 Everything built before 21 November 2026 is the baseline and is listed in `STATUS.md`, not here.
 
+**Versions.** The months are grouped into four versions with pass or fail gates: see [VERSIONS.md](VERSIONS.md). V1 is December (tasks 1 to 20). Until V1 passes its gate, no later task is worked on. **A tick below December was made early. The code stays, but the tick does not count until it is re-verified when its version is the one being worked on.**
+
 ## December 2026: a first release that is honest and provable
 
 - [x] **1.** Make `.docx` example output byte-stable and add a test that two builds of each example form are identical. *Proof:* test passes.
