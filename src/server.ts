@@ -133,7 +133,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       const i = Number(b.index);
       if (!Number.isInteger(i) || !set.records[i]) throw new HttpError(400, "Pick a record.");
       let filled;
-      try { filled = fillForm({ form, file: await store.file(id), record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: b.preview === true }); }
+      try { filled = fillForm({ form, file: await store.file(id), record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: b.preview === true, ...(typeof b.dateLocale === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(b.dateLocale) ? { dateLocale: b.dateLocale } : {}) }); }
       catch (e) { throw new HttpError(409, e instanceof Error ? e.message : "Could not fill."); }
       const base = `${id}-${set.where(i).replace(/[^\w]+/g, "-")}`;
       await store.keep(id, `${base}.docx`, filled.docx);

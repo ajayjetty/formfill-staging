@@ -8,7 +8,6 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 - **A blank is found only if it is printed as one**: underscores, `[ ]`, `( )` holding spaces, a name in `< >` or `{ }`, or an empty table cell beside a label. A bare label with nothing after it ("Use:"), or a name in round brackets ("(Start Date)"), is not found. Retype it as a line of underscores or a `{name}`.
 - **Body text only.** Blanks in headers, footers, text boxes, footnotes and comments are not found or filled.
 - **Values go in as the record has them.** No date or number formatting. The one change made: a value that repeats what the form prints around the blank ("$" before it, "days" after it) drops the repeat, and the report says so.
-- **A value with line breaks** goes in as one run of text; the breaks do not become new lines in Word.
 - **Clause rules are simple.** All conditions of a rule must hold. There is no "contains". Two rules for one clause act as "either". Clauses cannot be nested.
 - **Clause markers are typed into the Word file by you.** Nothing guesses which paragraphs are optional.
 
@@ -17,7 +16,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 - **Two blanks that read the same** ("Days: ____" on two lines with nothing else to tell them apart) cannot be confirmed. Give each different words beside it and upload again.
 - **Every empty table cell to the right of a cell with text is treated as a blank**, including a spacer cell. Mark such a cell "by hand". An unfilled cell prints a line of underscores in the filled file.
 - **The stand-in proposer is a word matcher, in English.** It will link "Date" to the date of the fill and anything with "signature" to signing, and it can be wrong. It exists so the demo and tests run with no key. Read every line before you confirm.
-- **The date of the fill** is written in US long style ("November 20, 2026"). The library takes a `dateLocale`; the command and the web screen do not have a setting for it yet.
+- **The date of the fill** is written in US long style ("November 20, 2026") unless you choose another (`--date-locale en-GB`, or the "Dates as" list on the web screen). Dates that come from your records go in exactly as the record has them.
 - **Forms with tracked changes** are untested. Accept or reject the changes in Word first.
 
 ## Not yet proven

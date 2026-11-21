@@ -148,3 +148,26 @@ test("fitValue drops only what the form itself prints", () => {
   assert.deepEqual(fitValue("Monday", { trailingWords: "day" }).value, "Monday");
   assert.deepEqual(fitValue("$", { leadingMark: "$" }).value, "$");
 });
+
+test("the example forms are the same bytes every time they are made", () => {
+  for (const make of [welcomeLetter, loanAgreement, membershipApplication]) assert.ok(make().equals(make()));
+});
+
+test("the date of the fill is written in the style asked for, and an unknown style is refused", () => {
+  const file = docx(p("Date: ____"));
+  const form = confirmMap(setLinks(newForm(file, "D"), { b1: { fill: "today" } }).form);
+  const on = (dateLocale?: string) => textOf(fillForm({ form, file, record: {}, recordFrom: "none", today: TODAY, dateLocale }).docx).trim();
+  assert.equal(on(), "Date: November 20, 2026");
+  assert.equal(on("en-GB"), "Date: 20 November 2026");
+  assert.equal(on("de-DE"), "Date: 20. November 2026");
+  assert.throws(() => on("not a locale"), /not a date style|Incorrect locale/);
+});
+
+test("a value with line breaks prints on separate lines in Word", () => {
+  const file = docx(p("Address: ____") + p("City: ____"));
+  const form = confirmMap(setLinks(newForm(file, "A"), { b1: { fill: "record", field: "address" }, b2: { fill: "record", field: "city" } }).form);
+  const { docx: out, report } = fillForm({ form, file, record: { address: "4 Placeholder Road\nFlat 2 & 3", city: "Anytown" }, recordFrom: "x" });
+  assert.equal(textOf(out).trim(), "Address: 4 Placeholder Road\nFlat 2 & 3\nCity: Anytown");
+  assert.equal(report.problems, 0);
+  assert.equal(report.stillBlankOnPage, 0);
+});

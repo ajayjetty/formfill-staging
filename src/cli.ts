@@ -24,7 +24,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 op: equals, notEquals, greaterThan, lessThan, exists, missing
   formfill rule <form> <clause> --clear         Remove the rules for a clause
   formfill confirm <form> [<records>]           Say yes to the map as shown. Needed once before filling
-  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview]
+  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB]
                                                 Fill the form. No model is called
   formfill web [--port N]                       Open the small web screen on this machine
 
@@ -37,7 +37,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -173,7 +173,7 @@ async function main(): Promise<void> {
     await mkdir(outDir, { recursive: true });
     let problems = 0;
     for (const i of picks) {
-      const { docx, report } = fillForm({ form, file, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview });
+      const { docx, report } = fillForm({ form, file, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview, dateLocale: str(a.flags["date-locale"]) });
       const base = join(outDir, `${form.id}-${set.where(i).replace(/[^\w]+/g, "-")}`);
       await writeFile(`${base}.docx`, docx);
       await writeFile(`${base}.report.md`, reportMarkdown(report));

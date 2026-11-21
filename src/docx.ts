@@ -135,6 +135,9 @@ function readParagraph(para: string): { text: string; parts: TextPart[] } {
   return { text, parts };
 }
 
+/** A value as run content: escaped, and each line break of the value a Word line break in the same run. */
+const valueXml = (value: string): string => escapeXml(value).replace(/\r?\n/g, '</w:t><w:br/><w:t xml:space="preserve">');
+
 /** Letters start..end of a paragraph's text become `value`; nothing else moves. The value goes into the run that holds most of those letters, so it reads in that run's formatting. */
 export function putInRange(para: string, start: number, end: number, value: string): string {
   const { parts } = readParagraph(para);
@@ -148,7 +151,7 @@ export function putInRange(para: string, start: number, end: number, value: stri
   let out = para;
   for (const r of [...reach].reverse()) {
     const first = r.inside.indexOf(true), last = r.inside.lastIndexOf(true);
-    const raw = `${r.p.units.slice(0, first).map((u) => u.raw).join("")}${r === most ? escapeXml(value) : ""}${r.p.units.slice(last + 1).map((u) => u.raw).join("")}`;
+    const raw = `${r.p.units.slice(0, first).map((u) => u.raw).join("")}${r === most ? valueXml(value) : ""}${r.p.units.slice(last + 1).map((u) => u.raw).join("")}`;
     out = `${out.slice(0, r.p.at)}<w:t xml:space="preserve">${raw}${out.slice(r.p.innerAt + r.p.raw.length)}`;
   }
   return out;

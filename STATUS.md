@@ -18,7 +18,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - Fill from a record with no model call; optional clauses by rule; report of every blank and its source. Proven by tests, the demo, and reading the filled files back.
 - Record sources: CSV, JSON, API call, SQLite table or query, any database through `fromQuery`. Each has a test.
 - Command and web screen. The screen's whole path was run by hand in a browser at desktop width on 2026-11-20, and its layout checked at phone width (375 px, no sideways scroll).
-- 39 tests pass with no key and no network. 1 test (a real PDF conversion of the three forms) is skipped on this laptop.
+- All tests pass with no key and no network (run `npm test` for the count). 1 test, a real PDF conversion of the three forms, is skipped on this laptop.
 - Pre-publish scan (`npm run scan`) clean.
 
 ## Not proven
@@ -30,11 +30,13 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## In progress
 
-- `docs/STATE-OF-THE-ART.md`, `ROADMAP.md` (Dec 2026 to Nov 2027), `TASKS.md` (200 tasks).
+- Working down `TASKS.md` from task 1. Planning files are done: `docs/STATE-OF-THE-ART.md`, `ROADMAP.md`, `TASKS.md`.
 
-## Next task
+## Tasks
 
-- Finish the three planning files, then start at task 1 in `TASKS.md`.
+- Ticked: 3 of 200 (1, 2, 3).
+- Waiting on the owner before this point: none.
+- Next task for a build session: 4. Read and fill blanks in headers and footers.
 
 ## Rules for whoever continues
 

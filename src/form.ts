@@ -213,7 +213,9 @@ export function fillForm(input: FillInput): Filled {
   const notes = form.rules.filter((r) => !form.clauses.includes(r.clauseId.toLowerCase())).map((r) => `A rule names the clause "${r.clauseId}", which this form does not have.`);
 
   // Then the value for each blank, with where it came from.
-  const today = new Intl.DateTimeFormat(input.dateLocale ?? "en-US", { dateStyle: "long" }).format(input.today ?? new Date());
+  const locale = input.dateLocale ?? "en-US";
+  if (!Intl.DateTimeFormat.supportedLocalesOf([locale]).length) throw new Error(`"${locale}" is not a date style this machine knows. Try en-US, en-GB, de-DE or fr-FR.`);
+  const today = new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(input.today ?? new Date());
   const values: Record<string, string> = {};
   const naming: Record<string, BlankNaming> = {};
   const pending = new Map<string, ReportRow>();

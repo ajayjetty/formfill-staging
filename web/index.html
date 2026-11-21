@@ -82,6 +82,7 @@
     <div class="row">
       <select id="rowPick"></select>
       <label class="small"><input type="checkbox" id="wantPdf"> also make a PDF</label>
+      <label class="small">Dates as <select id="dateLocale"><option value="en-US">November 20, 2026</option><option value="en-GB">20 November 2026</option><option value="de-DE">20. November 2026</option><option value="fr-FR">20 novembre 2026</option><option value="es-ES">20 de noviembre de 2026</option></select></label>
       <button type="button" class="go" id="fillBtn">Fill the form</button>
       <button type="button" id="previewBtn">Preview without confirming</button>
     </div>
@@ -216,7 +217,7 @@ async function fill(preview) {
   const out = $("result");
   out.replaceChildren(h("p", { class: "small" }, "Filling…"));
   try {
-    const d = await api("POST", `/api/forms/${encodeURIComponent(S.form.id)}/fill`, { records: S.records, index: Number($("rowPick").value), preview, pdf: $("wantPdf").checked });
+    const d = await api("POST", `/api/forms/${encodeURIComponent(S.form.id)}/fill`, { records: S.records, index: Number($("rowPick").value), preview, pdf: $("wantPdf").checked, dateLocale: $("dateLocale").value });
     const r = d.report, base = `/api/forms/${encodeURIComponent(S.form.id)}/out/`;
     out.replaceChildren(
       h("div", { class: r.problems ? "note" : "ok" }, r.headline),
