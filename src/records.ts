@@ -147,6 +147,47 @@ export async function fromSqliteTable(file: string, table: string, opts: { key?:
   return { ...set, source: `${basename(file)}, table ${table}` };
 }
 
+const csvCell = (v: string): string => (/[",\n\r]/.test(v) || v !== v.trim() ? `"${v.replace(/"/g, '""')}"` : v);
+
+/**
+ * CSV text with some cells of one record changed: for saving back a value a person typed in.
+ * Only cells that are empty are written; a value already there is never replaced. A field the file
+ * has no column for is refused. `index` counts records from 0 (the header is not a record).
+ */
+export function csvWithValues(text: string, index: number, values: Record<string, string>): { text: string; written: string[]; kept: string[] } {
+  const rows = parseCsv(text);
+  const header = rows[0]?.map((h) => h.trim()) ?? [];
+  const row = rows[index + 1];
+  if (!row) throw new Error(`There is no record ${index + 1} in this CSV.`);
+  const written: string[] = [], kept: string[] = [];
+  for (const [field, value] of Object.entries(values)) {
+    const col = header.indexOf(field);
+    if (col < 0) throw new Error(`This CSV has no column "${field}".`);
+    if ((row[col] ?? "").trim()) { kept.push(field); continue; }
+    while (row.length <= col) row.push("");
+    row[col] = value;
+    written.push(field);
+  }
+  return { text: `${rows.map((r) => r.map(csvCell).join(",")).join("\n")}\n`, written, kept };
+}
+
+/** The same for a JSON list of records (at `path` when the list sits inside an object). Only empty or absent fields are written. */
+export function jsonWithValues(value: unknown, index: number, values: Record<string, string>, path?: string): { value: unknown; written: string[]; kept: string[] } {
+  const copy = structuredClone(value);
+  const at = dig(copy, path);
+  const list = Array.isArray(at) ? at : at && typeof at === "object" ? [at] : null;
+  const record = list?.[index] as Record<string, unknown> | undefined;
+  if (!record || typeof record !== "object") throw new Error(`There is no record ${index + 1} in this JSON.`);
+  const written: string[] = [], kept: string[] = [];
+  for (const [field, v] of Object.entries(values)) {
+    if (field.includes(".")) throw new Error(`"${field}" is inside another object; save it by hand.`);
+    if (String(record[field] ?? "").trim()) { kept.push(field); continue; }
+    record[field] = v;
+    written.push(field);
+  }
+  return { value: copy, written, kept };
+}
+
 /** The one record a fill is for: by position (0 is the first), or by a field's value. */
 export function pickRecord(set: RecordSet, pick: number | { field: string; equals: string }): { record: RecordRow; index: number } {
   if (typeof pick === "number") {

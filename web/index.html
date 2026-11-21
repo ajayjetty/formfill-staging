@@ -147,6 +147,8 @@ function render() {
     const fmtOf = (k) => { const [kind, arg] = k.split(":"); return !k ? null : kind === "date" ? { kind, style: arg } : kind === "money" ? { kind, currency: arg } : kind === "number" ? { kind, decimals: Number(arg) } : { kind }; };
     const fmt = link && link.fill === "record" ? h("select", { title: "How the value is written", onchange: (e) => { const f = fmtOf(e.target.value); saveLink(b.id, { fill: "record", field: link.field, ...(f ? { format: f } : {}) }); } }, ...FORMATS.map(([v, t]) => h("option", { value: v }, t))) : null;
     if (fmt) fmt.value = fmtKey(link.format);
+    const worked = link && link.fill === "join" ? `Fields ${link.fields.join(" + ")}, joined.` : link && link.fill === "sum" ? `The sum of ${link.fields.join(" + ")}.` : link && link.fill === "dateplus" ? `${link.field} plus ${link.days} days.` : "";
+    if (worked) return h("tr", {}, h("td", {}, b.label), h("td", { class: "line", "data-h": "On the form" }, b.line), h("td", { "data-h": "Filled from" }, h("div", { class: "small" }, worked + " ", h("button", { type: "button", onclick: () => saveLink(b.id, null) }, "Change"))));
     const tickSaid = link && link.fill === "image" ? h("div", { class: "small" }, `A picture named in ${link.field}. Pictures are supplied through the command or the library for now. `, h("button", { type: "button", onclick: () => saveLink(b.id, null) }, "Change")) : link && link.fill === "tick" ? h("div", { class: "small" }, `Ticked when ${link.field} ${link.equals ? "is " + link.equals : "says yes"}. `, h("button", { type: "button", onclick: () => saveLink(b.id, null) }, "Change")) : null;
     if (tickSaid) return h("tr", {}, h("td", {}, b.label), h("td", { class: "line", "data-h": "On the form" }, b.line), h("td", { "data-h": "Filled from" }, tickSaid));
     return h("tr", {}, h("td", {}, b.label, b.clause ? h("div", {}, h("span", { class: "tag" }, "in clause " + b.clause)) : null, b.where ? h("div", {}, h("span", { class: "tag" }, b.where.some((w) => w.includes("header")) ? "in the header" : b.where.some((w) => w.includes("footer")) ? "in the footer" : "in a note")) : null), h("td", { class: "line", "data-h": "On the form" }, b.line), h("td", { "data-h": "Filled from" }, sel, " ", fmt, " ", fixed));
@@ -273,11 +275,11 @@ $("confirmBtn").addEventListener("click", async () => {
   catch (e) { fail($("mapProblems"))(e); }
 });
 const WORDS = { filled: "Filled", missing: "Still blank", not_linked: "Not linked", not_placed: "Not written", left: "Left on purpose", left_out: "Clause left out" };
-async function fill(preview) {
+async function fill(preview, typed) {
   const out = $("result");
   out.replaceChildren(h("p", { class: "small" }, "Filling…"));
   try {
-    const d = await api("POST", `/api/forms/${encodeURIComponent(S.form.id)}/fill`, { records: S.records, index: Number($("rowPick").value), preview, pdf: $("wantPdf").checked, dateLocale: $("dateLocale").value });
+    const d = await api("POST", `/api/forms/${encodeURIComponent(S.form.id)}/fill`, { records: S.records, index: Number($("rowPick").value), preview, pdf: $("wantPdf").checked, dateLocale: $("dateLocale").value, ...(typed && Object.keys(typed).length ? { typed, typedBy: S.typedBy || "" } : {}) });
     const r = d.report, base = `/api/forms/${encodeURIComponent(S.form.id)}/out/`;
     out.replaceChildren(
       h("div", { class: r.problems ? "note" : "ok" }, r.headline),
@@ -291,6 +293,14 @@ async function fill(preview) {
       ...(r.reminders || []).map((n) => h("div", { class: "ok" }, n)),
       ...r.notes.map((n) => h("div", { class: "note" }, n)),
       h("p", { class: "small" }, `Blanks still printed on the filled page: ${r.stillBlankOnPage}.`));
+    // What the record lacks, asked for in the form's own order. A typed value is marked as typed in the report.
+    if (d.missing && d.missing.length) {
+      const inputs = d.missing.map((m) => ({ m, el: h("input", { type: "text", "aria-label": m.label, placeholder: m.label }) }));
+      const who = h("input", { type: "text", placeholder: "Your name (goes in the report)", value: S.typedBy || "" });
+      out.append(h("div", { class: "note" }, h("strong", {}, "This record has nothing for: "), d.missing.map((m) => m.label).join(", "), ". Type what you know and fill again. Each typed value is marked in the report as typed by you."),
+        ...inputs.map((x) => h("div", { class: "row", style: "margin:6px 0" }, h("label", { class: "small", style: "min-width:160px" }, x.m.label), x.el)),
+        h("div", { class: "row", style: "margin:6px 0" }, who, h("button", { type: "button", class: "go", onclick: () => { S.typedBy = who.value; fill(preview, Object.fromEntries(inputs.filter((x) => x.el.value.trim()).map((x) => [x.m.field, x.el.value.trim()]))); } }, "Fill again with these")));
+    }
   } catch (e) { fail(out)(e); }
 }
 $("fillBtn").addEventListener("click", () => fill(false));

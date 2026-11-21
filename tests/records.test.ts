@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fromApi, fromCsvText, fromJsonValue, fromQuery, fromSqlite, fromSqliteTable, parseCsv, pickRecord } from "../src/records.js";
+import { csvWithValues, jsonWithValues, fromApi, fromCsvText, fromJsonValue, fromQuery, fromSqlite, fromSqliteTable, parseCsv, pickRecord } from "../src/records.js";
 
 test("CSV: quotes, commas, doubled quotes and line breaks inside a field", () => {
   assert.deepEqual(parseCsv('a,b\r\n"x, y","he said ""hi"""\n"two\nlines",z\n\n'), [["a", "b"], ["x, y", 'he said "hi"'], ["two\nlines", "z"]]);
@@ -77,4 +77,17 @@ test("an API call: JSON at a path, headers sent, a query-string key never repeat
     assert.doesNotMatch(set.source, /not-shown/);
     await assert.rejects(fromApi({ url: `http://127.0.0.1:${port}/bad?key=not-shown` }), (e: Error) => /answered 500/.test(e.message) && !/not-shown/.test(e.message));
   } finally { server.close(); }
+});
+
+test("a typed value can be saved back into the records: into empty cells only, never over what is there", () => {
+  const csv = 'name,phone,note\nAda,,"says ""hi"", twice"\nBen,555-0102,\n';
+  const saved = csvWithValues(csv, 0, { phone: "555-0199", name: "Someone Else" });
+  assert.deepEqual([saved.written, saved.kept], [["phone"], ["name"]]);
+  assert.equal(saved.text, 'name,phone,note\nAda,555-0199,"says ""hi"", twice"\nBen,555-0102,\n');
+  assert.deepEqual(fromCsvText(saved.text).records[0], { name: "Ada", phone: "555-0199", note: 'says "hi", twice' });
+  assert.throws(() => csvWithValues(csv, 0, { email: "a@example.com" }), /no column "email"/);
+  assert.throws(() => csvWithValues(csv, 9, { phone: "x" }), /no record 10/);
+  const json = jsonWithValues({ data: [{ name: "Ada", phone: "" }] }, 0, { phone: "555-0199", name: "X" }, "data");
+  assert.deepEqual(json.value, { data: [{ name: "Ada", phone: "555-0199" }] });
+  assert.deepEqual(json.kept, ["name"]);
 });

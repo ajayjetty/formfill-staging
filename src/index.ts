@@ -2,7 +2,7 @@
 export type { Blank, FieldMap, Form, Link, RecordRow, RecordSet } from "./model.js";
 export { readBlanks, checkFile, clauseTexts, newForm, setLinks, setRules, mapProblems, confirmMap, fillForm, fitValue, fileHashOf, asLink, type FillInput, type Filled } from "./form.js";
 export { proposeMap, proposeStandIn, proposeWithAnthropic, proposalRequest, readProposal, type Proposal } from "./propose.js";
-export { fromCsvText, fromCsvFile, fromJsonValue, fromJsonFile, fromApi, fromQuery, fromSqlite, fromSqliteTable, pickRecord, parseCsv, type ApiSource } from "./records.js";
+export { fromCsvText, fromCsvFile, fromJsonValue, fromJsonFile, fromApi, fromQuery, fromSqlite, fromSqliteTable, csvWithValues, jsonWithValues, pickRecord, parseCsv, type ApiSource } from "./records.js";
 export { decideClauses, evaluateCondition, type ClauseRule, type ClauseCondition, type ClauseDecision } from "./clauses.js";
 export { buildReport, reportMarkdown, type FillReport, type ReportRow, type ClauseRow, type RowState } from "./report.js";
 export { docxToPdf, docxPdfEngine } from "./pdf.js";
@@ -22,3 +22,4 @@ export { pdfPages, addFlatBlank, moveFlatBlank, removeFlatBlank, type PageView }
 export type { Ocr, Item as PageWord } from "./flatpdf.js";
 export { readWebPage, fetchWebPage, newWebForm, planWebFill, planWebFills, neverFill, webSignature, type WebPage, type WebForm, type WebField, type WebPlan, type WebAction } from "./web.js";
 export { applyPlanInPage, collectInPage, type InPagePlan, type InPageResult } from "./inpage.js";
+export { valueOf, missingFields, fieldsOfLink } from "./values.js";

@@ -17,6 +17,7 @@ import type { Blank, Form, RecordRow } from "./model.js";
 import { buildReport, type FillReport, type ReportRow } from "./report.js";
 import { pageText, readFlatBlanks, type Ocr } from "./flatpdf.js";
 import { pictureFromDataUri, readPicture } from "./image.js";
+import { valueOf } from "./values.js";
 
 const lib = () => import("pdf-lib");
 
@@ -114,6 +115,8 @@ export type PdfFillInput = {
   preview?: boolean;
   today?: Date;
   dateLocale?: string;
+  typed?: Record<string, string>;
+  typedBy?: string;
   /** Pictures a record may name (a signature), by the name the record uses. PNG or JPEG bytes. */
   pictures?: Record<string, Buffer>;
   /** Turn the fields into plain page content, so the result can no longer be edited as a form. */
@@ -129,6 +132,7 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
   if (!Intl.DateTimeFormat.supportedLocalesOf([locale]).length) throw new Error(`"${locale}" is not a date style this machine knows. Try en-US, en-GB, de-DE or fr-FR.`);
   const today = new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(input.today ?? new Date());
   const { doc, form: pdf } = await open(file);
+  const vctx = { recordFrom: input.recordFrom, today, locale, typed: input.typed, typedBy: input.typedBy, typedAt: input.today };
 
   const flatFont = await doc.embedFont((await lib()).StandardFonts.Helvetica);
   const rows: ReportRow[] = [];
@@ -161,8 +165,9 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
     }
     if (kind === "signature") { refuse("The map", "a signature field is signed in a PDF reader, not filled. Mark it for signing."); continue; }
     if (kind === "flat" || kind === "flatbox" || kind === "flatcomb") {
-      const fromF = link.fill === "today" ? "The date of this fill." : link.fill === "fixed" ? "Fixed text set in the map." : `${input.recordFrom}, field "${link.field}"`;
-      const rawF = (link.fill === "today" ? today : link.fill === "fixed" ? link.value : String(record[link.field] ?? "")).trim();
+      const gotF = valueOf(link, record, vctx);
+      const fromF = gotF.from;
+      const rawF = gotF.raw.trim();
       const page = doc.getPages()[(b.page ?? 1) - 1];
       if (!page || !b.pos) { refuse(fromF, "this blank's place on the page was not kept."); continue; }
       if (!rawF) { put({ state: "missing", value: null, source: `${fromF} is empty${kind === "flatbox" ? ", so the box could not be decided" : ""}.`, problem: true }); continue; }
@@ -203,8 +208,9 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
       continue;
     }
 
-    const from = link.fill === "today" ? "The date of this fill." : link.fill === "fixed" ? "Fixed text set in the map." : `${input.recordFrom}, field "${link.field}"`;
-    const raw = (link.fill === "today" ? today : link.fill === "fixed" ? link.value : String(record[link.field] ?? "")).trim();
+    const got = valueOf(link, record, vctx);
+    const from = got.from;
+    const raw = got.raw.trim();
 
     try {
       if (kind === "checkbox") {

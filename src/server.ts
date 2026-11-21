@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
 import { clauseTexts, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
+import { missingFields } from "./values.js";
 import { addFlatBlank, moveFlatBlank, pdfPages, removeFlatBlank } from "./pdfform.js";
 import type { ClauseRule } from "./clauses.js";
 import type { RecordSet } from "./model.js";
@@ -150,14 +151,14 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       const i = Number(b.index);
       if (!Number.isInteger(i) || !set.records[i]) throw new HttpError(400, "Pick a record.");
       let filled;
-      try { filled = await fill({ form, file: await store.file(id), record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: b.preview === true, ...(typeof b.dateLocale === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(b.dateLocale) ? { dateLocale: b.dateLocale } : {}) , flatten: b.flatten === true }); }
+      try { filled = await fill({ form, file: await store.file(id), record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: b.preview === true, ...(typeof b.dateLocale === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(b.dateLocale) ? { dateLocale: b.dateLocale } : {}) , flatten: b.flatten === true, ...(b.typed && typeof b.typed === "object" ? { typed: Object.fromEntries(Object.entries(b.typed as Record<string, unknown>).filter(([, v]) => typeof v === "string").map(([k, v]) => [k, String(v).slice(0, 2000)])), typedBy: typeof b.typedBy === "string" ? b.typedBy.slice(0, 80) : undefined } : {}) }); }
       catch (e) { throw new HttpError(409, e instanceof Error ? e.message : "Could not fill."); }
       const base = `${id}-${set.where(i).replace(/[^\w]+/g, "-")}`;
       await store.keep(id, `${base}.${filled.ext}`, filled.file);
       await store.keep(id, `${base}.report.md`, reportMarkdown(filled.report));
       const pdf = b.pdf === true && filled.ext === "docx" ? await docxToPdf(filled.file, `${base}.docx`) : null;
       if (pdf) await store.keep(id, `${base}.pdf`, pdf);
-      return send(200, { report: filled.report, files: { docx: `${base}.${filled.ext}`, kind: filled.ext, report: `${base}.report.md`, pdf: pdf ? `${base}.pdf` : null }, pdfEngine: docxPdfEngine() });
+      return send(200, { report: filled.report, missing: missingFields(form, set.records[i]).filter((m) => !(b.typed as Record<string, string> | undefined)?.[m.field]), files: { docx: `${base}.${filled.ext}`, kind: filled.ext, report: `${base}.report.md`, pdf: pdf ? `${base}.pdf` : null }, pdfEngine: docxPdfEngine() });
     }
     if (parts[3] === "out" && parts[4] && method === "GET") {
       let path;

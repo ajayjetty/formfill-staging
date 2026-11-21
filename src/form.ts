@@ -11,6 +11,7 @@ import { decideClauses, type ClauseRule } from "./clauses.js";
 import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, sideParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { asFormat, formatSaid, formatValue } from "./format.js";
+import { fieldsOfLink, valueOf } from "./values.js";
 import { pictureFromDataUri, placePictures, readPicture, type Picture } from "./image.js";
 import { withWordFieldsAsBlanks } from "./wordfields.js";
 import { withChangesAccepted } from "./tracked.js";
@@ -198,7 +199,7 @@ export function newForm(file: Buffer, name: string, fileName = "form.docx"): For
   return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), ...(choices.length ? { choices } : {}), ...(Object.keys(clauseParents).length ? { clauseParents } : {}), ...(withChangesAccepted(file).had ? { trackedChanges: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
-const LINK_KINDS = ["record", "tick", "image", "today", "fixed", "by_hand", "signing", "ignore"];
+const LINK_KINDS = ["record", "tick", "image", "join", "sum", "dateplus", "today", "fixed", "by_hand", "signing", "ignore"];
 
 /** A link as given by a person, a file or a model, checked. Null for anything that is not one. */
 export function asLink(v: unknown): Link | null {
@@ -218,6 +219,17 @@ export function asLink(v: unknown): Link | null {
     if (w !== undefined && !(w >= 5 && w <= 200)) return null;
     return { fill: "image", field: o.field.trim(), ...(w ? { widthMm: w } : {}) };
   }
+  if (o.fill === "join" || o.fill === "sum") {
+    const list = Array.isArray(o.fields) ? o.fields.filter((f): f is string => typeof f === "string" && !!f.trim()).map((f) => f.trim()) : [];
+    if (list.length < 2 || list.length > 12) return null;
+    if (o.fill === "join") return { fill: "join", fields: list, ...(typeof o.with === "string" ? { with: o.with.slice(0, 10) } : {}) };
+    return { fill: "sum", fields: list, ...(typeof o.currency === "string" && /^[A-Za-z]{3}$/.test(o.currency) ? { currency: o.currency.toUpperCase() } : {}) };
+  }
+  if (o.fill === "dateplus") {
+    const days = Number(o.days);
+    if (typeof o.field !== "string" || !o.field.trim() || !Number.isInteger(days) || Math.abs(days) > 36600) return null;
+    return { fill: "dateplus", field: o.field.trim(), days, ...(o.style === "long" || o.style === "short" || o.style === "iso" ? { style: o.style } : {}) };
+  }
   if (o.fill === "fixed") return typeof o.value === "string" && o.value.trim() ? { fill: "fixed", value: o.value } : null;
   return { fill: o.fill } as Link;
 }
@@ -236,7 +248,8 @@ export function setLinks(form: Form, links: Record<string, unknown>, fields?: re
     if (raw === null) { delete map[blankId]; continue; }
     const link = asLink(raw);
     if (!link) { refused.push(`${blank.label}: not a link (${JSON.stringify(raw)})`); continue; }
-    if ((link.fill === "record" || link.fill === "tick" || link.fill === "image") && fields && !fields.includes(link.field)) { refused.push(`${blank.label}: the records have no field "${link.field}"`); continue; }
+    const unknown = fields ? fieldsOfLink(link).find((f) => !fields.includes(f)) : undefined;
+    if (unknown) { refused.push(`${blank.label}: the records have no field "${unknown}"`); continue; }
     map[blankId] = link;
   }
   const changed = JSON.stringify(map) !== JSON.stringify(form.map);
@@ -254,7 +267,7 @@ export function mapProblems(form: Form, fields?: readonly string[]): string[] {
   for (const b of form.blanks) {
     const link = form.map[b.id];
     if (!link) out.push(`"${b.label}" (${b.line}) is not linked. Link it to a field, or mark it by hand or for signing.`);
-    else if ((link.fill === "record" || link.fill === "tick" || link.fill === "image") && fields && !fields.includes(link.field)) out.push(`"${b.label}" is linked to "${link.field}", which the records do not have.`);
+    else if (fields) for (const f of fieldsOfLink(link)) if (!fields.includes(f)) out.push(`"${b.label}" is linked to "${f}", which the records do not have.`);
   }
   for (const b of form.blanks) if (b.ambiguous) out.push(`"${b.label}" (${b.line}) reads the same as another place on the form, so it cannot be told apart. Give it different words beside it in the Word file and upload it again.`);
   for (const r of form.repeats ?? []) if (fields && !fields.includes(r.list)) out.push(`The form repeats a ${r.kind} for each item of "${r.list}", which the records do not have.`);
@@ -313,6 +326,9 @@ export type FillInput = {
   today?: Date;
   /** How that date is written. Default "en-US": "November 20, 2026". */
   dateLocale?: string;
+  /** Values a person typed for fields this record leaves empty, by field name. The report says who typed each and when. */
+  typed?: Record<string, string>;
+  typedBy?: string;
   /** Pictures a record may name (a signature, a logo), by the name the record uses: "ada-signature.png". PNG or JPEG bytes. */
   pictures?: Record<string, Buffer>;
 };
@@ -405,8 +421,9 @@ export function fillForm(input: FillInput): Filled {
       if (!b.where && b.part === EMPTY_CELL_LINE && b.token.includes("\n")) { values[b.token] = CLEARED; naming[b.token] = { part: b.part }; cleared.add(b.id); }
       return { ...base, state: "left", value: null, source: "Marked as not a blank; left as the form has it.", problem: false };
     }
-    const raw = link.fill === "record" ? String(record[link.field] ?? "") : link.fill === "today" ? today : link.value;
-    const source = link.fill === "record" ? `${input.recordFrom}, field "${link.field}"` : link.fill === "today" ? "The date of this fill." : "Fixed text set in the map.";
+    const got = valueOf(link, record, { recordFrom: input.recordFrom, today, locale, typed: input.typed, typedBy: input.typedBy, typedAt: input.today });
+    const raw = got.raw;
+    const source = got.from;
     if (!raw.trim()) return { ...base, state: "missing", value: null, source: `${source} is empty.`, problem: true };
     const shaped = link.fill === "record" && link.format ? formatValue(raw, link.format, locale) : { value: raw };
     const fit = fitValue(shaped.value, b);

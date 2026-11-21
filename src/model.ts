@@ -51,6 +51,12 @@ export type Link =
   | { fill: "tick"; field: string; equals?: string }
   /** A picture (a signature, a logo) set where the blank stood. The field holds a picture's name, or a data URI. Width in millimetres; default 40. */
   | { fill: "image"; field: string; widthMm?: number }
+  /** Several fields joined into one value: a first name and a last name, the lines of an address. */
+  | { fill: "join"; fields: string[]; with?: string }
+  /** Fields added up, with the working shown in the report. */
+  | { fill: "sum"; fields: string[]; currency?: string }
+  /** A date from the record plus a number of days: a due date, an end date. */
+  | { fill: "dateplus"; field: string; days: number; style?: "long" | "short" | "iso" }
   /** The date of the fill. */
   | { fill: "today" }
   /** The same text every time. */

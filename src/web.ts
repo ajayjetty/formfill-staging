@@ -12,6 +12,7 @@
  */
 import { createHash } from "node:crypto";
 import { formatSaid, formatValue } from "./format.js";
+import { valueOf } from "./values.js";
 import type { Blank, Form, RecordRow } from "./model.js";
 import { buildReport, type FillReport, type ReportRow } from "./report.js";
 
@@ -233,7 +234,7 @@ const NO = ["no", "n", "false", "0", "off"];
  * A dry run: what would go into each field of a web form for one record, with the report. The page
  * as it is now must be passed in, and must be the page the map was confirmed on.
  */
-export function planWebFill(input: { form: Form; page: WebPage; record: RecordRow; recordFrom: string; today?: Date; dateLocale?: string; preview?: boolean }): WebPlan {
+export function planWebFill(input: { form: Form; page: WebPage; record: RecordRow; recordFrom: string; today?: Date; dateLocale?: string; preview?: boolean; typed?: Record<string, string>; typedBy?: string }): WebPlan {
   const { form, page, record } = input;
   if (form.kind !== "web" || !form.web) throw new Error("This is not a web form.");
   if (page.captcha) throw new Error("This page has a CAPTCHA or a bot check. FormFill stops here: it never answers one.");
@@ -255,9 +256,10 @@ export function planWebFill(input: { form: Form; page: WebPage; record: RecordRo
     if (link.fill === "by_hand" || link.fill === "signing") { put({ state: "left", value: null, source: `Left for the person to fill in on the page.${needed}`, problem: false }); continue; }
     if (link.fill === "ignore") { put({ state: "left", value: null, source: "Marked to be left as the page has it.", problem: false }); continue; }
     if (link.fill === "image") { refuse(`${input.recordFrom}, field "${link.field}"`, "a picture cannot be put into a web form."); continue; }
-    const from = link.fill === "today" ? "The date of this fill." : link.fill === "fixed" ? "Fixed text set in the map." : `${input.recordFrom}, field "${link.field}"`;
+    const got = valueOf(link, record, { recordFrom: input.recordFrom, today: new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(today), locale, typed: input.typed, typedBy: input.typedBy, typedAt: input.today });
+    const from = got.from;
     // A date box on a page takes a date as year-month-day, whatever style a person reads.
-    const raw = (link.fill === "today" ? (field.type === "date" ? today.toISOString().slice(0, 10) : new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(today)) : link.fill === "fixed" ? link.value : String(record[link.field] ?? "")).trim();
+    const raw = (link.fill === "today" && field.type === "date" ? today.toISOString().slice(0, 10) : got.raw).trim();
 
     if (b.kind === "checkbox") {
       if (!raw) { put({ state: "missing", value: null, source: `${from} is empty, so the box could not be decided.${needed}`, problem: true }); continue; }

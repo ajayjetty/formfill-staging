@@ -441,3 +441,38 @@ test("a clause inside a clause: the inner one needs both, and its blanks follow"
   assert.equal(outer.report.problems, 0);
   assert.deepEqual(outer.report.clauses.map((c) => [c.clause, c.included, c.why]), [["loan", false, "Rule not met: loan"], ["fee", false, 'Left out with the clause "loan" around it.']]);
 });
+
+test("values worked out from the record: joined fields, a sum with its working, a date some days later", () => {
+  const file = docx(p("Name: ____") + p("Total: $____") + p("Due: ____") + p("Address: ____"));
+  let form = newForm(file, "Worked");
+  const set = setLinks(form, { b1: { fill: "join", fields: ["first", "last"] }, b2: { fill: "sum", fields: ["fee", "deposit"] }, b3: { fill: "dateplus", field: "start", days: 14 }, b4: { fill: "join", fields: ["line1", "line2", "city"], with: ", " } }, ["first", "last", "fee", "deposit", "start", "line1", "line2", "city"]);
+  assert.deepEqual(set.refused, []);
+  assert.equal(setLinks(form, { b1: { fill: "join", fields: ["first", "nope"] } }, ["first"]).refused.length, 1);
+  assert.equal(setLinks(form, { b1: { fill: "join", fields: ["only_one"] } }).refused.length, 1);
+  form = confirmMap(set.form);
+  const { docx: out, report } = fillForm({ form, file, record: { first: "Ada", last: "Example", fee: "$40.00", deposit: "25.5", start: "2027-01-25", line1: "4 Placeholder Road", line2: "", city: "Anytown" }, recordFrom: "x" });
+  assert.equal(textOf(out).trim(), "Name: Ada Example\nTotal: $65.5\nDue: February 8, 2027\nAddress: 4 Placeholder Road, Anytown");
+  const by = Object.fromEntries(report.rows.map((r) => [r.label.replace(/[^A-Za-z]+$/, ""), r.source]));
+  assert.equal(by.Total, "x, worked out: fee $40.00 + deposit 25.5 = 65.5");
+  assert.equal(by.Due, 'x, worked out: "start" (2027-01-25) plus 14 days');
+  assert.match(by.Address, /fields "line1" \+ "line2" \+ "city" joined \("line2" empty, left out\)/);
+  assert.equal(report.problems, 0);
+  const bad = fillForm({ form, file, record: { first: "", last: "", fee: "40", deposit: "ask", start: "soon", line1: "x" }, recordFrom: "x" });
+  assert.equal(bad.report.rows.filter((r) => r.state === "missing").length, 3);
+  assert.match(bad.report.rows.map((r) => r.source).join(" | "), /"deposit" holds "ask", which is not a number/);
+  assert.match(bad.report.rows.map((r) => r.source).join(" | "), /holds "soon", which could not be read as a date/);
+});
+
+test("a value the record lacks can be typed in by a person, and the report says who typed it and that the record was empty", async () => {
+  const { missingFields } = await import("../src/values.js");
+  const file = membershipApplication();
+  const form = ready(file, "Membership application");
+  const record = records.records[2];
+  assert.deepEqual(missingFields(form, record).map((m) => [m.field, m.label]), [["phone", "Phone"]]);
+  const { docx: out, report } = fillForm({ form, file, record, recordFrom: "members.csv, row 4", today: TODAY, typed: { phone: "555-0199", full_name: "Someone Else" }, typedBy: "Ben at the desk" });
+  assert.match(textOf(out), /Phone\n555-0199\n/);
+  assert.match(textOf(out), /Full name\nEfua Testcase\n/, "a typed value never replaces what the record does have");
+  const phone = report.rows.find((r) => r.label === "Phone")!;
+  assert.equal(phone.source, 'Typed in by Ben at the desk on 2026-11-20 12:00 UTC, because members.csv, row 4 has nothing in "phone"');
+  assert.equal(report.problems, 0);
+});

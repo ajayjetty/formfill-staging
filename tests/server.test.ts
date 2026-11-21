@@ -138,3 +138,18 @@ test("the page view: each blank with its box, and on a PDF with no fields a pers
   assert.equal(fv.data.pages[0].blanks.length, 5);
   assert.equal((await call("POST", `/api/forms/${fielded.data.id}/blanks`, { page: 1, x: 1, y: 1, width: 50, label: "X" })).status, 400);
 });
+
+test("the screen asks for what the record lacks: the fill says which fields, and a second fill takes typed values", async () => {
+  const { membershipApplication } = await import("../examples/make-forms.js");
+  const up = await call("POST", "/api/forms?fileName=membership-application.docx", membershipApplication());
+  const id = up.data.id as string;
+  await call("POST", `/api/forms/${id}/propose`, { records });
+  await call("POST", `/api/forms/${id}/confirm`, { records });
+  const first = await call("POST", `/api/forms/${id}/fill`, { records, index: 2 });
+  assert.deepEqual(first.data.missing.map((m: { field: string; label: string }) => [m.field, m.label]), [["phone", "Phone"]]);
+  assert.equal(first.data.report.problems, 1);
+  const second = await call("POST", `/api/forms/${id}/fill`, { records, index: 2, typed: { phone: "555-0199" }, typedBy: "Ben" });
+  assert.equal(second.data.report.problems, 0);
+  assert.deepEqual(second.data.missing, []);
+  assert.match(second.data.report.rows.find((r: { label: string }) => r.label === "Phone").source, /^Typed in by Ben on /);
+});

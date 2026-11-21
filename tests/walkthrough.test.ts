@@ -64,3 +64,22 @@ test("docs/WEB-FORMS.md: a page is read, mapped, confirmed and planned; asking t
   assert.equal(r.files.filter((f) => /\.(docx|pdf)$/.test(f)).length, 0, "no filled file exists for a web form");
   assert.match(r.lastOut, /each plan needs its own yes/);
 });
+
+test("the command takes typed answers for what a record lacks, and saves them back only when told to", { timeout: 120_000 }, async () => {
+  const { copyFileSync, writeFileSync } = await import("node:fs");
+  const dataDir = mkdtempSync(join(tmpdir(), "formfill-ask-"));
+  const csv = join(dataDir, "members.csv");
+  copyFileSync("examples/records/members.csv", csv);
+  writeFileSync(join(dataDir, "answers.json"), JSON.stringify({ phone: "555-0199" }));
+  const run = (args: string) => { try { return execFileSync("sh", ["-c", `node --import tsx src/cli.ts ${args}`], { env: { ...process.env, FORMFILL_DATA_DIR: dataDir, FORMFILL_PROPOSER: "standin", ANTHROPIC_API_KEY: "" }, encoding: "utf8" }); } catch (e) { return String((e as { stdout?: string }).stdout ?? ""); } };
+  run(`add examples/forms/membership-application.docx --name "App"`);
+  run(`propose app "${csv}"`);
+  run(`confirm app "${csv}"`);
+  assert.match(run(`fill app "${csv}" --row 3`), /row 4 has nothing in: phone\. Give them with --answers/);
+  const before = readFileSync(csv, "utf8");
+  assert.match(run(`fill app "${csv}" --row 3 --answers "${join(dataDir, "answers.json")}" --typed-by "Ben"`), /Filled 11 blanks/);
+  assert.equal(readFileSync(csv, "utf8"), before, "the records file is not touched without --save-answers");
+  assert.match(run(`fill app "${csv}" --row 3 --answers "${join(dataDir, "answers.json")}" --save-answers`), /saved into members\.csv, row 4: phone/);
+  assert.match(readFileSync(csv, "utf8"), /Efua Testcase,efua@example\.net,555-0199,/);
+  assert.match(run(`fill app "${csv}" --row 3`), /Filled 11 blanks/, "the saved value is now the record's own");
+});

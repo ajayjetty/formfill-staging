@@ -11,7 +11,8 @@ import type { ClauseCondition } from "./clauses.js";
 import type { Form, Link, RecordSet } from "./model.js";
 import { docxPdfEngine, docxToPdf } from "./pdf.js";
 import { proposeMap } from "./propose.js";
-import { fromApi, fromCsvFile, fromJsonFile, fromSqlite, fromSqliteTable, pickRecord } from "./records.js";
+import { csvWithValues, fromApi, fromCsvFile, fromJsonFile, fromSqlite, fromSqliteTable, jsonWithValues, pickRecord } from "./records.js";
+import { missingFields } from "./values.js";
 import { reportMarkdown } from "./report.js";
 import { formatSaid, parseFormat } from "./format.js";
 import { Store } from "./store.js";
@@ -29,12 +30,14 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 With a field, add --as date:long | date:short | date:iso | money:USD | number:2 | upper | lower
                                                 For a tick box: <field> --tick Monthly (ticked when the field is Monthly)
                                                 For a picture: <field> --picture 40 (width in mm); give fill --pictures <folder>
+                                                Joined fields: --join "first,last" [--with " "]. A sum: --sum "a,b" [--currency USD]. A date later: <field> --plus-days 14
   formfill rule <form> <clause> <field> <op> [value] [--why "text"]
                                                 Include an optional clause when the rule holds.
                                                 op: equals, notEquals, greaterThan, lessThan, exists, missing, includes (a list field holds the value)
   formfill rule <form> <clause> --clear         Remove the rules for a clause
   formfill confirm <form> [<records>]           Say yes to the map as shown. Needed once before filling
   formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB] [--pictures folder] [--flatten]
+                                                [--answers file.json | --ask] [--typed-by "Name"] [--save-answers]
                                                 Fill the form. No model is called
   formfill page <address | file.html> [--url address] [--form N] [--add --name "Name"]
                                                 Read the forms on a web page: what can be filled and what never is
@@ -51,7 +54,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -89,7 +92,7 @@ async function loadRecords(file: string | undefined, f: Args["flags"]): Promise<
 
 const placeSaid = (where: string[]): string => (where.some((w) => w.includes("header")) ? "header" : where.some((w) => w.includes("footer")) ? "footer" : where.some((w) => w.includes("footnotes")) ? "footnotes" : "endnotes");
 const linkSaid = (l: Link | undefined): string =>
-  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "image" ? `a picture named in "${l.field}", ${l.widthMm ?? 40} mm wide` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : "left for signing";
+  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "join" ? `fields ${l.fields.join(" + ")} joined${l.with !== undefined ? ` with "${l.with}"` : ""}` : l.fill === "sum" ? `the sum of ${l.fields.join(" + ")}${l.currency ? ` in ${l.currency}` : ""}` : l.fill === "dateplus" ? `"${l.field}" plus ${l.days} days` : l.fill === "image" ? `a picture named in "${l.field}", ${l.widthMm ?? 40} mm wide` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : "left for signing";
 
 function show(form: Form): string {
   const lines = [
@@ -236,9 +239,21 @@ async function main(): Promise<void> {
   }
   if (cmd === "link") {
     const [, blank, ...t] = a._;
-    const target = t.join(" ");
+    const target = t.join(" ") || (str(a.flags.join) || str(a.flags.sum) ? "@special" : "");
     if (!blank || !target) throw new Error("formfill link <form> <blank> <field | @today | @hand | @sign | @ignore | =fixed text>");
     const link: Link = target === "@today" ? { fill: "today" } : target === "@hand" ? { fill: "by_hand" } : target === "@sign" ? { fill: "signing" } : target === "@ignore" ? { fill: "ignore" } : target.startsWith("=") ? { fill: "fixed", value: target.slice(1) } : { fill: "record", field: target };
+    const special: Link | null =
+      str(a.flags.join) ? { fill: "join", fields: str(a.flags.join)!.split(",").map((f) => f.trim()).filter(Boolean), ...(typeof a.flags.with === "string" ? { with: a.flags.with } : {}) }
+      : str(a.flags.sum) ? { fill: "sum", fields: str(a.flags.sum)!.split(",").map((f) => f.trim()).filter(Boolean), ...(str(a.flags.currency) ? { currency: str(a.flags.currency)! } : {}) }
+      : str(a.flags["plus-days"]) && link.fill === "record" ? { fill: "dateplus", field: link.field, days: Number(str(a.flags["plus-days"])) }
+      : null;
+    if (special) {
+      const done = setLinks(form, { [blank]: special });
+      if (done.refused.length) throw new Error(`${done.refused.join("; ")}. A join or a sum names two or more fields, separated by commas.`);
+      await store.save(done.form);
+      console.log(`${blank}: ${linkSaid(done.form.map[blank])}. The map needs confirming again.`);
+      return;
+    }
     if (a.flags.picture !== undefined) {
       if (link.fill !== "record") throw new Error("--picture goes with a field: formfill link <form> <blank> <field> --picture [width in mm]");
       const pic: Link = { fill: "image", field: link.field, ...(Number(str(a.flags.picture)) ? { widthMm: Number(str(a.flags.picture)) } : {}) };
@@ -303,9 +318,18 @@ async function main(): Promise<void> {
     }
     const outDir = resolve(str(a.flags.out) ?? join(c.dataDir, "forms", form.id, "out"));
     await mkdir(outDir, { recursive: true });
+    // Values a person supplies for fields the record leaves empty: from a file, or asked for here.
+    let typed: Record<string, string> = str(a.flags.answers) ? JSON.parse(await readFile(resolve(str(a.flags.answers)!), "utf8")) : {};
+    const typedBy = str(a.flags["typed-by"]);
+    if (a.flags.ask && picks.length === 1 && process.stdin.isTTY) {
+      const { createInterface } = await import("node:readline/promises");
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      for (const m of missingFields(form, set.records[picks[0]])) { const answer = (await rl.question(`${m.label} (field "${m.field}" is empty in ${set.where(picks[0])}): `)).trim(); if (answer) typed = { ...typed, [m.field]: answer }; }
+      rl.close();
+    }
     let problems = 0;
     for (const i of picks) {
-      const { file: made, ext, report } = await fill({ form, file, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview, pictures, dateLocale: str(a.flags["date-locale"]) , flatten: !!a.flags.flatten });
+      const { file: made, ext, report } = await fill({ form, file, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview, pictures, typed, typedBy, dateLocale: str(a.flags["date-locale"]) , flatten: !!a.flags.flatten });
       const base = join(outDir, `${form.id}-${set.where(i).replace(/[^\w]+/g, "-")}`);
       await writeFile(`${base}.${ext}`, made);
       await writeFile(`${base}.report.md`, reportMarkdown(report));
@@ -315,6 +339,15 @@ async function main(): Promise<void> {
         const pdf = await docxToPdf(made, `${basename(base)}.docx`);
         if (pdf) await writeFile(`${base}.pdf`, pdf);
         pdfSaid = pdf ? "  + PDF" : docxPdfEngine() ? "  (the PDF converter failed; no PDF)" : "  (no PDF: no converter is set up, see README)";
+      }
+      const stillMissing = missingFields(form, set.records[i]).filter((m) => !typed[m.field]?.trim());
+      if (stillMissing.length) console.log(`  ${set.where(i)} has nothing in: ${stillMissing.map((m) => m.field).join(", ")}. Give them with --answers file.json (or --ask).`);
+      if (a.flags["save-answers"] && Object.keys(typed).length && a._[1] && /\.(csv|json)$/i.test(a._[1])) {
+        // Only on this flag: the values a person typed are written back into the records file, into empty cells only.
+        const path = resolve(a._[1]);
+        const original = await readFile(path, "utf8");
+        const saved = /\.csv$/i.test(path) ? csvWithValues(original, i, typed) : (() => { const r = jsonWithValues(JSON.parse(original), i, typed, str(a.flags.path)); return { text: `${JSON.stringify(r.value, null, 2)}\n`, written: r.written, kept: r.kept }; })();
+        if (saved.written.length) { await writeFile(path, saved.text); console.log(`  saved into ${basename(path)}, ${set.where(i)}: ${saved.written.join(", ")}`); }
       }
       problems += report.problems;
       console.log(`${set.where(i)}: ${report.headline}\n  ${base}.${ext}${pdfSaid}`);
