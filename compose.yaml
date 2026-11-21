@@ -1,0 +1,17 @@
+# FormFill with its data in a named volume, reachable from this machine only.
+# First run:  docker compose run --rm -e FORMFILL_NEW_PASSWORD formfill user add "Your Name" --roles admin
+# (set FORMFILL_NEW_PASSWORD in your shell for that one command; it is not written anywhere).
+services:
+  formfill:
+    build: .
+    ports:
+      - "127.0.0.1:4173:4173"   # this machine only; put your own HTTPS in front before opening it further
+    volumes:
+      - formfill-data:/data
+    environment:
+      # Your own model key, if you want a model to propose maps. Left empty, the stand-in is used.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      FORMFILL_TWO_PERSON: ${FORMFILL_TWO_PERSON:-}
+    restart: unless-stopped
+volumes:
+  formfill-data:

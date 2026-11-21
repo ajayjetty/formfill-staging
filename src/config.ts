@@ -23,6 +23,8 @@ export type Config = {
   /** Where forms, maps and filled files are kept. */
   dataDir: string;
   port: number;
+  /** Where to send word of fills and map changes, with the secret that signs each message. Null: nowhere. */
+  webhook: { url: string; secret?: string } | null;
 };
 
 export function config(): Config {
@@ -36,5 +38,6 @@ export function config(): Config {
     model: process.env.FORMFILL_MODEL?.trim() || "claude-opus-5-5",
     dataDir: resolve(process.cwd(), process.env.FORMFILL_DATA_DIR?.trim() || "formfill-data"),
     port: Number(process.env.FORMFILL_PORT) || 4173,
+    webhook: process.env.FORMFILL_WEBHOOK_URL?.trim() ? { url: process.env.FORMFILL_WEBHOOK_URL.trim(), ...(process.env.FORMFILL_WEBHOOK_SECRET?.trim() ? { secret: process.env.FORMFILL_WEBHOOK_SECRET.trim() } : {}) } : null,
   };
 }

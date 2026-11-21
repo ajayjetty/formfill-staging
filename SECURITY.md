@@ -44,6 +44,26 @@ Known gaps: the hidden-field check reads inline styles and class names, not a si
 
 `formfill page <address>` and `fetchWebPage` make a plain GET request for the address you give and, at most, for frames on that same site. Never pass an address chosen by an untrusted person.
 
+## Threat model for the server with several people
+
+What is being protected: the forms, the maps people confirmed, the records inside filled files, and the record of who did what.
+
+| Someone might | What stands in the way | What does not |
+|---|---|---|
+| Reach the server from another machine | It listens on this machine only by default, and refuses to listen wider with no account and no key | Once you set `FORMFILL_HOST`, your network rules are the guard |
+| Guess a password | Scrypt hashes; twelve letters at least; a ten-minute pause after five wrong tries for a name | No lockout across names, no second factor |
+| Read traffic on the network | Nothing: the server speaks plain HTTP | Put HTTPS in front before it leaves one machine |
+| Steal a session from a page script | The cookie cannot be read by scripts and is sent only for same-site requests; the page loads no outside script | A person at an unlocked, signed-in computer |
+| Make a signed-in browser act from another site | Requests under another Host or Origin are refused; the cookie is same-site only | |
+| Do more than their role allows | Each route checks the role; a key has roles too | Roles are coarse: an editor can change any form |
+| Confirm their own change | `FORMFILL_TWO_PERSON=on` | Off by default; two people who agree can still do anything |
+| Change the record afterwards | The log is only ever added to by FormFill, each line tied to the one before; `log --verify` finds an edit | Someone with access to the files can delete the log or rewrite it whole. Keep a copy elsewhere |
+| Upload a hostile file | Files are read as text, never run; uploads capped at 25 MB; the page view draws text, not markup | A very large or deeply nested file can still use a lot of memory. The PDF library was last released in 2022 |
+| Make the server call out | It fetches nothing because a request asked. The only outbound calls are the webhook address and the model, both set by whoever runs it | A webhook address inside your network is called from the server: set it with care |
+| Read a key or a password from disk | Only hashes are stored, in files readable by the server's user only | Anyone who can read the data folder can read every form and filled file |
+
+Not there at all: HTTPS, single sign-on, password reset, per-form permissions, encryption of files at rest, rate limits on filling. If you need those, use the library inside an app that has them.
+
 ## Supported versions
 
 Only the latest release gets fixes.

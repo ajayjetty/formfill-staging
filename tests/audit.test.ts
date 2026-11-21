@@ -114,3 +114,34 @@ test("old filled files can be swept away; forms, maps and the log stay, and the 
   assert.deepEqual([last.who, last.what], ["Ada", "files.swept"]);
   await assert.rejects(store.sweep(0), /one or more/);
 });
+
+test("another program is told when a form is filled or a map changes: the log line, signed, never a record's values", async () => {
+  const { createServer } = await import("node:http");
+  const { createHmac } = await import("node:crypto");
+  const got: Array<{ body: string; sig: string }> = [];
+  const receiver = createServer((req, res) => { let body = ""; req.on("data", (c) => (body += c)); req.on("end", () => { got.push({ body, sig: String(req.headers["x-formfill-signature"]) }); res.writeHead(got.length === 2 ? 500 : 200); res.end(); }); });
+  await new Promise<void>((r) => receiver.listen(0, "127.0.0.1", r));
+  const store = new Store(mkdtempSync(join(tmpdir(), "formfill-log-")));
+  store.who = "Ada";
+  store.webhook = { url: `http://127.0.0.1:${(receiver.address() as { port: number }).port}/hook`, secret: "made-up-secret-for-this-test" };
+  const errors: string[] = []; const realError = console.error; console.error = (m: unknown) => errors.push(String(m));
+  try {
+    let form = await store.add(file, "Card", "card.docx");
+    form = await store.save(setLinks(form, { b1: { fill: "record", field: "name" }, b2: { fill: "by_hand" } }).form);
+    form = await store.as("Ben").save(confirmMap(form));
+    const out = await fill({ form, file, record: { name: "Carlos Sample" }, recordFrom: "people.csv, row 2" });
+    await store.as("Ben").filled(form, "people.csv, row 2", out.report);
+    await store.settled();
+    assert.deepEqual(got.map((g) => [JSON.parse(g.body).event, JSON.parse(g.body).who]), [["form.added", "Ada"], ["map.changed", "Ada"], ["map.confirmed", "Ben"], ["form.filled", "Ben"]]);
+    for (const g of got) assert.equal(g.sig, `sha256=${createHmac("sha256", "made-up-secret-for-this-test").update(g.body).digest("hex")}`, "each message is signed with the secret");
+    assert.equal(got.some((g) => g.body.includes("Carlos")), false, "no record value is sent");
+    assert.equal(errors.filter((e) => e.includes("answered 500")).length, 1, "a receiver that fails is said, and nothing else is held up");
+    assert.equal((await store.log.read()).length, 4);
+    // A receiver that is not there at all does not fail a fill.
+    store.webhook = { url: "http://127.0.0.1:1/nowhere" };
+    await store.filled(form, "people.csv, row 3", out.report);
+    await store.settled();
+    assert.equal((await store.log.read()).length, 5);
+    assert.ok(errors.some((e) => e.includes("not delivered")));
+  } finally { console.error = realError; receiver.close(); }
+});

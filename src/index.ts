@@ -25,4 +25,4 @@ export { applyPlanInPage, collectInPage, type InPagePlan, type InPageResult } fr
 export { valueOf, missingFields, fieldsOfLink } from "./values.js";
 export { fillBatch, summaryMarkdown, batchZip, type BatchItem, type BatchSummary } from "./batch.js";
 export { AuditLog, mapHashOf, verifyFilled, type LogEntry } from "./audit.js";
-export { Accounts, may, ROLES, type Role, type Account } from "./auth.js";
+export { Accounts, ApiKeys, may, ROLES, type Role, type Account } from "./auth.js";

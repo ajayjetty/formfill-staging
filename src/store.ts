@@ -7,12 +7,13 @@
  */
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { join } from "node:path";
 import type { Form } from "./model.js";
 import { readForm } from "./any.js";
 import { carryOver, type CarryOver } from "./versions.js";
 import { AuditLog, mapHashOf, type LogEntry } from "./audit.js";
-import { Accounts } from "./auth.js";
+import { Accounts, ApiKeys } from "./auth.js";
 
 /** Thrown when a form is saved from a copy that is older than the one on file. */
 export class StaleForm extends Error {
@@ -26,8 +27,26 @@ export class Store {
   readonly log: AuditLog;
   /** Who is acting, for the log: a name the caller sets. */
   who = "unknown";
-  private note(what: LogEntry["what"], form: Form, detail?: string): Promise<void> {
-    return this.log.add({ who: this.who, what, form: form.id, formHash: form.fileHash, mapHash: mapHashOf(form), ...(detail ? { detail } : {}) });
+  /** Where to send word when a form is filled or a map changes, if anywhere. Set by whoever starts the store. */
+  webhook: { url: string; secret?: string } | null = null;
+  /** Sends still on their way, so a caller that is about to exit can wait for them. */
+  private sending: Promise<unknown> = Promise.resolve();
+  settled(): Promise<unknown> { return Object.getPrototypeOf(this) instanceof Store ? (Object.getPrototypeOf(this) as Store).sending : this.sending; }
+
+  private async note(what: LogEntry["what"], form: Form, detail?: string): Promise<void> {
+    const entry = { who: this.who, what, form: form.id, formHash: form.fileHash, mapHash: mapHashOf(form), ...(detail ? { detail } : {}) };
+    await this.log.add(entry);
+    const hook = this.webhook;
+    if (!hook || !["form.filled", "map.changed", "map.confirmed", "form.added", "form.replaced"].includes(what)) return;
+    // Told after the log is written, and never waited on: a receiver that is slow or down cannot hold up or fail a fill.
+    // The message is the log line: names and fingerprints, never a record's values or a filled file.
+    const body = JSON.stringify({ event: what, at: new Date().toISOString(), ...entry });
+    const root = Object.getPrototypeOf(this) instanceof Store ? (Object.getPrototypeOf(this) as Store) : this;
+    root.sending = root.sending.then(() => fetch(hook.url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "user-agent": "formfill-webhook", ...(hook.secret ? { "x-formfill-signature": `sha256=${createHmac("sha256", hook.secret).update(body).digest("hex")}` } : {}) },
+      body, signal: AbortSignal.timeout(10_000), redirect: "error",
+    }).then((r) => { if (!r.ok) console.error(`[webhook] the receiver answered ${r.status} for ${what}`); }, (e) => console.error(`[webhook] not delivered (${what}): ${e instanceof Error ? e.message : String(e)}`)));
   }
   /** Say in the log that a form was filled (or, for a web form, that a plan was made) for one record. Never the record's values. */
   filled(form: Form, record: string, report: { problems: number; outputHash?: string; preview: boolean }, plan = false): Promise<void> {
@@ -35,7 +54,9 @@ export class Store {
   }
   /** The accounts that may sign in to the web screen. With none, sign-in is off. */
   readonly accounts: Accounts;
-  constructor(private readonly dataDir: string) { this.log = new AuditLog(join(dataDir, "log.jsonl")); this.accounts = new Accounts(join(dataDir, "accounts.json")); }
+  /** Keys for programs that call the web server. */
+  readonly keys: ApiKeys;
+  constructor(private readonly dataDir: string) { this.log = new AuditLog(join(dataDir, "log.jsonl")); this.accounts = new Accounts(join(dataDir, "accounts.json")); this.keys = new ApiKeys(join(dataDir, "keys.json")); }
 
   /** The same store, acting as one named person: what they do is logged under their name. */
   as(who: string): Store {

@@ -1,0 +1,8 @@
+node_modules
+dist
+formfill-data
+examples/out
+.git
+.env
+scratch
+extension/inpage.js

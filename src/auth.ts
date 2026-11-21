@@ -105,3 +105,47 @@ export class Accounts {
 
 /** Whether an account may do something that needs `role`. An admin may do anything. */
 export const may = (account: Pick<Account, "roles">, role: Role): boolean => account.roles.includes("admin") || account.roles.includes(role);
+
+export type ApiKey = { name: string; roles: Role[]; hash: string; createdAt: string };
+
+/**
+ * Keys for programs that call the web server: a builder's own app, a script, a recipe. A key is shown
+ * once, when it is made; only its hash is kept. A key has roles like an account, and is sent as
+ * `Authorization: Bearer <key>`. Keys are long random strings, so no slow hash is needed to guard them.
+ */
+export class ApiKeys {
+  constructor(private readonly path: string) {}
+  async list(): Promise<ApiKey[]> { return existsSync(this.path) ? (JSON.parse(await readFile(this.path, "utf8")) as ApiKey[]) : []; }
+  async on(): Promise<boolean> { return (await this.list()).length > 0; }
+
+  /** Make a key. The returned text is the only time the key itself exists outside the caller's hands. */
+  async add(name: string, roles: Role[]): Promise<string> {
+    const clean = name.trim();
+    if (!/^[\w .@-]{1,60}$/.test(clean)) throw new Error("A name is letters, numbers, spaces, dots, dashes or @, sixty at most.");
+    const wanted = Array.from(new Set(roles));
+    if (!wanted.length || wanted.some((r) => !ROLES.includes(r))) throw new Error(`A role is one or more of: ${ROLES.join(", ")}.`);
+    const all = await this.list();
+    if (all.some((k) => k.name.toLowerCase() === clean.toLowerCase())) throw new Error(`There is already a key named "${clean}". Remove it first, or use another name.`);
+    const key = `ffk_${randomBytes(32).toString("base64url")}`;
+    all.push({ name: clean, roles: wanted, hash: createHash("sha256").update(key).digest("hex"), createdAt: new Date().toISOString() });
+    await mkdir(dirname(this.path), { recursive: true });
+    await writeFile(this.path, `${JSON.stringify(all, null, 2)}\n`, { mode: 0o600 });
+    return key;
+  }
+
+  async remove(name: string): Promise<boolean> {
+    const all = await this.list();
+    const kept = all.filter((k) => k.name.toLowerCase() !== name.trim().toLowerCase());
+    if (kept.length === all.length) return false;
+    await writeFile(this.path, `${JSON.stringify(kept, null, 2)}\n`, { mode: 0o600 });
+    return true;
+  }
+
+  /** Whose key this is, when it is one. Compared in constant time. */
+  async who(key: string | undefined): Promise<Pick<Account, "name" | "roles"> | null> {
+    if (!key || !key.startsWith("ffk_")) return null;
+    const got = createHash("sha256").update(key).digest();
+    for (const k of await this.list()) if (timingSafeEqual(got, Buffer.from(k.hash, "hex"))) return { name: `key:${k.name}`, roles: k.roles };
+    return null;
+  }
+}

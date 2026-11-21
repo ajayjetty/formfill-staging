@@ -52,6 +52,8 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill user add <name> --roles editor,confirmer,filler | user list | user remove <name>
                                                 Accounts for the web screen. With none, it has no sign-in
   formfill sweep --days N                       Remove filled files and reports older than N days (forms and the log stay)
+  formfill key add <name> --roles filler | key list | key remove <name>
+                                                Keys for programs that call the web server (see docs/API.md)
   formfill log [--last N] [--verify]            What was done, by whom and when; --verify checks no line was changed
   formfill verify <filled file> <report.json> [--form <form>]
                                                 Check a filled file is the one its report was made for
@@ -155,13 +157,18 @@ async function main(): Promise<void> {
   if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") { console.log(HELP); return; }
   const c = config();
   const store = new Store(c.dataDir);
+  store.webhook = c.webhook;
   store.who = str(a.flags.by) ?? process.env.FORMFILL_USER?.trim() ?? userInfo().username;
 
   if (cmd === "web") {
     const { startServer } = await import("./server.js");
     const port = Number(str(a.flags.port)) || c.port;
-    await startServer({ port, store });
-    console.log(`FormFill is open at http://127.0.0.1:${port}  (this machine only). Process id ${process.pid}. Ctrl+C to stop.`);
+    const host = process.env.FORMFILL_HOST?.trim() || "127.0.0.1";
+    const local = host === "127.0.0.1" || host === "localhost" || host === "::1";
+    // Listening beyond this machine with no sign-in would hand every form and filled file to anyone who can reach it.
+    if (!local && !(await store.accounts.on()) && !(await store.keys.on())) throw new Error(`FORMFILL_HOST is ${host}, which other machines can reach, and there is no account and no key. Add one first: formfill user add <name> --roles admin`);
+    await startServer({ port, store, host });
+    console.log(local ? `FormFill is open at http://127.0.0.1:${port}  (this machine only). Process id ${process.pid}. Ctrl+C to stop.` : `FormFill is listening on ${host}:${port} with sign-in on. It speaks plain HTTP: put it behind HTTPS. Process id ${process.pid}.`);
     return;
   }
   if (cmd === "user") {
@@ -197,6 +204,17 @@ async function main(): Promise<void> {
     const removed = await store.sweep(days);
     console.log(`${removed} filled file${removed === 1 ? "" : "s"} and report${removed === 1 ? "" : "s"} older than ${days} days removed. Forms, maps and the log were not touched.`);
     return;
+  }
+  if (cmd === "key") {
+    const [action, name] = a._;
+    if (action === "list" || !action) { const all = await store.keys.list(); console.log(all.length ? all.map((k) => `${k.name.padEnd(24)} ${k.roles.join(", ")}  made ${k.createdAt.slice(0, 10)}`).join("\n") : "No keys."); return; }
+    if (action === "remove" && name) { console.log((await store.keys.remove(name)) ? `Removed the key "${name}". Programs using it are refused from now on.` : `There is no key "${name}".`); return; }
+    if (action === "add" && name) {
+      const key = await store.keys.add(name, (str(a.flags.roles) ?? "").split(",").map((r) => r.trim()).filter(Boolean) as Role[]);
+      console.log(`A key for "${name}". It is shown this once and is not kept; store it where your program reads its settings.\n\n  ${key}\n\nSend it as:  Authorization: Bearer <the key>`);
+      return;
+    }
+    throw new Error("formfill key list | formfill key add <name> --roles filler | formfill key remove <name>");
   }
   if (cmd === "log") {
     const check = await store.log.verify();

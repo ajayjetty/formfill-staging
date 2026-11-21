@@ -14,7 +14,7 @@ import { config } from "./config.js";
 import { clauseTexts, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
 import { missingFields } from "./values.js";
-import { may, type Role } from "./auth.js";
+import { may, type Account, type Role } from "./auth.js";
 import { addFlatBlank, moveFlatBlank, pdfPages, removeFlatBlank } from "./pdfform.js";
 import type { ClauseRule } from "./clauses.js";
 import type { RecordSet } from "./model.js";
@@ -56,8 +56,10 @@ function recordsFrom(v: unknown): RecordSet {
 export async function startServer(opts: { port: number; store: Store; host?: string }): Promise<Server> {
   const { store: base, port } = opts;
   const twoPerson = (process.env.FORMFILL_TWO_PERSON ?? "").toLowerCase() === "on";
+  base.webhook ??= config().webhook;
   const host = opts.host ?? "127.0.0.1";
-  const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  // The names this server answers to. Others are refused, which stops a page on another site reaching it through a made-up name.
+  const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, ...(process.env.FORMFILL_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean)]);
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const send = (status: number, data: unknown, type = "application/json; charset=utf-8", extra: Record<string, string> = {}) => {
@@ -66,14 +68,16 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       res.end(out);
     };
     // Only this machine's own page may talk to it: the Host must be ours, and so must the Origin when a browser sends one.
-    if (!allowedHosts.has(String(req.headers.host ?? ""))) throw new HttpError(403, "Not allowed.");
+    if (!allowedHosts.has(String(req.headers.host ?? "").toLowerCase())) throw new HttpError(403, "Not allowed.");
     const origin = req.headers.origin;
-    if (origin && !allowedHosts.has(origin.replace(/^http:\/\//, ""))) throw new HttpError(403, "Not allowed.");
+    if (origin && !allowedHosts.has(origin.replace(/^https?:\/\//, "").toLowerCase())) throw new HttpError(403, "Not allowed.");
 
     // Sign-in is on as soon as one account exists. Then every request but the page itself, the state and the sign-in needs a session.
-    const authOn = await base.accounts.on();
+    const authOn = (await base.accounts.on()) || (await base.keys.on());
     const token = /(?:^|;\s*)formfill_session=([A-Za-z0-9_-]+)/.exec(String(req.headers.cookie ?? ""))?.[1];
-    const account = authOn ? await base.accounts.who(token) : null;
+    // A program sends a key; a person's browser sends a session cookie.
+    const bearer = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ""))?.[1];
+    const account: Pick<Account, "name" | "roles"> | null = authOn ? (await base.keys.who(bearer)) ?? (await base.accounts.who(token)) : null;
     const store = base.as(account?.name ?? "web screen");
     const need = (role: Role) => { if (authOn && (!account || !may(account, role))) throw new HttpError(403, `Your account may not do this. It needs the "${role}" role.`); };
 

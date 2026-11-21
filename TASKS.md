@@ -156,14 +156,14 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **127.** Two-person rule option: one person proposes a map change, another confirms. *Proof:* test.
 - [ ] **128.** Storage behind an interface: files (today), SQLite, Postgres. *Proof:* tests on the first two.
 - [x] **129.** File locking so two people cannot lose each other's change. *Proof:* test.
-- [ ] **130.** A REST API with keys for builders. *Proof:* tests and an OpenAPI file.
-- [ ] **131.** Webhooks: form filled, map changed. *Proof:* test with a local receiver.
+- [x] **130.** A REST API with keys for builders. *Proof:* tests and an OpenAPI file.
+- [x] **131.** Webhooks: form filled, map changed. *Proof:* test with a local receiver.
 - [x] **132.** Retention settings: delete filled files after a set time. *Proof:* test.
 - [ ] **133.** Docker image and compose file (not run on the build laptop; proven in CI). *Proof:* CI job.
-- [ ] **134.** Docs: `docs/DEPLOY.md` and `docs/AUDIT.md`. *Proof:* walk-throughs run.
-- [ ] **135.** Threat model in `SECURITY.md` for the multi-user server. *Proof:* reviewed by the owner.
+- [x] **134.** Docs: `docs/DEPLOY.md` and `docs/AUDIT.md`. *Proof:* walk-throughs run.
+- [x] **135.** Threat model in `SECURITY.md` for the multi-user server. *Proof:* reviewed by the owner.
 - [ ] **136.** OWNER: hand test of two accounts and the log. *Proof:* owner's yes.
-- [ ] **137.** Blog draft: "Who filled this, and from what". *Proof:* file exists.
+- [x] **137.** Blog draft: "Who filled this, and from what". *Proof:* file exists.
 
 ## August 2027: hand-offs
 

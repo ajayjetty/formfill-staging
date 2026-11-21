@@ -247,6 +247,10 @@ More, with a runnable example: [docs/FOR-ENTERPRISES.md](docs/FOR-ENTERPRISES.md
 - A fill refuses a form file that differs from the one the map was confirmed on, and refuses an unconfirmed map.
 - Read [SECURITY.md](SECURITY.md) before putting it in front of users: the web screen has no sign-in and is for one person on one machine.
 
+## Several people, or programs
+
+Accounts with roles, keys for programs, a log of who did what, and a container image: [docs/DEPLOY.md](docs/DEPLOY.md), [docs/API.md](docs/API.md), [docs/AUDIT.md](docs/AUDIT.md). Read [SECURITY.md](SECURITY.md) first.
+
 ## Commands
 
 ```bash

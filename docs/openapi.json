@@ -1,0 +1,486 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "FormFill local server",
+    "version": "0.1.0",
+    "description": "The routes behind the FormFill web screen. Listens on 127.0.0.1. With accounts or keys set up, send `Authorization: Bearer <key>`. No route submits a web form, and no route changes the log."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:4173"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "key": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "key": []
+    }
+  ],
+  "paths": {
+    "/api/state": {
+      "get": {
+        "summary": "What proposes maps, whether a PDF converter is set up, and who is signed in",
+        "x-role": "none",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/login": {
+      "post": {
+        "summary": "Sign in with a name and password; sets a session cookie",
+        "x-role": "none",
+        "requestBody": {
+          "content": {
+            "application/json": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "summary": "End the session",
+        "x-role": "none",
+        "requestBody": {
+          "content": {
+            "application/json": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/records": {
+      "post": {
+        "summary": "Read CSV or JSON text and list its fields and rows",
+        "x-role": "any",
+        "requestBody": {
+          "content": {
+            "application/json": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/log": {
+      "get": {
+        "summary": "The last 200 lines of the record of what was done, and whether the log is whole",
+        "x-role": "any",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/forms": {
+      "get": {
+        "summary": "The forms on file",
+        "x-role": "any",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      },
+      "post": {
+        "summary": "Put a Word .docx or a PDF form on file. The body is the file; `fileName` is a query parameter",
+        "x-role": "editor",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/forms/{id}": {
+      "get": {
+        "summary": "One form, what stands between its map and a yes, and what each clause covers",
+        "x-role": "any",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove a form and its filled files",
+        "x-role": "editor",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/forms/{id}/pages": {
+      "get": {
+        "summary": "For a PDF: each page with its words and every blank's box",
+        "x-role": "any",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/forms/{id}/blanks": {
+      "post": {
+        "summary": "On a PDF with no fields: add a blank by hand",
+        "x-role": "editor",
+        "requestBody": {
+          "content": {
+            "application/json": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/forms/{id}/blanks/{blank}": {
+      "put": {
+        "summary": "Move or resize a blank on a PDF with no fields",
+        "x-role": "editor",
+        "requestBody": {
+          "content": {
+            "application/json": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Take a blank off a PDF with no fields",
+        "x-role": "editor",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/forms/{id}/propose": {
+      "post": {
+        "summary": "Propose a map from the records' field names",
+        "x-role": "editor",
+        "requestBody": {
+          "content": {
+            "application/json": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/forms/{id}/map": {
+      "put": {
+        "summary": "Set links and clause rules. Any change clears the yes",
+        "x-role": "editor",
+        "requestBody": {
+          "content": {
+            "application/json": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/forms/{id}/confirm": {
+      "post": {
+        "summary": "Say yes to the map as it stands",
+        "x-role": "confirmer",
+        "requestBody": {
+          "content": {
+            "application/json": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/forms/{id}/fill": {
+      "post": {
+        "summary": "Fill the form for one record. Returns the report and the names of the files made",
+        "x-role": "filler",
+        "requestBody": {
+          "content": {
+            "application/json": {}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    },
+    "/api/forms/{id}/out/{file}": {
+      "get": {
+        "summary": "Download a filled file or a report",
+        "x-role": "any",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request could not be read"
+          },
+          "401": {
+            "description": "Sign in, or send a key"
+          },
+          "403": {
+            "description": "This account or key may not do this"
+          },
+          "409": {
+            "description": "Refused: not confirmed, the form changed, or a stale copy"
+          }
+        }
+      }
+    }
+  }
+}

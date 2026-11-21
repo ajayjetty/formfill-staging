@@ -40,3 +40,13 @@ jobs:
         with:
           name: example-pdfs
           path: examples/out/*.pdf
+  docker:
+    # Proves the container image: it builds, and inside it the demo fills the example forms and makes a PDF.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t formfill-ci .
+      - run: docker run --rm formfill-ci demo --out /tmp/demo | tee demo.txt
+      - run: grep -q "PDF made with soffice" demo.txt
+      # With no account, the server must refuse to listen beyond the container.
+      - run: if docker run --rm formfill-ci web > refuse.txt 2>&1; then echo "it started with no sign-in" && exit 1; fi; grep -q "there is no account and no key" refuse.txt

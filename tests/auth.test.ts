@@ -117,3 +117,44 @@ test("with no accounts the screen works as before, for one person on one machine
     assert.equal((await (await fetch(`http://127.0.0.1:${port}/api/state`)).json() as { auth: boolean }).auth, false);
   } finally { server.close(); }
 });
+
+test("a program's key: shown once, kept only as a hash, bound to its roles, and logged under its own name", { timeout: 60_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "formfill-auth-"));
+  const store = new Store(dir);
+  const fillKey = await store.keys.add("letter job", ["filler"]);
+  const adminKey = await store.keys.add("setup script", ["admin"]);
+  assert.match(fillKey, /^ffk_[A-Za-z0-9_-]{40,}$/);
+  assert.equal(readFileSync(join(dir, "keys.json"), "utf8").includes(fillKey), false, "the key itself is not in the file");
+  await assert.rejects(store.keys.add("letter job", ["filler"]), /already a key named/);
+  const port = 41885;
+  const server = await startServer({ port, store });
+  const base = `http://127.0.0.1:${port}`;
+  const call = async (key: string | null, method: string, path: string, body?: unknown) => { const r = await fetch(base + path, { method, headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), ...(body && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}) }, body: Buffer.isBuffer(body) ? body : body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json().catch(() => ({})) as Record<string, any> }; };
+  try {
+    assert.equal((await call(null, "GET", "/api/forms")).status, 401, "a key existing turns protection on");
+    assert.equal((await call("ffk_not-a-real-key-at-all-000000000000000000000", "GET", "/api/forms")).status, 401);
+    assert.equal((await call(fillKey, "POST", "/api/forms?fileName=card.docx", file)).status, 403, "a filler key cannot put a form on file");
+    const id = (await call(adminKey, "POST", "/api/forms?fileName=card.docx", file)).data.id as string;
+    await call(adminKey, "PUT", `/api/forms/${id}/map`, { records, links: { b1: { fill: "record", field: "name" } } });
+    assert.equal((await call(fillKey, "POST", `/api/forms/${id}/confirm`, { records })).status, 403);
+    await call(adminKey, "POST", `/api/forms/${id}/confirm`, { records });
+    const filled = await call(fillKey, "POST", `/api/forms/${id}/fill`, { records, index: 0 });
+    assert.equal(filled.status, 200);
+    assert.equal((await store.log.read()).at(-1)!.who, "key:letter job");
+    assert.equal(await store.keys.remove("letter job"), true);
+    assert.equal((await call(fillKey, "GET", "/api/forms")).status, 401, "a removed key is refused at once");
+
+    // Every route the OpenAPI file lists exists on the server (it answers with something other than "not found").
+    const spec = JSON.parse(readFileSync("docs/openapi.json", "utf8")) as { paths: Record<string, Record<string, unknown>> };
+    const outName = filled.data.files.report as string;
+    for (const [path, ops] of Object.entries(spec.paths)) for (const method of Object.keys(ops)) {
+      if (method === "delete" && path === "/api/forms/{id}") continue; // checked last, so the form is there for the others
+      const real = path.replace("{id}", id).replace("{blank}", "b1").replace("{file}", outName);
+      const r = await call(adminKey, method.toUpperCase(), real + (path === "/api/forms" && method === "post" ? "?fileName=x.docx" : ""), ["post", "put"].includes(method) ? (path === "/api/forms" ? file : {}) : undefined);
+      assert.notEqual(r.status, 404, `${method.toUpperCase()} ${path} is listed and must exist`);
+      assert.notEqual(r.status, 500, `${method.toUpperCase()} ${path} must not fall over on an empty request`);
+    }
+    assert.equal((await call(adminKey, "DELETE", `/api/forms/${id}`)).status, 200);
+    assert.match(readFileSync("docs/API.md", "utf8"), /POST \/api\/forms\/\{id\}\/fill/);
+  } finally { server.close(); }
+});
