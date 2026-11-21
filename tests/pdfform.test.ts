@@ -206,3 +206,31 @@ test("next year's form: links carry over to the blanks that are the same, the ne
   const twins = carryOver({ ...old, blanks: old.blanks.map((b) => ({ ...b, label: "Line" })) }, { ...r.form, blanks: r.form.blanks.map((b) => ({ ...b, label: "Line" })) });
   assert.equal(twins.carried.length, 0);
 });
+
+test("a flat PDF takes a signature picture on its line, and a row of boxes takes one letter each", async () => {
+  const { flatCertificate } = await import("../src/pdfexamples.js");
+  const { pageText } = await import("../src/flatpdf.js");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const file = await flatCertificate(2028);
+  let form = await newPdfForm(file, "Certificate");
+  const comb = form.blanks.find((b) => b.kind === "flatcomb")!;
+  assert.deepEqual([comb.label, comb.maxLength], ["Postcode", 6]);
+  const signed = form.blanks.find((b) => b.label === "Signed")!;
+  const links = Object.fromEntries(form.blanks.map((b) => [b.id, { fill: "by_hand" } as unknown]));
+  links[comb.id] = { fill: "record", field: "postcode" };
+  links[signed.id] = { fill: "image", field: "signature", widthMm: 30 };
+  form = confirmMap(setLinks(form, links).form);
+  const out = await fillPdfForm({ form, file, record: { postcode: "AB1 2C", signature: "sig.png" }, recordFrom: "x", pictures: { "sig.png": png } });
+  assert.equal(out.report.problems, 0);
+  // The reader joins neighbouring letters into pieces ("A B 1", "2 C"); together they are the value, inside the row of boxes.
+  const written = (await pageText(out.pdf))[0].items.filter((i) => i.y === 572 && i.x > 340 && !i.str.includes("[")).sort((x, y) => x.x - y.x);
+  assert.equal(written.map((i) => i.str).join(" ").replace(/\s+/g, ""), "AB12C", "five letters, the space's box left empty");
+  const last = written[written.length - 1];
+  assert.ok(written[0].x >= comb.pos!.x && last.x + last.width <= comb.pos!.x + comb.pos!.width + 1, "inside the row of boxes");
+  assert.ok(last.x + last.width - written[0].x > comb.pos!.width * 0.7, "spread across the boxes, not bunched at the start");
+  assert.equal(out.report.rows.find((r) => r.blank === signed.id)!.value, "[picture, 30 mm wide]");
+  assert.ok((await PDFDocument.load(out.pdf)).context.enumerateIndirectObjects().some(([, o]) => String(o).includes("/Subtype /Image")), "the picture is in the file");
+  const long = await fillPdfForm({ form, file, record: { postcode: "AB12 3CD", signature: "none.png" }, recordFrom: "x", pictures: {} });
+  assert.match(long.report.rows.map((r) => r.note ?? "").join(" "), /has 8 letters and there are 6 boxes/);
+  assert.match(long.report.rows.map((r) => r.note ?? "").join(" "), /not a PNG or JPEG picture that was supplied/);
+});

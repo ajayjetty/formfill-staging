@@ -39,9 +39,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 61 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 65, 67, 68, 69, 70, 71).
+- Ticked: 63 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 65, 67, 68, 69, 70, 71).
 - Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20, 27.
-- Next task for a build session: 61. Place a signature image on a flat PDF.
+- Next task for a build session: 63. A page-image review step on the web screen: show each blank outlined on the page before confirming.
 
 ## Rules for whoever continues
 

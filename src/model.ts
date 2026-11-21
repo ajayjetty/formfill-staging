@@ -24,7 +24,7 @@ export type Blank = {
   /** Absent: the blank is in the body. Else the header or footer parts of the file it stands in ("word/footer1.xml"); the same blank printed in several is one blank. */
   where?: string[];
   /** PDF forms only: what kind of field this is. Absent on a Word form. */
-  kind?: "text" | "checkbox" | "radio" | "choice" | "signature" | "flat" | "flatbox";
+  kind?: "text" | "checkbox" | "radio" | "choice" | "signature" | "flat" | "flatbox" | "flatcomb";
   /** A PDF with no fields: where the printed blank sits on its page, in PDF points from the bottom left, and the size of the text beside it. */
   pos?: { x: number; y: number; width: number; size: number };
   /** PDF forms only: the options a list or a choose-one group offers. */

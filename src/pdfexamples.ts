@@ -108,6 +108,7 @@ export async function flatCertificate(year = 2026): Promise<Buffer> {
   page.drawText("Reference ..............................", { x: 50, y: 628, size: 11, font: d.font });
   page.drawText("Cover in force: [ ] yes     Claims made: [ ] yes", { x: 50, y: 600, size: 11, font: d.font });
   if (year > 2026) page.drawText("Agent code: ________", { x: 50, y: 572, size: 11, font: d.font });
+  if (year > 2027) page.drawText("Postcode [ ][ ][ ][ ][ ][ ]", { x: 300, y: 572, size: 11, font: d.font });
   page.drawText("Signed: ______________________", { x: 50, y: 540, size: 11, font: d.font });
   return done(d);
 }

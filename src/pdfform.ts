@@ -16,6 +16,7 @@ import { formatSaid, formatValue } from "./format.js";
 import type { Blank, Form, RecordRow } from "./model.js";
 import { buildReport, type FillReport, type ReportRow } from "./report.js";
 import { readFlatBlanks } from "./flatpdf.js";
+import { pictureFromDataUri, readPicture } from "./image.js";
 
 const lib = () => import("pdf-lib");
 
@@ -49,7 +50,7 @@ async function kindOf(field: PDFField): Promise<Kind | null> {
   return null; // push buttons are not places to fill
 }
 
-const KIND_WORDS: Record<Kind, string> = { text: "text field", checkbox: "tick box", radio: "choose-one group", choice: "list", signature: "signature field", flat: "printed line", flatbox: "printed box" };
+const KIND_WORDS: Record<Kind, string> = { text: "text field", checkbox: "tick box", radio: "choose-one group", choice: "list", signature: "signature field", flat: "printed line", flatbox: "printed box", flatcomb: "row of letter boxes" };
 
 /** What a PDF form holds: its fields in the file's own order, each as a blank. Push buttons and read-only fields are left out. */
 export async function readPdfBlanks(file: Buffer): Promise<{ blanks: Blank[]; signed: boolean }> {
@@ -111,6 +112,8 @@ export type PdfFillInput = {
   preview?: boolean;
   today?: Date;
   dateLocale?: string;
+  /** Pictures a record may name (a signature), by the name the record uses. PNG or JPEG bytes. */
+  pictures?: Record<string, Buffer>;
   /** Turn the fields into plain page content, so the result can no longer be edited as a form. */
   flatten?: boolean;
 };
@@ -137,9 +140,25 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
     if (link.fill === "by_hand") { put({ state: "left", value: null, source: "Left to be filled in by hand.", problem: false }); continue; }
     if (link.fill === "signing") { put({ state: "left", value: null, source: "Left empty for signing.", problem: false }); continue; }
     if (link.fill === "ignore") { put({ state: "left", value: null, source: "Marked as not a blank; left as the form has it.", problem: false }); continue; }
-    if (link.fill === "image") { refuse(`${input.recordFrom}, field "${link.field}"`, "pictures cannot be set into a PDF field yet."); continue; }
+    if (link.fill === "image") {
+      const fromI = `${input.recordFrom}, field "${link.field}"`;
+      if (kind !== "flat" || !b.pos) { refuse(fromI, "a picture can be set on a printed line of a PDF with no fields, not into a field or a box."); continue; }
+      const named = String(record[link.field] ?? "").trim();
+      if (!named) { put({ state: "missing", value: null, source: `${fromI} is empty.`, problem: true }); continue; }
+      const picture = pictureFromDataUri(named) ?? (input.pictures?.[named] ? readPicture(input.pictures[named]) : null);
+      const shown = named.startsWith("data:") ? "a picture held in the record" : `"${named.slice(0, 60)}"`;
+      if (!picture) { refuse(fromI, `${shown} is not a PNG or JPEG picture that was supplied.`); continue; }
+      const page = doc.getPages()[(b.page ?? 1) - 1];
+      // As wide as asked (40 mm unless the link says), never wider than the line; it stands on the line.
+      const width = Math.min(b.pos.width, ((link.widthMm ?? 40) * 72) / 25.4);
+      const height = width * (picture.height / Math.max(1, picture.width));
+      const embedded = picture.kind === "png" ? await doc.embedPng(picture.bytes) : await doc.embedJpg(picture.bytes);
+      page.drawImage(embedded, { x: b.pos.x, y: b.pos.y + 1, width, height });
+      put({ state: "filled", value: `[picture, ${Math.round((width * 25.4) / 72)} mm wide]`, source: `${fromI}: ${shown}`, problem: false });
+      continue;
+    }
     if (kind === "signature") { refuse("The map", "a signature field is signed in a PDF reader, not filled. Mark it for signing."); continue; }
-    if (kind === "flat" || kind === "flatbox") {
+    if (kind === "flat" || kind === "flatbox" || kind === "flatcomb") {
       const fromF = link.fill === "today" ? "The date of this fill." : link.fill === "fixed" ? "Fixed text set in the map." : `${input.recordFrom}, field "${link.field}"`;
       const rawF = (link.fill === "today" ? today : link.fill === "fixed" ? link.value : String(record[link.field] ?? "")).trim();
       const page = doc.getPages()[(b.page ?? 1) - 1];
@@ -157,6 +176,16 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
           continue;
         }
         if (link.fill === "tick") { refuse(fromF, "a tick rule goes on a box, and this is a line."); continue; }
+        if (kind === "flatcomb") {
+          // One letter to a box, from the left. Spaces in the value take a box too; a value with more letters than boxes is refused.
+          const letters = Array.from(link.fill === "record" && link.format ? formatValue(rawF, link.format, locale).value : rawF);
+          const boxes = b.maxLength ?? 0;
+          if (letters.length > boxes) { refuse(fromF, `"${rawF}" has ${letters.length} letters and there are ${boxes} boxes.`); continue; }
+          const cell = b.pos.width / boxes;
+          letters.forEach((ch, i) => { if (ch.trim()) page.drawText(ch, { x: b.pos!.x + cell * i + (cell - flatFont.widthOfTextAtSize(ch, b.pos!.size)) / 2, y: b.pos!.y, size: b.pos!.size, font: flatFont }); });
+          put({ state: "filled", value: letters.join(""), source: fromF, note: `written one letter to a box (${letters.length} of ${boxes})`, problem: false });
+          continue;
+        }
         const shapedF = link.fill === "record" && link.format ? formatValue(rawF, link.format, locale) : { value: rawF };
         if (/[\r\n]/.test(shapedF.value)) { refuse(fromF, "a value with line breaks cannot be written on one printed line."); continue; }
         // The value is written on the line at the size of the words beside it, made smaller if it must be, and never below 6 points.

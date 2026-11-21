@@ -11,6 +11,7 @@ Every command on this page is run by the test suite.
 | Three or more underscores, `________` | Yes |
 | Five or more dots, `..........` | Yes |
 | Square brackets holding only spaces, `[ ]` | Yes, as a box to tick |
+| Three or more such boxes in a row, `[ ][ ][ ][ ]` | Yes, as one blank written a letter to a box |
 | A line or a box **drawn as a graphic** | Not yet |
 | A scanned page (a picture of a form) | No: it has no text to read. FormFill says it is a scan |
 
@@ -96,5 +97,5 @@ A link is carried only when exactly one blank in each version has that name. Two
 - One line per value. A value with line breaks is refused.
 - The place of a blank inside a longer piece of text is worked out from letter widths, so a value can sit a little left or right of where a person would start writing. Look at the first filled copy.
 - Western European letters only, because a built-in font is used.
-- No pictures (signatures) on flat PDFs yet, no boxes of one letter each, and no OCR.
+- A signature picture can be set on a printed line (`--picture`, with `fill --pictures <folder>`), not into a box. No OCR.
 - The examples are built in code. No flat PDF made by another program has been tested.

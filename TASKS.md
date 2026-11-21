@@ -75,8 +75,8 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **58.** Write a value at a blank's position, sized to fit its line. *Proof:* test: extracted text holds the value at that position.
 - [x] **59.** Shrink a value that is too long for its line, refuse one that still does not fit, and say so in the report. *Proof:* test.
 - [x] **60.** Tick boxes on flat PDFs. *Proof:* test.
-- [ ] **61.** Place a signature image on a flat PDF. *Proof:* test.
-- [ ] **62.** Blank finder for comb fields (one box per letter). *Proof:* test.
+- [x] **61.** Place a signature image on a flat PDF. *Proof:* test.
+- [x] **62.** Blank finder for comb fields (one box per letter). *Proof:* test.
 - [ ] **63.** A page-image review step on the web screen: show each blank outlined on the page before confirming. *Proof:* hand check.
 - [ ] **64.** Let the person add, move or delete a blank on that page view. *Proof:* server test.
 - [x] **65.** Scanned forms: detect that a page is an image and say what is needed (OCR is not built in). *Proof:* test.

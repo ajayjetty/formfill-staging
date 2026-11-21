@@ -2,7 +2,8 @@
  * PDFs with no fields: pages with printed lines to write on.
  *
  * Blanks are found by how the page prints them, with where each one sits: a run of three or more
- * underscores, a run of five or more dots, or a pair of square brackets holding only spaces. The words
+ * underscores, a run of five or more dots, a pair of square brackets holding only spaces (a box to
+ * tick), or three or more such boxes in a row (one letter to a box). The words
  * to its left on the same line (or the line above) name it. No model is asked.
  *
  * Limits, said plainly: only blanks printed as TEXT are found. A line or a box drawn as a graphic is
@@ -12,7 +13,8 @@ import type { Blank } from "./model.js";
 
 type Item = { str: string; x: number; y: number; width: number; size: number };
 
-const BLANK_RUN = /_{3,}|\.{5,}|\[ +\]/g;
+/** Three or more boxes in a row with nothing between them are one blank written a letter to a box. */
+const BLANK_RUN = /(?:\[ \]){3,}|_{3,}|\.{5,}|\[ +\]/g;
 
 /** Each page's text, as the pieces the PDF holds, with where each piece sits. Also whether any page is only a picture. */
 export async function pageText(file: Buffer): Promise<Array<{ page: number; items: Item[]; pictureOnly: boolean }>> {
@@ -71,14 +73,16 @@ export async function readFlatBlanks(file: Buffer): Promise<{ blanks: Blank[]; s
           const width = item.width * (relativeWidth(m[0]) / total);
           const words = `${before} ${item.str.slice(last, m.index!)}`.replace(BLANK_RUN, " ").replace(/[\s:]+$/, "").replace(/\s+/g, " ").trim();
           const above = lineNo > 0 ? lines[lineNo - 1].map((i) => i.str).join(" ").replace(BLANK_RUN, " ").replace(/\s+/g, " ").trim() : "";
-          const box = m[0].startsWith("[");
+          const comb = /^(?:\[ \]){3,}$/.test(m[0]);
+          const box = !comb && m[0].startsWith("[");
           blanks.push({
             id: `b${blanks.length + 1}`,
             token: `page ${page} #${blanks.length + 1}`,
             part: m[0],
             label: (words || above || `Blank ${blanks.length + 1}`).slice(-80),
             line: `page ${page}: ${lineText.length > 90 ? `${lineText.slice(0, 87)}...` : lineText}`,
-            kind: box ? "flatbox" : "flat",
+            kind: comb ? "flatcomb" : box ? "flatbox" : "flat",
+            ...(comb ? { maxLength: m[0].length / 3 } : {}),
             page,
             pos: { x: Math.round(x * 100) / 100, y: Math.round(item.y * 100) / 100, width: Math.round(width * 100) / 100, size: Math.round(item.size * 100) / 100 },
           });
