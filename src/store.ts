@@ -10,6 +10,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Form } from "./model.js";
 import { readForm } from "./any.js";
+import { carryOver, type CarryOver } from "./versions.js";
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 
@@ -29,6 +30,17 @@ export class Store {
     await writeFile(join(this.dir(form.id), form.kind === "pdf" ? "form.pdf" : "form.docx"), file);
     await this.save(form);
     return form;
+  }
+
+  /** Put a new version of a form's file in place of the old one, carrying over the links that still fit. The map then needs a new yes. */
+  async replace(id: string, file: Buffer, fileName?: string): Promise<CarryOver> {
+    const old = await this.get(id);
+    const fresh = await readForm(file, old.name, fileName ?? old.fileName);
+    if ((fresh.kind ?? "docx") !== (old.kind ?? "docx")) throw new Error("The new version is a different kind of file (Word or PDF) from the old one. Add it as a new form.");
+    const result = carryOver(old, fresh);
+    await writeFile(join(this.dir(id), old.kind === "pdf" ? "form.pdf" : "form.docx"), file);
+    await this.save(result.form);
+    return result;
   }
 
   async save(form: Form): Promise<void> {

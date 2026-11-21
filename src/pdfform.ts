@@ -15,6 +15,7 @@ import { fileHashOf } from "./hash.js";
 import { formatSaid, formatValue } from "./format.js";
 import type { Blank, Form, RecordRow } from "./model.js";
 import { buildReport, type FillReport, type ReportRow } from "./report.js";
+import { readFlatBlanks } from "./flatpdf.js";
 
 const lib = () => import("pdf-lib");
 
@@ -48,7 +49,7 @@ async function kindOf(field: PDFField): Promise<Kind | null> {
   return null; // push buttons are not places to fill
 }
 
-const KIND_WORDS: Record<Kind, string> = { text: "text field", checkbox: "tick box", radio: "choose-one group", choice: "list", signature: "signature field" };
+const KIND_WORDS: Record<Kind, string> = { text: "text field", checkbox: "tick box", radio: "choose-one group", choice: "list", signature: "signature field", flat: "printed line", flatbox: "printed box" };
 
 /** What a PDF form holds: its fields in the file's own order, each as a blank. Push buttons and read-only fields are left out. */
 export async function readPdfBlanks(file: Buffer): Promise<{ blanks: Blank[]; signed: boolean }> {
@@ -86,10 +87,17 @@ export async function readPdfBlanks(file: Buffer): Promise<{ blanks: Blank[]; si
 
 /** A new form on file from a fillable PDF: read, nothing linked, not confirmed. */
 export async function newPdfForm(file: Buffer, name: string, fileName = "form.pdf"): Promise<Form> {
-  const { blanks, signed } = await readPdfBlanks(file);
-  if (!blanks.length) throw new Error("That PDF has no fields to fill. A PDF with printed lines and no fields cannot be filled yet (planned).");
+  let { blanks, signed } = await readPdfBlanks(file);
+  let flat = false;
+  if (!blanks.length) {
+    // No fields: look for blanks printed on the page itself.
+    const read = await readFlatBlanks(file);
+    if (read.scannedPages.length && !read.blanks.length) throw new Error(`That PDF is a scan: page ${read.scannedPages.join(", ")} is a picture with no text to read. FormFill does not read scans (it has no OCR built in).`);
+    if (!read.blanks.length) throw new Error("That PDF has no fields and no printed blanks that could be found. Blanks drawn as graphics (ruled lines, boxes) are not found yet; lines of underscores or dots are.");
+    blanks = read.blanks; flat = true; signed = false;
+  }
   const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "form";
-  return { id, name, fileName, fileHash: fileHashOf(file), kind: "pdf", blanks, clauses: [], ...(signed ? { signedPdf: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
+  return { id, name, fileName, fileHash: fileHashOf(file), kind: "pdf", ...(flat ? { flatPdf: true } : {}), blanks, clauses: [], ...(signed ? { signedPdf: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
 const YES = ["yes", "y", "true", "x", "1", "on"];
@@ -117,6 +125,7 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
   const today = new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(input.today ?? new Date());
   const { doc, form: pdf } = await open(file);
 
+  const flatFont = await doc.embedFont((await lib()).StandardFonts.Helvetica);
   const rows: ReportRow[] = [];
   for (const b of form.blanks) {
     const base = { blank: b.id, label: b.label, line: b.line };
@@ -130,6 +139,38 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
     if (link.fill === "ignore") { put({ state: "left", value: null, source: "Marked as not a blank; left as the form has it.", problem: false }); continue; }
     if (link.fill === "image") { refuse(`${input.recordFrom}, field "${link.field}"`, "pictures cannot be set into a PDF field yet."); continue; }
     if (kind === "signature") { refuse("The map", "a signature field is signed in a PDF reader, not filled. Mark it for signing."); continue; }
+    if (kind === "flat" || kind === "flatbox") {
+      const fromF = link.fill === "today" ? "The date of this fill." : link.fill === "fixed" ? "Fixed text set in the map." : `${input.recordFrom}, field "${link.field}"`;
+      const rawF = (link.fill === "today" ? today : link.fill === "fixed" ? link.value : String(record[link.field] ?? "")).trim();
+      const page = doc.getPages()[(b.page ?? 1) - 1];
+      if (!page || !b.pos) { refuse(fromF, "this blank's place on the page was not kept."); continue; }
+      if (!rawF) { put({ state: "missing", value: null, source: `${fromF} is empty${kind === "flatbox" ? ", so the box could not be decided" : ""}.`, problem: true }); continue; }
+      try {
+        if (kind === "flatbox") {
+          const low = rawF.toLowerCase();
+          const yes = link.fill === "tick" && link.equals ? low === link.equals.toLowerCase() : YES.includes(low) ? true : NO.includes(low) || link.fill === "tick" ? false : null;
+          if (yes === null) { refuse(fromF, `"${rawF}" is not a yes or a no. Link the box with a tick rule that names the value.`); continue; }
+          if (!yes) { put({ state: "left", value: null, source: `${fromF} is "${rawF}". Left unticked.`, problem: false }); continue; }
+          const size = b.pos.size;
+          page.drawText("x", { x: b.pos.x + (b.pos.width - flatFont.widthOfTextAtSize("x", size)) / 2, y: b.pos.y, size, font: flatFont });
+          put({ state: "filled", value: "ticked", source: `${fromF} is "${rawF}"`, problem: false });
+          continue;
+        }
+        if (link.fill === "tick") { refuse(fromF, "a tick rule goes on a box, and this is a line."); continue; }
+        const shapedF = link.fill === "record" && link.format ? formatValue(rawF, link.format, locale) : { value: rawF };
+        if (/[\r\n]/.test(shapedF.value)) { refuse(fromF, "a value with line breaks cannot be written on one printed line."); continue; }
+        // The value is written on the line at the size of the words beside it, made smaller if it must be, and never below 6 points.
+        let size = b.pos.size;
+        while (size > 6 && flatFont.widthOfTextAtSize(shapedF.value, size) > b.pos.width - 2) size -= 0.5;
+        if (flatFont.widthOfTextAtSize(shapedF.value, size) > b.pos.width - 2) { refuse(fromF, `"${shapedF.value}" is too long for its line, even in small print.`); continue; }
+        page.drawText(shapedF.value, { x: b.pos.x + 1, y: b.pos.y + 1.5, size, font: flatFont });
+        const notesF = [link.fill === "record" && link.format && !shapedF.failed ? `written ${formatSaid(link.format)}; the record has "${rawF}"` : shapedF.failed ?? "", size < b.pos.size ? `made smaller to fit its line (${size} point, the form prints ${b.pos.size})` : ""].filter(Boolean).join("; ");
+        put({ state: "filled", value: shapedF.value, source: fromF, ...(notesF ? { note: notesF } : {}), problem: !!shapedF.failed });
+      } catch (e) {
+        refuse(fromF, `the page would not take it (${e instanceof Error ? e.message.split("\n")[0].slice(0, 120) : "unknown reason"}).`);
+      }
+      continue;
+    }
 
     const from = link.fill === "today" ? "The date of this fill." : link.fill === "fixed" ? "Fixed text set in the map." : `${input.recordFrom}, field "${link.field}"`;
     const raw = (link.fill === "today" ? today : link.fill === "fixed" ? link.value : String(record[link.field] ?? "")).trim();
@@ -179,7 +220,10 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
   // Counted from the file itself: fields that take a value and still have none.
   const notes: string[] = [];
   let stillBlank = 0;
-  if (!input.flatten) {
+  if (form.flatPdf) {
+    // A page's printed lines stay printed whether or not something was written on them, so this is counted from the report.
+    stillBlank = rows.filter((r) => r.state !== "filled").length;
+  } else if (!input.flatten) {
     const emptyAfter = await emptyFields(out);
     stillBlank = emptyAfter.length;
     const expected = rows.filter((r) => r.state !== "filled").map((r) => form.blanks.find((b) => b.id === r.blank)!).filter((b) => b.kind !== "checkbox" && b.kind !== "signature").length;

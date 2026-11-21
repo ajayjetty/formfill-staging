@@ -96,3 +96,18 @@ Ada Example,AB123456,2026-12-31,41250.5,Single,yes,"4 Placeholder Road, Anytown"
 Carlos Sample,CD99,2026-12-31,,joint,no,9 Demo Street,Flood,120000,yes,2027-02-01,yes,yes
 Efua Testcase,EF000000000,2026-12-31,18000,Married,,22 Mock Avenue,Buildings,90000,,2027-03-01,,
 `;
+
+/** A flat form: no fields at all, only lines of underscores, a dotted line and two boxes printed on the page. */
+export async function flatCertificate(year = 2026): Promise<Buffer> {
+  const d = await start(`Example Certificate ${year}`);
+  const page = d.doc.addPage([612, 792]);
+  page.drawText(`EXAMPLE CERTIFICATE OF COVER ${year} (made-up form)`, { x: 50, y: 740, size: 14, font: d.bold });
+  page.drawText("Holder: ______________________________   Date: ______________", { x: 50, y: 700, size: 11, font: d.font });
+  page.drawText("Address of the holder", { x: 50, y: 672, size: 11, font: d.font });
+  page.drawText("____________________________________________________", { x: 50, y: 656, size: 11, font: d.font });
+  page.drawText("Reference ..............................", { x: 50, y: 628, size: 11, font: d.font });
+  page.drawText("Cover in force: [ ] yes     Claims made: [ ] yes", { x: 50, y: 600, size: 11, font: d.font });
+  if (year > 2026) page.drawText("Agent code: ________", { x: 50, y: 572, size: 11, font: d.font });
+  page.drawText("Signed: ______________________", { x: 50, y: 540, size: 11, font: d.font });
+  return done(d);
+}

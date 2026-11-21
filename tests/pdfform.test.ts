@@ -120,7 +120,7 @@ test("what cannot be read is refused in plain words: XFA, a locked file, a PDF w
   locked.context.trailerInfo.Encrypt = locked.context.register(locked.context.obj({ Filter: "Standard" }));
   await assert.rejects(newPdfForm(Buffer.from(await locked.save()), "x"), /locked/);
   const plain = await PDFDocument.create(); plain.addPage();
-  await assert.rejects(newPdfForm(Buffer.from(await plain.save()), "x"), /no fields to fill/);
+  await assert.rejects(newPdfForm(Buffer.from(await plain.save()), "x"), /no fields and no printed blanks/);
   await assert.rejects(newPdfForm(Buffer.from("%PDF-1.7 nonsense"), "x"), /could not be read/);
   assert.throws(() => newForm(Buffer.from("%PDF-1.7"), "x"), /is a PDF, not a Word file/);
 });
@@ -138,4 +138,71 @@ test("a PDF that was already signed says the signature no longer covers the fill
   assert.equal(form.signedPdf, true);
   const linked = confirmMap(setLinks(form, Object.fromEntries(form.blanks.map((b) => [b.id, { fill: "by_hand" }]))).form);
   assert.match((await fillPdfForm({ form: linked, file, ...rec(0) })).report.reminders.join(" "), /signature no longer covers it/);
+});
+
+test("a PDF with no fields: printed lines, dots and boxes are found with their places, named by the words beside them", async () => {
+  const { flatCertificate } = await import("../src/pdfexamples.js");
+  const form = await newPdfForm(await flatCertificate(), "Certificate");
+  assert.equal(form.flatPdf, true);
+  assert.deepEqual(form.blanks.map((b) => [b.label, b.kind]), [["Holder", "flat"], ["Date", "flat"], ["Address of the holder", "flat"], ["Reference", "flat"], ["Cover in force", "flatbox"], ["yes Claims made", "flatbox"], ["Signed", "flat"]]);
+  const holder = form.blanks[0].pos!;
+  assert.ok(holder.x > 85 && holder.x < 100 && holder.y === 700 && holder.width > 150, JSON.stringify(holder));
+  assert.equal(form.blanks[0].line, "page 1: Holder: ______________________________ Date: ______________");
+});
+
+test("a flat PDF is filled by writing on its lines: the value sits where the blank is, a long one is made smaller, a too-long one is refused", async () => {
+  const { flatCertificate } = await import("../src/pdfexamples.js");
+  const { pageText } = await import("../src/flatpdf.js");
+  const file = await flatCertificate();
+  let form = await newPdfForm(file, "Certificate");
+  form = confirmMap(setLinks(form, { b1: { fill: "record", field: "full_name" }, b2: { fill: "record", field: "start_date", format: { kind: "date", style: "short" } }, b3: { fill: "record", field: "address" }, b4: { fill: "record", field: "reference" }, b5: { fill: "tick", field: "agrees" }, b6: { fill: "tick", field: "previous_claims", equals: "yes" }, b7: { fill: "signing" } }).form);
+  const out = await fillPdfForm({ form, file, ...rec(0) });
+  assert.equal(out.report.problems, 0);
+  assert.equal(out.report.stillBlankOnPage, 2, "the unticked box and the signature line");
+  const items = (await pageText(out.pdf))[0].items;
+  const at = (text: string) => items.find((i) => i.str === text);
+  const name = at("Ada Example")!;
+  assert.ok(name, "the value is on the page as text");
+  assert.ok(Math.abs(name.x - (form.blanks[0].pos!.x + 1)) < 0.5 && Math.abs(name.y - 701.5) < 0.5, `written on its line: ${JSON.stringify(name)}`);
+  assert.ok(at("1/15/27") && at("AB123456") && at("x"));
+  assert.equal(items.filter((i) => i.str === "x").length, 1, "one box ticked, the other left");
+  assert.equal(at("4 Placeholder Road, Anytown")!.size, 11);
+
+  const long = await fillPdfForm({ form, file, record: { ...records.records[0], full_name: "Dr Ada Example of the Example Tool Library", start_date: "2027-01-15" }, recordFrom: "x", today: TODAY });
+  assert.match(long.report.rows.find((r) => r.blank === "b1")!.note!, /made smaller to fit its line/);
+  const tooLong = await fillPdfForm({ form, file, record: { ...records.records[0], reference: "R".repeat(80) }, recordFrom: "x", today: TODAY });
+  assert.match(tooLong.report.rows[0].note!, /too long for its line/);
+  assert.equal((await pageText(tooLong.pdf))[0].items.some((i) => i.str.startsWith("RRRR")), false);
+});
+
+test("a PDF that is only a picture is called a scan; a page of plain words has nothing to fill", async () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const scan = await PDFDocument.create();
+  const page = scan.addPage([612, 792]);
+  page.drawImage(await scan.embedPng(png), { x: 0, y: 0, width: 612, height: 792 });
+  await assert.rejects(newPdfForm(Buffer.from(await scan.save()), "x"), /is a scan/);
+  const words = await PDFDocument.create();
+  words.addPage().drawText("Nothing to fill in here.", { x: 50, y: 700, size: 11 });
+  await assert.rejects(newPdfForm(Buffer.from(await words.save()), "x"), /no fields and no printed blanks/);
+});
+
+test("next year's form: links carry over to the blanks that are the same, the new one waits for a person, and the yes is asked again", async () => {
+  const { flatCertificate } = await import("../src/pdfexamples.js");
+  const { carryOver } = await import("../src/versions.js");
+  const y1 = await flatCertificate(2026), y2 = await flatCertificate(2027);
+  let old = await newPdfForm(y1, "Certificate");
+  old = confirmMap(setLinks(old, { b1: { fill: "record", field: "full_name" }, b2: { fill: "today" }, b3: { fill: "record", field: "address" }, b4: { fill: "record", field: "reference" }, b5: { fill: "tick", field: "agrees" }, b6: { fill: "tick", field: "previous_claims", equals: "yes" }, b7: { fill: "signing" } }).form);
+  await assert.rejects(fillPdfForm({ form: old, file: y2, ...rec(0) }), /not the file/, "the old yes does not cover the new file");
+  const r = carryOver(old, await newPdfForm(y2, "ignored"));
+  assert.equal(r.carried.length, 7);
+  assert.deepEqual(r.toLink, ["Agent code"]);
+  assert.deepEqual(r.gone, []);
+  assert.equal(r.form.confirmedAt, null);
+  assert.equal(r.form.name, "Certificate");
+  assert.match(mapProblems(r.form).join(" "), /"Agent code".*is not linked/);
+  const ready = confirmMap(setLinks(r.form, { [r.form.blanks.find((b) => b.label === "Agent code")!.id]: { fill: "by_hand" } }).form);
+  assert.equal((await fillPdfForm({ form: ready, file: y2, ...rec(0) })).report.problems, 0);
+  // Two blanks with the same name are never matched by guess.
+  const twins = carryOver({ ...old, blanks: old.blanks.map((b) => ({ ...b, label: "Line" })) }, { ...r.form, blanks: r.form.blanks.map((b) => ({ ...b, label: "Line" })) });
+  assert.equal(twins.carried.length, 0);
 });

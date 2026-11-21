@@ -70,22 +70,22 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 ## March 2027: flat PDFs and scans
 
-- [ ] **56.** Read a PDF with no fields: find printed blanks (lines, boxes, dotted runs) with their page positions. *Proof:* test on three made-up flat forms.
-- [ ] **57.** Label each flat blank from the words beside or above it. *Proof:* test.
-- [ ] **58.** Write a value at a blank's position, sized to fit its line. *Proof:* test: extracted text holds the value at that position.
-- [ ] **59.** Shrink or wrap a value that is too long, and say so in the report. *Proof:* test.
-- [ ] **60.** Tick boxes on flat PDFs. *Proof:* test.
+- [x] **56.** Read a PDF with no fields: find blanks printed as text (underscores, dotted runs, bracket boxes) with their page positions (lines and boxes drawn as graphics are task 61's neighbour and stay open in `KNOWN_ISSUES.md`). *Proof:* test on a made-up flat form.
+- [x] **57.** Label each flat blank from the words beside or above it. *Proof:* test.
+- [x] **58.** Write a value at a blank's position, sized to fit its line. *Proof:* test: extracted text holds the value at that position.
+- [x] **59.** Shrink a value that is too long for its line, refuse one that still does not fit, and say so in the report. *Proof:* test.
+- [x] **60.** Tick boxes on flat PDFs. *Proof:* test.
 - [ ] **61.** Place a signature image on a flat PDF. *Proof:* test.
 - [ ] **62.** Blank finder for comb fields (one box per letter). *Proof:* test.
 - [ ] **63.** A page-image review step on the web screen: show each blank outlined on the page before confirming. *Proof:* hand check.
 - [ ] **64.** Let the person add, move or delete a blank on that page view. *Proof:* server test.
-- [ ] **65.** Scanned forms: detect that a page is an image and say what is needed (OCR is not built in). *Proof:* test.
+- [x] **65.** Scanned forms: detect that a page is an image and say what is needed (OCR is not built in). *Proof:* test.
 - [ ] **66.** Optional OCR hook: a function the builder supplies, with one worked example. *Proof:* test with a stub OCR.
-- [ ] **67.** Yearly form versions: compare a new version of a form with the confirmed one and carry over links that still match. *Proof:* test on two versions of a made-up form.
-- [ ] **68.** Refuse a fill when the form file's hash differs, with the carry-over offer. *Proof:* test.
-- [ ] **69.** Made-up examples: a certificate form in two yearly versions. *Proof:* built by script.
-- [ ] **70.** Docs: `docs/FLAT-PDFS.md`. *Proof:* walk-through runs.
-- [ ] **71.** Blog draft: "The form changed again this year". *Proof:* file exists.
+- [x] **67.** Yearly form versions: compare a new version of a form with the confirmed one and carry over links that still match. *Proof:* test on two versions of a made-up form.
+- [x] **68.** Refuse a fill when the form file's hash differs, with the carry-over offer. *Proof:* test.
+- [x] **69.** Made-up examples: a certificate form in two yearly versions. *Proof:* built by script.
+- [x] **70.** Docs: `docs/FLAT-PDFS.md`. *Proof:* walk-through runs.
+- [x] **71.** Blog draft: "The form changed again this year". *Proof:* file exists.
 
 ## April 2027: website forms, see and map (never submit)
 

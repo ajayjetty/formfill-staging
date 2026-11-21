@@ -21,6 +21,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill check <form.docx | form.pdf>         Look at a form: its blanks, and anything that would block it
   formfill add <form> [--name "Name"]           Read a Word form (.docx) or a fillable PDF and keep it on file
   formfill forms                                List the forms on file
+  formfill replace <form> <new file>            Swap in a new version of the form's file, keeping the links that still fit
   formfill show <form>                          Show a form's blanks, map, clauses and rules
   formfill propose <form> <records>             Propose which field each blank wants (not yet confirmed)
   formfill link <form> <blank> <target>         Set one link by hand. Target: a field name, @today, @hand, @sign, @ignore, or =fixed text
@@ -145,11 +146,22 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (!["show", "propose", "link", "rule", "confirm", "fill"].includes(cmd)) throw new Error(`Unknown command "${cmd}". Run: formfill help`);
+  if (!["show", "replace", "propose", "link", "rule", "confirm", "fill"].includes(cmd)) throw new Error(`Unknown command "${cmd}". Run: formfill help`);
   const id = a._[0];
   if (!id) throw new Error(`Which form? Run "formfill forms" to see them.`);
   const form = await store.get(id);
 
+  if (cmd === "replace") {
+    const file = a._[1];
+    if (!file) throw new Error("formfill replace <form> <new version of the file>");
+    const r = await store.replace(form.id, await readFile(resolve(file)), basename(file));
+    console.log(`"${form.name}" now uses ${basename(file)}.`);
+    console.log(`Links carried over: ${r.carried.length}${r.carried.length ? ` (${r.carried.join(", ")})` : ""}`);
+    if (r.toLink.length) console.log(`To link by hand: ${r.toLink.join(", ")}`);
+    if (r.gone.length) console.log(`No longer on the form: ${r.gone.join(", ")}`);
+    console.log(`The map needs a new yes: formfill show ${form.id}, then formfill confirm ${form.id} <records>`);
+    return;
+  }
   if (cmd === "show") { console.log(show(form)); const p = mapProblems(form); if (p.length) console.log(`\nBefore this map can be confirmed:\n- ${p.join("\n- ")}`); return; }
 
   if (cmd === "propose") {

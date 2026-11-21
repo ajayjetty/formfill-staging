@@ -48,3 +48,10 @@ test("docs/PDF-FORMS.md: every command runs and three filled PDFs come out", { t
   assert.equal(r.files.filter((f) => f.endsWith(".report.md")).length, 3);
   assert.match(r.lastOut, /could not be decided|had nothing in the record/);
 });
+
+test("docs/FLAT-PDFS.md: a flat form is filled, then next year's version is swapped in and filled", { timeout: 120_000 }, async () => {
+  const r = runPage("docs/FLAT-PDFS.md");
+  assert.equal(r.ran, 15);
+  assert.ok(r.files.some((f) => f.endsWith(".pdf")));
+  assert.match(r.lastOut, /Filled 5 blanks, each with its source. 3 blanks left/);
+});

@@ -16,3 +16,5 @@ export { findRepeats, expandRepeats, type Repeat } from "./repeat.js";
 export { readPicture, pictureFromDataUri, type Picture } from "./image.js";
 export { readForm, fill, type AnyFilled } from "./any.js";
 export { readPdfBlanks, newPdfForm, fillPdfForm, pdfFieldValues, emptyFields, isPdf, type PdfFillInput } from "./pdfform.js";
+export { carryOver, type CarryOver } from "./versions.js";
+export { readFlatBlanks, pageText } from "./flatpdf.js";
