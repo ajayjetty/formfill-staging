@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
 import { clauseTexts, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
+import { addFlatBlank, moveFlatBlank, pdfPages, removeFlatBlank } from "./pdfform.js";
 import type { ClauseRule } from "./clauses.js";
 import type { RecordSet } from "./model.js";
 import { docxPdfEngine, docxToPdf } from "./pdf.js";
@@ -101,6 +102,21 @@ export async function startServer(opts: { port: number; store: Store; host?: str
     if (parts.length === 3 && method === "GET") return send(200, { form, problems: mapProblems(form), clauseTexts: form.clauses.length ? clauseTexts(await store.file(id)) : {} });
     if (parts.length === 3 && method === "DELETE") { await store.remove(id); return send(200, { ok: true }); }
 
+    if (parts[3] === "pages" && method === "GET") {
+      if (form.kind !== "pdf") return send(200, { pages: [] });
+      return send(200, { pages: await pdfPages(await store.file(id), form), canEdit: !!form.flatPdf });
+    }
+    if (parts[3] === "blanks") {
+      let next;
+      try {
+        if (method === "POST" && !parts[4]) next = addFlatBlank(form, (await json(req)) as never);
+        else if (method === "PUT" && parts[4]) next = moveFlatBlank(form, parts[4], await json(req));
+        else if (method === "DELETE" && parts[4]) next = removeFlatBlank(form, parts[4]);
+        else throw new HttpError(404, "Not found.");
+      } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, e instanceof Error ? e.message : "Could not change that blank."); }
+      await store.save(next);
+      return send(200, { form: next, problems: mapProblems(next), pages: await pdfPages(await store.file(id), next) });
+    }
     if (parts[3] === "propose" && method === "POST") {
       const set = recordsFrom((await json(req)).records);
       const proposal = await proposeMap(form, set.fields);

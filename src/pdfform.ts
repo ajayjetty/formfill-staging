@@ -15,7 +15,7 @@ import { fileHashOf } from "./hash.js";
 import { formatSaid, formatValue } from "./format.js";
 import type { Blank, Form, RecordRow } from "./model.js";
 import { buildReport, type FillReport, type ReportRow } from "./report.js";
-import { readFlatBlanks } from "./flatpdf.js";
+import { pageText, readFlatBlanks } from "./flatpdf.js";
 import { pictureFromDataUri, readPicture } from "./image.js";
 
 const lib = () => import("pdf-lib");
@@ -290,4 +290,67 @@ export async function pdfFieldValues(file: Buffer): Promise<Record<string, strin
     else if (kind === "radio" || kind === "choice") { const v = f.getSelected?.(); out[field.getName()] = Array.isArray(v) ? v.join(", ") : v ?? ""; }
   }
   return out;
+}
+
+export type PageView = {
+  page: number; width: number; height: number;
+  /** The page's own words, each where it is printed. */
+  words: Array<{ str: string; x: number; y: number; size: number }>;
+  /** Every blank on this page, with its box. */
+  blanks: Array<{ id: string; label: string; kind: string; x: number; y: number; width: number; height: number; byHand: boolean }>;
+};
+
+/** What the web screen needs to draw each page with its blanks outlined, so a person can see what was found before saying yes. */
+export async function pdfPages(file: Buffer, form: Form): Promise<PageView[]> {
+  const { doc, form: pdf } = await open(file);
+  const text = await pageText(file);
+  return doc.getPages().map((p, i) => {
+    const { width, height } = p.getSize();
+    const blanks: PageView["blanks"] = [];
+    for (const b of form.blanks) {
+      if ((b.page ?? 1) !== i + 1) continue;
+      if (b.pos) { blanks.push({ id: b.id, label: b.label, kind: b.kind ?? "flat", x: b.pos.x, y: b.pos.y - 2, width: b.pos.width, height: b.pos.size + 3, byHand: !!b.byHand }); continue; }
+      try {
+        const rect = pdf.getField(b.token).acroField.getWidgets()[0]?.getRectangle();
+        if (rect) blanks.push({ id: b.id, label: b.label, kind: b.kind ?? "text", x: rect.x, y: rect.y, width: rect.width, height: rect.height, byHand: false });
+      } catch { /* a field that cannot be found is simply not drawn */ }
+    }
+    return { page: i + 1, width, height, words: (text[i]?.items ?? []).map((w) => ({ str: w.str, x: w.x, y: w.y, size: w.size })), blanks };
+  });
+}
+
+const flatOnly = (form: Form) => { if (!form.flatPdf) throw new Error("Blanks can be drawn by hand only on a PDF with no fields."); };
+const num = (v: unknown, what: string, min: number, max: number): number => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < min || n > max) throw new Error(`${what} is not a sensible number.`);
+  return Math.round(n * 100) / 100;
+};
+
+/** A blank a person drew on the page: a line to write on, where the reader found none (a ruled line drawn as a graphic, say). Clears the yes. */
+export function addFlatBlank(form: Form, at: { page: unknown; x: unknown; y: unknown; width: unknown; size?: unknown; label: unknown }): Form {
+  flatOnly(form);
+  const label = String(at.label ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!label) throw new Error("Give the blank a name.");
+  const n = form.blanks.reduce((m, b) => Math.max(m, Number(b.id.slice(1)) || 0), 0) + 1;
+  const page = num(at.page, "The page", 1, 5000);
+  const blank: Blank = { id: `b${n}`, token: `page ${page} #${n}`, part: "", label, line: `page ${page}: drawn by hand`, kind: "flat", page, byHand: true,
+    pos: { x: num(at.x, "The place", 0, 20000), y: num(at.y, "The place", 0, 20000), width: num(at.width, "The width", 10, 20000), size: num(at.size ?? 11, "The size", 5, 72) } };
+  return { ...form, blanks: [...form.blanks, blank], confirmedAt: null };
+}
+
+/** Move or resize a blank on a PDF with no fields. Clears the yes. */
+export function moveFlatBlank(form: Form, id: string, to: { x?: unknown; y?: unknown; width?: unknown }): Form {
+  flatOnly(form);
+  const b = form.blanks.find((x) => x.id === id);
+  if (!b?.pos) throw new Error("There is no such blank on this form.");
+  const pos = { ...b.pos, ...(to.x !== undefined ? { x: num(to.x, "The place", 0, 20000) } : {}), ...(to.y !== undefined ? { y: num(to.y, "The place", 0, 20000) } : {}), ...(to.width !== undefined ? { width: num(to.width, "The width", 10, 20000) } : {}) };
+  return { ...form, blanks: form.blanks.map((x) => (x.id === id ? { ...x, pos } : x)), confirmedAt: null };
+}
+
+/** Take a blank off a PDF with no fields: one that is not a blank at all, or one drawn by mistake. Its link goes with it. Clears the yes. */
+export function removeFlatBlank(form: Form, id: string): Form {
+  flatOnly(form);
+  if (!form.blanks.some((x) => x.id === id)) throw new Error("There is no such blank on this form.");
+  const map = { ...form.map }; delete map[id];
+  return { ...form, blanks: form.blanks.filter((x) => x.id !== id), map, confirmedAt: null };
 }

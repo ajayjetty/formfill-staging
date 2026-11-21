@@ -91,9 +91,13 @@ npm run cli -- fill certificate examples/pdf/people.csv --row 1
 
 A link is carried only when exactly one blank in each version has that name. Two blanks with the same name are never matched by guess. `replace` works for Word forms and PDF forms with fields too.
 
+## See it before you say yes
+
+On the web screen, a PDF form is shown page by page with every blank outlined where it was found. On a PDF with no fields you can tap a blank to move it, widen it or take it off, and tap an empty place to add a blank the reader missed (a ruled line drawn as a graphic, for example). Any such change clears the yes, like any other change to the form.
+
 ## Limits
 
-- Blanks printed as **text** only. Ruled lines and boxes drawn as graphics are the next thing to build.
+- Blanks printed as **text** only are found for you. A ruled line or a box drawn as a graphic is not found, but you can add it by hand on the page view. A dotted line's outline can come out a little short; widen it there.
 - One line per value. A value with line breaks is refused.
 - The place of a blank inside a longer piece of text is worked out from letter widths, so a value can sit a little left or right of where a person would start writing. Look at the first filled copy.
 - Western European letters only, because a built-in font is used.

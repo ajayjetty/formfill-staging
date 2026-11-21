@@ -18,6 +18,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - Fill from a record with no model call; optional clauses by rule; report of every blank and its source. Proven by tests, the demo, and reading the filled files back.
 - PDF forms with fields: read, map, confirm, fill, report, flatten; XFA and locked files refused. Proven by tests on three made-up PDFs built in code, a tested walk-through, and a hand run through the web screen on 2026-11-21.
 - PDFs with no fields: blanks printed as text are found with their places and written onto; scans are named as scans. A new version of a form can be swapped in with its links carried over (`formfill replace`). Proven by tests and a tested walk-through on made-up PDFs.
+- The web screen shows each PDF page with its blanks outlined; on a PDF with no fields a blank can be added, moved or removed by hand. Server test, and looked at in the browser on 2026-11-21.
 - Word extras, each with a test: value formats, repeating rows and blocks, tick boxes, pictures, footnotes, Word's own fields, tracked changes, nested clauses.
 - Record sources: CSV, JSON, API call, SQLite table or query, any database through `fromQuery`. Each has a test.
 - Command and web screen. The screen's whole path was run by hand in a browser at desktop width on 2026-11-20, and again at phone width (375 px, no sideways scroll) on 2026-11-21, from proposal through a value format, the clause preview, confirm and fill.
@@ -39,9 +40,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 63 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 65, 67, 68, 69, 70, 71).
+- Ticked: 65 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 69, 70, 71).
 - Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20, 27.
-- Next task for a build session: 63. A page-image review step on the web screen: show each blank outlined on the page before confirming.
+- Next task for a build session: 66. Optional OCR hook: a function the builder supplies, with one worked example.
 
 ## Rules for whoever continues
 

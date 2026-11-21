@@ -103,3 +103,38 @@ test("the web screen takes a fillable PDF through the same path", async () => {
   assert.equal(values.agree_contact, false);
   assert.equal((await call("POST", "/api/forms?fileName=x.pdf", Buffer.from("%PDF-1.7 nonsense"))).status, 400);
 });
+
+test("the page view: each blank with its box, and on a PDF with no fields a person can add, move and remove one", async () => {
+  const { flatCertificate, consentForm } = await import("../src/pdfexamples.js");
+  const up = await call("POST", "/api/forms?fileName=certificate.pdf", await flatCertificate());
+  const id = up.data.id as string;
+  const view = await call("GET", `/api/forms/${id}/pages`);
+  assert.equal(view.data.canEdit, true);
+  assert.deepEqual([view.data.pages[0].width, view.data.pages[0].height, view.data.pages[0].blanks.length], [612, 792, 7]);
+  assert.ok(view.data.pages[0].words.some((w: { str: string }) => w.str.startsWith("EXAMPLE CERTIFICATE")));
+  const added = await call("POST", `/api/forms/${id}/blanks`, { page: 1, x: 300, y: 500, width: 150, label: "Witness" });
+  assert.equal(added.data.form.blanks.length, 8);
+  const witness = added.data.form.blanks[7];
+  assert.deepEqual([witness.label, witness.byHand, witness.pos.x], ["Witness", true, 300]);
+  const moved = await call("PUT", `/api/forms/${id}/blanks/${witness.id}`, { x: 320 });
+  assert.equal(moved.data.form.blanks[7].pos.x, 320);
+  assert.equal((await call("POST", `/api/forms/${id}/blanks`, { page: 1, x: "left a bit", y: 1, width: 50, label: "Bad" })).status, 400);
+  assert.equal((await call("POST", `/api/forms/${id}/blanks`, { page: 1, x: 1, y: 1, width: 50, label: " " })).status, 400);
+  // A drawn blank fills like any other.
+  const people = { kind: "csv", name: "p.csv", text: "who\nBen Example\n" };
+  const links = Object.fromEntries(moved.data.form.blanks.map((b: { id: string }) => [b.id, { fill: "by_hand" }]));
+  links[witness.id] = { fill: "record", field: "who" };
+  await call("PUT", `/api/forms/${id}/map`, { records: people, links });
+  await call("POST", `/api/forms/${id}/confirm`, { records: people });
+  const filled = await call("POST", `/api/forms/${id}/fill`, { records: people, index: 0 });
+  assert.equal(filled.data.report.rows.find((r: { label: string }) => r.label === "Witness").value, "Ben Example");
+  const gone = await call("DELETE", `/api/forms/${id}/blanks/${witness.id}`);
+  assert.equal(gone.data.form.blanks.length, 7);
+  assert.equal(gone.data.form.confirmedAt, null, "changing the blanks clears the yes");
+  // A PDF with fields shows its boxes and cannot be edited this way.
+  const fielded = await call("POST", "/api/forms?fileName=consent.pdf", await consentForm());
+  const fv = await call("GET", `/api/forms/${fielded.data.id}/pages`);
+  assert.equal(fv.data.canEdit, false);
+  assert.equal(fv.data.pages[0].blanks.length, 5);
+  assert.equal((await call("POST", `/api/forms/${fielded.data.id}/blanks`, { page: 1, x: 1, y: 1, width: 50, label: "X" })).status, 400);
+});

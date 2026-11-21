@@ -33,6 +33,8 @@ export type Blank = {
   page?: number;
   /** PDF forms only: the most letters a text field takes, when it sets a limit. */
   maxLength?: number;
+  /** A person drew this blank on the page view; it was not found by reading the page. */
+  byHand?: boolean;
   /** True when the words that name this blank stand more than once on the form, so its place cannot be told apart. */
   ambiguous?: boolean;
   /** The optional clause this blank sits inside, when it sits inside one. */

@@ -30,6 +30,11 @@
   .tag { display:inline-block; white-space:nowrap; font-size:12px; padding:1px 8px; border-radius: 10px; border:1px solid var(--line); color: var(--soft); }
   .tag.bad { color: var(--warn); border-color: var(--warn); }
   .small { font-size: 13px; color: var(--soft); }
+  .pageSvg { width:100%; height:auto; background:#fff; border:1px solid var(--line); border-radius:6px; margin:8px 0; touch-action: manipulation; }
+  .pageSvg text { font-family: Helvetica, Arial, sans-serif; fill:#333; }
+  .pageSvg rect.blank { fill: rgba(31,95,74,.12); stroke:#1f5f4a; stroke-width:1; cursor:pointer; }
+  .pageSvg rect.blank.hand { stroke-dasharray: 4 2; }
+  .pageSvg rect.blank.sel { fill: rgba(154,74,16,.18); stroke:#9a4a10; stroke-width:1.5; }
   a { color: var(--go); }
   @media (max-width: 640px) {
     main { padding: 16px 12px 60px; } section { padding: 14px; }
@@ -72,6 +77,7 @@
     <div class="row"><button type="button" id="proposeBtn">Propose a map</button><span id="mapState" class="tag"></span></div>
     <div id="mapNotes"></div>
     <div class="wrap"><table id="mapTable" class="stack"><thead><tr><th>Blank</th><th>On the form</th><th>Filled from</th></tr></thead><tbody></tbody></table></div>
+    <div id="pageView"></div>
     <div id="clauseBox"></div>
     <div id="mapProblems"></div>
     <div class="row" style="margin-top:12px"><button type="button" class="go" id="confirmBtn">Yes, this map is right</button><span class="small">You confirm once. After that the form is filled with no model call.</span></div>
@@ -145,6 +151,7 @@ function render() {
     if (tickSaid) return h("tr", {}, h("td", {}, b.label), h("td", { class: "line", "data-h": "On the form" }, b.line), h("td", { "data-h": "Filled from" }, tickSaid));
     return h("tr", {}, h("td", {}, b.label, b.clause ? h("div", {}, h("span", { class: "tag" }, "in clause " + b.clause)) : null, b.where ? h("div", {}, h("span", { class: "tag" }, b.where.some((w) => w.includes("header")) ? "in the header" : b.where.some((w) => w.includes("footer")) ? "in the footer" : "in a note")) : null), h("td", { class: "line", "data-h": "On the form" }, b.line), h("td", { "data-h": "Filled from" }, sel, " ", fmt, " ", fixed));
   }));
+  renderPages();
   const box = $("clauseBox");
   box.replaceChildren();
   for (const r of f.repeats || []) box.append(h("div", { class: "ok" }, `This form repeats a ${r.kind} for each item of the list "${r.list}", taking ${r.fields.join(", ") || "nothing"} from each item. That part is filled from the list, not from the map above.`));
@@ -175,6 +182,47 @@ function render() {
   $("fillBtn").disabled = !f.confirmedAt;
   $("rowPick").replaceChildren(...(S.recInfo ? S.recInfo.rows.map((r, i) => h("option", { value: i }, `${r.where}: ${r.first}`)) : []));
 }
+const SVG = "http://www.w3.org/2000/svg";
+const svg = (tag, attrs, ...kids) => { const el = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v); for (const k of kids) el.append(k); return el; };
+async function blankCall(method, path, body) {
+  try { const d = await api(method, `/api/forms/${encodeURIComponent(S.form.id)}/blanks${path}`, body); S.form = d.form; S.problems = d.problems; S.pages = d.pages; render(); }
+  catch (e) { alert(e.message); }
+}
+/** For a PDF: each page drawn with its own words and every blank outlined, so what was found can be seen before the yes. */
+function renderPages() {
+  const box = $("pageView");
+  box.replaceChildren();
+  const f = S.form;
+  if (!f || f.kind !== "pdf" || !S.pages || !S.pages.length) return;
+  box.append(h("h2", { style: "margin-top:18px" }, "The page, with each blank outlined"),
+    h("p", { class: "small" }, S.canEdit ? "This PDF has no fields, so blanks were found from its printed lines. Tap a blank to move or remove it. Tap an empty place to add one the reader missed." : "Each outlined box is a field of this PDF."));
+  const sel = f.blanks.find((b) => b.id === S.selBlank);
+  if (S.canEdit && sel && sel.pos) {
+    const step = (dx, dy, dw) => blankCall("PUT", "/" + sel.id, { x: sel.pos.x + dx, y: sel.pos.y + dy, width: Math.max(10, sel.pos.width + dw) });
+    box.append(h("div", { class: "row", style: "margin:6px 0" }, h("strong", {}, sel.label),
+      h("button", { type: "button", onclick: () => step(-3, 0, 0) }, "Left"), h("button", { type: "button", onclick: () => step(3, 0, 0) }, "Right"),
+      h("button", { type: "button", onclick: () => step(0, 3, 0) }, "Up"), h("button", { type: "button", onclick: () => step(0, -3, 0) }, "Down"),
+      h("button", { type: "button", onclick: () => step(0, 0, 10) }, "Wider"), h("button", { type: "button", onclick: () => step(0, 0, -10) }, "Narrower"),
+      h("button", { type: "button", onclick: () => { if (confirm(`Take "${sel.label}" off this form?`)) { S.selBlank = null; blankCall("DELETE", "/" + sel.id); } } }, "Remove")));
+  }
+  for (const pg of S.pages) {
+    const el = svg("svg", { class: "pageSvg", viewBox: `0 0 ${pg.width} ${pg.height}`, role: "img", "aria-label": `Page ${pg.page} with ${pg.blanks.length} blanks outlined` });
+    for (const w of pg.words) { const t = svg("text", { x: w.x, y: pg.height - w.y, "font-size": w.size }); t.textContent = w.str; el.append(t); }
+    for (const b of pg.blanks) {
+      const r = svg("rect", { class: "blank" + (b.byHand ? " hand" : "") + (b.id === S.selBlank ? " sel" : ""), x: b.x, y: pg.height - b.y - b.height, width: b.width, height: b.height, rx: 2 });
+      const title = svg("title"); title.textContent = b.label; r.append(title);
+      r.addEventListener("click", (e) => { e.stopPropagation(); S.selBlank = b.id; renderPages(); });
+      el.append(r);
+    }
+    if (S.canEdit) el.addEventListener("click", (e) => {
+      const pt = el.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+      const at = pt.matrixTransform(el.getScreenCTM().inverse());
+      const label = prompt("Name this blank (for example: Witness name)");
+      if (label && label.trim()) blankCall("POST", "", { page: pg.page, x: Math.round(at.x), y: Math.round(pg.height - at.y - 3), width: 150, label });
+    });
+    box.append(h("div", { class: "small" }, `Page ${pg.page}`), el);
+  }
+}
 async function loadForms(pick) {
   S.forms = await api("GET", "/api/forms");
   if (pick) await choose(pick); else render();
@@ -183,7 +231,9 @@ async function choose(id) {
   S.notes = []; $("result").replaceChildren();
   if (!id) { S.form = null; return render(); }
   const d = await api("GET", "/api/forms/" + encodeURIComponent(id));
-  S.form = d.form; S.problems = d.problems; S.clauseTexts = d.clauseTexts || {}; render();
+  S.form = d.form; S.problems = d.problems; S.clauseTexts = d.clauseTexts || {}; S.pages = []; S.selBlank = null;
+  if (d.form.kind === "pdf") { const v = await api("GET", `/api/forms/${encodeURIComponent(id)}/pages`); S.pages = v.pages; S.canEdit = v.canEdit; }
+  render();
 }
 async function saveMap(links, rules) {
   const d = await api("PUT", `/api/forms/${encodeURIComponent(S.form.id)}/map`, { links, ...(rules ? { rules } : {}), records: S.records });
