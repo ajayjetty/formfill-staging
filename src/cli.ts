@@ -72,6 +72,7 @@ async function loadRecords(file: string | undefined, f: Args["flags"]): Promise<
   throw new Error(`Do not know how to read "${file}". Use a .csv or .json file, --sqlite, or --api.`);
 }
 
+const placeSaid = (where: string[]): string => (where.some((w) => w.includes("header")) ? "header" : where.some((w) => w.includes("footer")) ? "footer" : where.some((w) => w.includes("footnotes")) ? "footnotes" : "endnotes");
 const linkSaid = (l: Link | undefined): string =>
   !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "image" ? `a picture named in "${l.field}", ${l.widthMm ?? 40} mm wide` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : "left for signing";
 
@@ -80,7 +81,7 @@ function show(form: Form): string {
     `${form.name}  (id: ${form.id})`,
     `Map: ${form.confirmedAt ? `confirmed ${form.confirmedAt}` : "NOT confirmed"}${form.proposedBy ? `, proposed by ${form.proposedBy}` : ""}`,
     "", "Blanks:",
-    ...form.blanks.map((b) => `  ${b.id.padEnd(4)} ${b.label}\n       on the form: ${b.line}${b.clause ? `\n       inside optional clause: ${b.clause}` : ""}${b.where ? `\n       in the ${b.where.some((w) => w.includes("header")) ? "header" : "footer"}` : ""}\n       filled from: ${linkSaid(form.map[b.id])}`),
+    ...form.blanks.map((b) => `  ${b.id.padEnd(4)} ${b.label}\n       on the form: ${b.line}${b.clause ? `\n       inside optional clause: ${b.clause}` : ""}${b.where ? `\n       in the ${placeSaid(b.where)}` : ""}\n       filled from: ${linkSaid(form.map[b.id])}`),
   ];
   if (form.repeats?.length) {
     lines.push("", "Repeating parts (one for each item of a list field):");
@@ -126,7 +127,7 @@ async function main(): Promise<void> {
     if (!file) throw new Error("Which file? formfill check <form.docx>");
     const c = checkFile(await readFile(resolve(file)));
     console.log(`${basename(file)}: ${c.blanks.length} blank${c.blanks.length === 1 ? "" : "s"}${c.clauses.length ? `, optional clauses: ${c.clauses.join(", ")}` : ""}`);
-    for (const b of c.blanks) console.log(`  ${b.id.padEnd(4)} ${b.label}\n       on the form: ${b.line}\n       place: ${b.where ? (b.where.some((w) => w.includes("header")) ? "header" : "footer") : "body"}${b.clause ? `, inside optional clause ${b.clause}` : ""}`);
+    for (const b of c.blanks) console.log(`  ${b.id.padEnd(4)} ${b.label}\n       on the form: ${b.line}\n       place: ${b.where ? (placeSaid(b.where)) : "body"}${b.clause ? `, inside optional clause ${b.clause}` : ""}`);
     console.log(c.problems.length ? `\nBefore this form can be used:\n- ${c.problems.join("\n- ")}` : "\nNothing stands in the way. Next: formfill add <form.docx>");
     if (c.problems.length) process.exitCode = 2;
     return;

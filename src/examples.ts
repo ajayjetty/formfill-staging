@@ -24,17 +24,18 @@ const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 
 /** A minimal, valid .docx around a body, with an optional header and footer (paragraph XML each). */
-export function docx(body: string, parts: { header?: string; footer?: string } = {}): Buffer {
+export function docx(body: string, parts: { header?: string; footer?: string; footnote?: string } = {}): Buffer {
   const zip = new PizZip();
   // A fixed date, so the same form is the same bytes every time it is made.
   const add = (name: string, text: string) => zip.file(name, text, { date: new Date(Date.UTC(2026, 0, 1)) });
   const kinds = (["header", "footer"] as const).filter((k) => parts[k]);
-  add("[Content_Types].xml", `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>${kinds.map((k) => `<Override PartName="/word/${k}1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${k}+xml"/>`).join("")}</Types>`);
+  add("[Content_Types].xml", `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>${kinds.map((k) => `<Override PartName="/word/${k}1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${k}+xml"/>`).join("")}${parts.footnote ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : ""}</Types>`);
   add("_rels/.rels", `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
-  if (kinds.length) add("word/_rels/document.xml.rels", `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${kinds.map((k) => `<Relationship Id="rId_${k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${k}" Target="${k}1.xml"/>`).join("")}</Relationships>`);
+  if (kinds.length || parts.footnote) add("word/_rels/document.xml.rels", `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${parts.footnote ? '<Relationship Id="rId_footnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>' : ""}${kinds.map((k) => `<Relationship Id="rId_${k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${k}" Target="${k}1.xml"/>`).join("")}</Relationships>`);
+  if (parts.footnote) add("word/footnotes.xml", `${XML}<w:footnotes ${W}><w:footnote w:id="1">${parts.footnote}</w:footnote></w:footnotes>`);
   if (parts.header) add("word/header1.xml", `${XML}<w:hdr ${W}>${parts.header}</w:hdr>`);
   if (parts.footer) add("word/footer1.xml", `${XML}<w:ftr ${W}>${parts.footer}</w:ftr>`);
-  add("word/document.xml", `${XML}<w:document ${W}><w:body>${body}<w:sectPr>${kinds.map((k) => `<w:${k}Reference w:type="default" r:id="rId_${k}"/>`).join("")}<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  add("word/document.xml", `${XML}<w:document ${W}><w:body>${body}${parts.footnote ? '<w:p><w:r><w:footnoteReference w:id="1"/></w:r></w:p>' : ""}<w:sectPr>${kinds.map((k) => `<w:${k}Reference w:type="default" r:id="rId_${k}"/>`).join("")}<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
   return zip.generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer;
 }
 

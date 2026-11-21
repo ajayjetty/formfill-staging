@@ -461,6 +461,13 @@ export function letterheadText(buffer: Buffer): string {
     .split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
 }
 
+/** The parts beside the body that can hold blanks: headers, footers, footnotes and endnotes. Headers first, as a page reads. */
+export function sideParts(buffer: Buffer): Array<{ name: string; xml: string }> {
+  const order = (n: string) => (n.includes("header") ? 0 : n.includes("footer") ? 1 : n.includes("footnotes") ? 2 : 3);
+  return new PizZip(buffer).file(/^word\/(?:(?:header|footer)\d*|footnotes|endnotes)\.xml$/).map((f) => ({ name: f.name, xml: f.asText() }))
+    .sort((a, b) => order(a.name) - order(b.name) || a.name.localeCompare(b.name));
+}
+
 /** The header and footer parts of a Word file, each with its name in the file and its XML. */
 export function letterheadParts(buffer: Buffer): Array<{ name: string; xml: string }> {
   return new PizZip(buffer).file(LETTERHEAD_PART).map((f) => ({ name: f.name, xml: f.asText() }))

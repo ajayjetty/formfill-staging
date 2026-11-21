@@ -48,7 +48,7 @@ The name you see when you confirm the map comes from the form itself, in this or
 
 ## Where blanks are looked for
 
-The body of the document, its headers and its footers. Not in text boxes, footnotes or comments yet (see `KNOWN_ISSUES.md`).
+The body of the document, its headers and footers, and its footnotes and endnotes. Not in text boxes, shapes or comments yet (see `KNOWN_ISSUES.md`).
 
 ## One blank, one place
 

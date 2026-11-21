@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import PizZip from "pizzip";
 import { decideClauses, type ClauseRule } from "./clauses.js";
-import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, letterheadParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
+import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, sideParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { asFormat, formatSaid, formatValue } from "./format.js";
 import { pictureFromDataUri, placePictures, readPicture, type Picture } from "./image.js";
@@ -115,7 +115,7 @@ export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; 
   const found = blanksOfText(text, clauseAt);
   // A blank printed the same way in several headers or footers (first page, odd, even) is one blank.
   const inLetterhead = new Map<string, Omit<Blank, "id">>();
-  for (const part of letterheadParts(ready)) {
+  for (const part of sideParts(ready)) {
     for (const b of blanksOfText(xmlToText(part.xml), () => undefined)) {
       const key = `${b.token}\u0000${b.part}`;
       const seen = inLetterhead.get(key);
@@ -387,7 +387,7 @@ export function fillForm(input: FillInput): Filled {
   }
 
   // Counted from the page itself, not from the map.
-  const stillBlankOnPage = printedBlanks(textOf(filledFile)).length + letterheadParts(filledFile).reduce((n, part) => n + printedBlanks(xmlToText(part.xml)).length, 0);
+  const stillBlankOnPage = printedBlanks(textOf(filledFile)).length + sideParts(filledFile).reduce((n, part) => n + printedBlanks(xmlToText(part.xml)).length, 0);
   const expected = rows.filter((r) => r.state !== "filled" && r.state !== "left_out" && !cleared.has(r.blank)).reduce((n, r) => n + (form.blanks.find((b) => b.id === r.blank)?.where?.length ?? 1), 0);
   if (stillBlankOnPage !== expected) notes.push(`The filled page shows ${stillBlankOnPage} printed blank${stillBlankOnPage === 1 ? "" : "s"}; this report accounts for ${expected}. Read the form.`);
 

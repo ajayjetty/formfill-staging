@@ -344,3 +344,14 @@ test("a line that offers a choice is left for hand, and every report says it is 
   assert.equal(out.report.problems, 0);
   assert.match(reportMarkdown(out.report), /## Still to do by hand/);
 });
+
+test("a blank in a footnote is found, filled and reported", () => {
+  const file = docx(p("Fee: ____ (see note)"), { footnote: p("Rate valid until {valid_until}.") });
+  let form = newForm(file, "Noted");
+  assert.deepEqual(form.blanks.map((b) => [b.label, b.where ?? "body"]), [["Fee (see note)", "body"], ["valid until", ["word/footnotes.xml"]]]);
+  form = confirmMap(setLinks(form, { b1: { fill: "record", field: "fee" }, b2: { fill: "record", field: "until" } }).form);
+  const { docx: out, report } = fillForm({ form, file, record: { fee: "10", until: "1 March 2027" }, recordFrom: "x" });
+  assert.match(new PizZip(out).file("word/footnotes.xml")!.asText(), /Rate valid until 1 March 2027\./);
+  assert.equal(report.problems, 0);
+  assert.equal(report.stillBlankOnPage, 0);
+});
