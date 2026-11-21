@@ -14,6 +14,7 @@ import { config } from "./config.js";
 import { clauseTexts, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
 import { missingFields } from "./values.js";
+import { may, type Role } from "./auth.js";
 import { addFlatBlank, moveFlatBlank, pdfPages, removeFlatBlank } from "./pdfform.js";
 import type { ClauseRule } from "./clauses.js";
 import type { RecordSet } from "./model.js";
@@ -53,8 +54,8 @@ function recordsFrom(v: unknown): RecordSet {
 }
 
 export async function startServer(opts: { port: number; store: Store; host?: string }): Promise<Server> {
-  const { store, port } = opts;
-  if (store.who === "unknown") store.who = "web screen";
+  const { store: base, port } = opts;
+  const twoPerson = (process.env.FORMFILL_TWO_PERSON ?? "").toLowerCase() === "on";
   const host = opts.host ?? "127.0.0.1";
   const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
 
@@ -69,6 +70,13 @@ export async function startServer(opts: { port: number; store: Store; host?: str
     const origin = req.headers.origin;
     if (origin && !allowedHosts.has(origin.replace(/^http:\/\//, ""))) throw new HttpError(403, "Not allowed.");
 
+    // Sign-in is on as soon as one account exists. Then every request but the page itself, the state and the sign-in needs a session.
+    const authOn = await base.accounts.on();
+    const token = /(?:^|;\s*)formfill_session=([A-Za-z0-9_-]+)/.exec(String(req.headers.cookie ?? ""))?.[1];
+    const account = authOn ? await base.accounts.who(token) : null;
+    const store = base.as(account?.name ?? "web screen");
+    const need = (role: Role) => { if (authOn && (!account || !may(account, role))) throw new HttpError(403, `Your account may not do this. It needs the "${role}" role.`); };
+
     const url = new URL(req.url ?? "/", `http://${host}:${port}`);
     const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const method = req.method ?? "GET";
@@ -80,8 +88,19 @@ export async function startServer(opts: { port: number; store: Store; host?: str
 
     if (parts[1] === "state" && method === "GET") {
       const c = config();
-      return send(200, { proposer: c.proposer === "anthropic" ? c.model : "stand-in", pdf: docxPdfEngine() });
+      return send(200, { proposer: c.proposer === "anthropic" ? c.model : "stand-in", pdf: docxPdfEngine(), auth: authOn, user: account?.name ?? null, roles: account?.roles ?? [], twoPerson });
     }
+    if (parts[1] === "login" && method === "POST") {
+      const b = await json(req);
+      const result = await base.accounts.signIn(String(b.name ?? ""), String(b.password ?? ""));
+      if ("error" in result) throw new HttpError(result.error === "wait" ? 429 : 401, result.error === "wait" ? "Too many wrong tries for that name. Wait ten minutes." : "That name and password do not match an account.");
+      return send(200, { user: result.account.name, roles: result.account.roles }, undefined, { "set-cookie": `formfill_session=${result.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800` });
+    }
+    if (parts[1] === "logout" && method === "POST") {
+      base.accounts.signOut(token);
+      return send(200, { ok: true }, undefined, { "set-cookie": "formfill_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" });
+    }
+    if (authOn && !account) throw new HttpError(401, "Sign in first.");
     if (parts[1] === "records" && method === "POST") {
       const set = recordsFrom(await json(req));
       return send(200, { source: set.source, fields: set.fields, rows: set.records.map((r, i) => ({ where: set.where(i), first: String(Object.values(r).find((x) => String(x ?? "").trim()) ?? "") })) });
@@ -92,6 +111,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
 
     if (parts.length === 2 && method === "GET") return send(200, await store.list());
     if (parts.length === 2 && method === "POST") {
+      need("editor");
       const fileName = (url.searchParams.get("fileName") ?? "form.docx").replace(/[^\w. -]+/g, "").slice(0, 120) || "form.docx";
       if (!/\.(docx|pdf)$/i.test(fileName)) throw new HttpError(400, "FormFill reads Word .docx forms and fillable PDF forms.");
       const name = (url.searchParams.get("name") ?? "").trim().slice(0, 120) || fileName.replace(/\.(docx|pdf)$/i, "");
@@ -104,13 +124,14 @@ export async function startServer(opts: { port: number; store: Store; host?: str
     try { form = await store.get(id); } catch { throw new HttpError(404, "There is no such form on file."); }
 
     if (parts.length === 3 && method === "GET") return send(200, { form, problems: mapProblems(form), clauseTexts: form.clauses.length ? clauseTexts(await store.file(id)) : {} });
-    if (parts.length === 3 && method === "DELETE") { await store.remove(id); return send(200, { ok: true }); }
+    if (parts.length === 3 && method === "DELETE") { need("editor"); await store.remove(id); return send(200, { ok: true }); }
 
     if (parts[3] === "pages" && method === "GET") {
       if (form.kind !== "pdf") return send(200, { pages: [] });
       return send(200, { pages: await pdfPages(await store.file(id), form), canEdit: !!form.flatPdf });
     }
     if (parts[3] === "blanks") {
+      need("editor");
       let next;
       try {
         if (method === "POST" && !parts[4]) next = addFlatBlank(form, (await json(req)) as never);
@@ -122,6 +143,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       return send(200, { form: next, problems: mapProblems(next), pages: await pdfPages(await store.file(id), next) });
     }
     if (parts[3] === "propose" && method === "POST") {
+      need("editor");
       const set = recordsFrom((await json(req)).records);
       const proposal = await proposeMap(form, set.fields);
       const { form: next, refused } = setLinks({ ...form, map: {} }, proposal.links, set.fields, proposal.by);
@@ -130,6 +152,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       return send(200, { form: saved, notes: [...proposal.notes, ...refused], problems: mapProblems(saved, set.fields) });
     }
     if (parts[3] === "map" && method === "PUT") {
+      need("editor");
       const b = await json(req);
       const fields = b.records ? recordsFrom(b.records).fields : undefined;
       let { form: next, refused } = setLinks(form, (b.links ?? {}) as Record<string, unknown>, fields);
@@ -141,6 +164,9 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       return send(200, { form: next, notes: refused, problems: mapProblems(next, fields) });
     }
     if (parts[3] === "confirm" && method === "POST") {
+      need("confirmer");
+      // With the two-person rule on, the person who last changed a map cannot be the one who says yes to it.
+      if (twoPerson && authOn && form.changedBy && form.changedBy === account?.name) throw new HttpError(403, `You changed this map last, so someone else must confirm it (the two-person rule is on).`);
       const b = await json(req);
       const fields = b.records ? recordsFrom(b.records).fields : undefined;
       let next;
@@ -149,6 +175,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       return send(200, { form: next, problems: [] });
     }
     if (parts[3] === "fill" && method === "POST") {
+      need("filler");
       const b = await json(req);
       const set = recordsFrom(b.records);
       const i = Number(b.index);

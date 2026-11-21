@@ -23,6 +23,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - Typing a web plan into a page (`applyPlanInPage`): text, lists, choose-one groups, tick boxes; it re-checks every never-fill rule and the page's fields at the moment of typing, and has no code to submit, click or press a key. Proven in a simulated page (jsdom) only. A browser extension is written in `extension/` and has NOT been loaded in any browser.
 - Batches: a summary of how many are ready and why the rest are not, a zip, resume, a filter. Missing values can be typed in (marked as typed in the report) and saved back on request. Values worked out from a record: joins, sums, a date plus days. More sources: Excel sheets, two sources joined on a key. All with tests; see `docs/RECORDS.md`.
 - An append-only log of who added, changed, confirmed and filled what (never a record's values), with a check that finds a changed line; every report carries the form's, the map's and its own file's fingerprints; `formfill verify` checks a file against its report. Tests in `tests/audit.test.ts`; see `docs/AUDIT.md`.
+- Sign-in for the web screen (local accounts, roles: editor, confirmer, filler, admin) and an optional two-person rule. Server side proven by `tests/auth.test.ts`; the sign-in form itself has NOT been looked at in a browser.
 - Word extras, each with a test: value formats, repeating rows and blocks, tick boxes, pictures, footnotes, Word's own fields, tracked changes, nested clauses.
 - Record sources: CSV, JSON, API call, SQLite table or query, any database through `fromQuery`. Each has a test.
 - Command and web screen. The screen's whole path was run by hand in a browser at desktop width on 2026-11-20, and again at phone width (375 px, no sideways scroll) on 2026-11-21, from proposal through a value format, the clause preview, confirm and fill.
@@ -44,9 +45,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 116 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124).
+- Ticked: 119 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127).
 - Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20, 27, 97, 98, 104.
-- Next task for a build session: 125. Sign-in for the web screen (local accounts first).
+- Next task for a build session: 128. Storage behind an interface: files (today), SQLite, Postgres.
 
 ## Rules for whoever continues
 

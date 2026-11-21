@@ -6,7 +6,9 @@ Please do not open a public issue for a security problem. Use GitHub's private "
 
 ## What you should know before running it
 
-**The web screen has no sign-in.** It listens on `127.0.0.1` only, refuses requests whose Host or Origin is not this machine, and is meant for one person on their own computer. Do not put it on a network or behind a public address as it is. To offer FormFill to other people, use the library inside your own app, behind your own sign-in and access rules.
+**The web screen has no sign-in until you add an account.** With no accounts it listens on `127.0.0.1` only, refuses requests whose Host or Origin is not this machine, and is meant for one person on their own computer.
+
+**With accounts** (`formfill user add <name> --roles editor,confirmer,filler`), every request needs a signed-in session and each role does only its own work: an editor puts forms on file and changes maps, a confirmer says yes to a map, a filler fills. The setting `FORMFILL_TWO_PERSON=on` stops whoever changed a map last from confirming it. Passwords are stored only as salted scrypt hashes, in `formfill-data/accounts.json` (readable by your user only); a password is never taken from the command line; sessions last eight hours, live in memory, and ride in a cookie the page's scripts cannot read; five wrong tries for a name bring a ten-minute pause. What this does **not** give you: encryption in transit (the server speaks plain HTTP, so put it behind your own HTTPS before it leaves one machine), password reset, single sign-on, or sessions that survive a restart. It still binds to `127.0.0.1`. To offer FormFill to many people, the library inside your own app, behind your own sign-in, remains the sounder choice.
 
 **Your records stay on your machine during a fill.** Filling makes no network call.
 

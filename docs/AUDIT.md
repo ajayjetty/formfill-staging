@@ -20,7 +20,7 @@ npm run cli -- log
 
 Each line also holds the form file's fingerprint and the map's at that moment. **It never holds a record's values**: it names the record ("members.csv, row 3"), not what was in it.
 
-Who is acting is a name the caller gives: `--by "Ben"` on the command, the `FORMFILL_USER` setting, or your user name on the machine. The web screen has no sign-in yet, so it writes "web screen". The name is as trustworthy as whoever typed it; sign-in is planned.
+Who is acting is a name the caller gives: `--by "Ben"` on the command, the `FORMFILL_USER` setting, or your user name on the machine. With accounts on the web screen, the log holds the signed-in person's name; with none it writes "web screen". On the command the name is as trustworthy as whoever typed it.
 
 ## Has the log been changed?
 
@@ -44,6 +44,6 @@ It says whether the file is the one the report was made for, unchanged; whether 
 
 ## What this is not
 
-- Not sign-in, roles or a second person's approval: those are planned, not built.
+- Sign-in, roles and a two-person rule exist for the web screen only, and are basic: see `SECURITY.md`.
 - Not a records system, and not evidence of who a person is.
 - Not proof against someone who controls the machine.

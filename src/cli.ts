@@ -16,6 +16,7 @@ import { batchZip, fillBatch, summaryMarkdown } from "./batch.js";
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
 import { verifyFilled } from "./audit.js";
+import type { Role } from "./auth.js";
 import { missingFields } from "./values.js";
 import { reportMarkdown } from "./report.js";
 import { formatSaid, parseFormat } from "./format.js";
@@ -48,6 +49,8 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 Read the forms on a web page: what can be filled and what never is
   formfill plan <form> <records> [--row N | --all] [--html file.html]
                                                 For a web form: what WOULD go into each field. Nothing is typed or sent
+  formfill user add <name> --roles editor,confirmer,filler | user list | user remove <name>
+                                                Accounts for the web screen. With none, it has no sign-in
   formfill log [--last N] [--verify]            What was done, by whom and when; --verify checks no line was changed
   formfill verify <filled file> <report.json> [--form <form>]
                                                 Check a filled file is the one its report was made for
@@ -63,7 +66,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Add --by "Name" to any command to say who is acting (default: your user name). Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -159,6 +162,34 @@ async function main(): Promise<void> {
     await startServer({ port, store });
     console.log(`FormFill is open at http://127.0.0.1:${port}  (this machine only). Process id ${process.pid}. Ctrl+C to stop.`);
     return;
+  }
+  if (cmd === "user") {
+    const [action, name] = a._;
+    if (action === "list" || !action) {
+      const all = await store.accounts.list();
+      console.log(all.length ? all.map((u) => `${u.name.padEnd(24)} ${u.roles.join(", ")}`).join("\n") : "No accounts. The web screen has no sign-in until one is added: formfill user add <name> --roles admin");
+      return;
+    }
+    if (action === "remove" && name) { console.log((await store.accounts.remove(name)) ? `Removed ${name}.` : `There is no account "${name}".`); return; }
+    if (action === "add" && name) {
+      const roles = (str(a.flags.roles) ?? "").split(",").map((r) => r.trim()).filter(Boolean) as Role[];
+      // The password is never taken from the command line, where it would be kept in the shell's history.
+      let password = process.env.FORMFILL_NEW_PASSWORD ?? "";
+      if (!password) {
+        if (!process.stdin.isTTY) throw new Error("Give the password at the prompt (run this in a terminal), or in the FORMFILL_NEW_PASSWORD setting.");
+        const { createInterface } = await import("node:readline/promises");
+        const { Writable } = await import("node:stream");
+        process.stdout.write(`Password for ${name} (twelve letters or more; typing is hidden): `);
+        const rl = createInterface({ input: process.stdin, output: new Writable({ write: (_c, _e, done) => done() }), terminal: true });
+        password = await rl.question("");
+        rl.close();
+        process.stdout.write("\n");
+      }
+      await store.accounts.add(name, password, roles);
+      console.log(`Account "${name}" may now sign in to the web screen as: ${roles.join(", ")}.`);
+      return;
+    }
+    throw new Error("formfill user list | formfill user add <name> --roles editor,confirmer,filler,admin | formfill user remove <name>");
   }
   if (cmd === "log") {
     const check = await store.log.verify();

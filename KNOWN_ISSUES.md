@@ -33,7 +33,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 
 ## The web screen and storage
 
-- **No sign-in, one person, this machine only.** See `SECURITY.md`.
+- **Sign-in is optional and basic.** With no accounts the screen is for one person on this machine. With accounts there are roles and an optional two-person rule, but no HTTPS, no password reset and no single sign-on, and the sign-in form has not been looked at in a browser yet (the server side is tested). See `SECURITY.md`.
 - **The web screen takes CSV and JSON files only.** API and database sources are for the library and the command.
 - **Forms are kept as plain files with no locking.** Two people changing one form's map at the same moment can lose a change.
 - **Uploads are limited to 25 MB.**

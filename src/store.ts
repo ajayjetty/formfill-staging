@@ -12,6 +12,7 @@ import type { Form } from "./model.js";
 import { readForm } from "./any.js";
 import { carryOver, type CarryOver } from "./versions.js";
 import { AuditLog, mapHashOf, type LogEntry } from "./audit.js";
+import { Accounts } from "./auth.js";
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 
@@ -27,7 +28,16 @@ export class Store {
   filled(form: Form, record: string, report: { problems: number; outputHash?: string; preview: boolean }, plan = false): Promise<void> {
     return this.note(plan ? "plan.made" : "form.filled", form, `${record}; ${report.problems ? `${report.problems} to check` : "nothing to check"}${report.preview ? "; a preview, map not confirmed" : ""}${report.outputHash ? `; file ${report.outputHash.slice(0, 16)}` : ""}`);
   }
-  constructor(private readonly dataDir: string) { this.log = new AuditLog(join(dataDir, "log.jsonl")); }
+  /** The accounts that may sign in to the web screen. With none, sign-in is off. */
+  readonly accounts: Accounts;
+  constructor(private readonly dataDir: string) { this.log = new AuditLog(join(dataDir, "log.jsonl")); this.accounts = new Accounts(join(dataDir, "accounts.json")); }
+
+  /** The same store, acting as one named person: what they do is logged under their name. */
+  as(who: string): Store {
+    const view = Object.create(this) as Store;
+    view.who = who;
+    return view;
+  }
 
   /** An id is only ever a plain slug, so it can never reach outside the data folder. */
   private dir(id: string): string {
@@ -75,11 +85,15 @@ export class Store {
   async save(form: Form): Promise<void> {
     const path = join(this.dir(form.id), "form.json");
     const before = existsSync(path) ? (JSON.parse(await readFile(path, "utf8")) as Form) : null;
+    const blanksChanged = !!before && JSON.stringify(before.blanks) !== JSON.stringify(form.blanks);
+    const mapChanged = !!before && (mapHashOf(before) !== mapHashOf(form) || blanksChanged);
+    const nowConfirmed = !!before && !!form.confirmedAt && form.confirmedAt !== before.confirmedAt;
+    // Who changed the map last, and who said yes, travel with the form.
+    form = { ...form, ...(mapChanged ? { changedBy: this.who } : {}), ...(nowConfirmed ? { confirmedBy: this.who } : !form.confirmedAt ? { confirmedBy: undefined } : {}) };
     await this.write(form);
     if (!before) return;
-    const blanksChanged = JSON.stringify(before.blanks) !== JSON.stringify(form.blanks);
-    if (mapHashOf(before) !== mapHashOf(form) || blanksChanged) await this.note("map.changed", form, `${Object.keys(form.map).length} of ${form.blanks.length} blanks linked${form.proposedBy ? `; proposed by ${form.proposedBy}` : ""}${blanksChanged ? "; blanks changed by hand" : ""}`);
-    if (form.confirmedAt && form.confirmedAt !== before.confirmedAt) await this.note("map.confirmed", form);
+    if (mapChanged) await this.note("map.changed", form, `${Object.keys(form.map).length} of ${form.blanks.length} blanks linked${form.proposedBy ? `; proposed by ${form.proposedBy}` : ""}${blanksChanged ? "; blanks changed by hand" : ""}`);
+    if (nowConfirmed) await this.note("map.confirmed", form);
   }
 
   async get(id: string): Promise<Form> {

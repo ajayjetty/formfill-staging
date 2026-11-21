@@ -110,6 +110,9 @@ export type Form = {
   rules: ClauseRule[];
   /** Who proposed the map last: "stand-in" or the model id. Null when set by hand. */
   proposedBy: string | null;
+  /** Who last changed the map or the blanks, and who said yes, as the store was told. */
+  changedBy?: string;
+  confirmedBy?: string;
   /** When a person said yes to this exact map. Null: not confirmed, and a fill is refused. */
   confirmedAt: string | null;
   createdAt: string;

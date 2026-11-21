@@ -151,9 +151,9 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **122.** An append-only log: who added a form, who confirmed which map, who filled what, when. *Proof:* test: the log cannot be edited through the API.
 - [x] **123.** Each report carries the map version and the form's hash. *Proof:* test.
 - [x] **124.** Verify command: given a filled file and its report, say whether they still match. *Proof:* test.
-- [ ] **125.** Sign-in for the web screen (local accounts first). *Proof:* tests.
-- [ ] **126.** Roles: who may upload, who may confirm a map, who may fill. *Proof:* tests.
-- [ ] **127.** Two-person rule option: one person proposes a map change, another confirms. *Proof:* test.
+- [x] **125.** Sign-in for the web screen (local accounts first). *Proof:* tests.
+- [x] **126.** Roles: who may upload, who may confirm a map, who may fill. *Proof:* tests.
+- [x] **127.** Two-person rule option: one person proposes a map change, another confirms. *Proof:* test.
 - [ ] **128.** Storage behind an interface: files (today), SQLite, Postgres. *Proof:* tests on the first two.
 - [ ] **129.** File locking so two people cannot lose each other's change. *Proof:* test.
 - [ ] **130.** A REST API with keys for builders. *Proof:* tests and an OpenAPI file.

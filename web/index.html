@@ -53,6 +53,17 @@
   <h1>FormFill</h1>
   <p class="lead">Fill your own Word forms from your own records. Each filled form comes with a report of what went where. <span id="state" class="small"></span></p>
 
+  <section id="signIn" hidden>
+    <h2>Sign in</h2>
+    <form id="signInForm" class="row" autocomplete="on">
+      <input type="text" id="siName" placeholder="Name" autocomplete="username" aria-label="Name">
+      <input type="password" id="siPass" placeholder="Password" autocomplete="current-password" aria-label="Password" style="font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
+      <button type="submit" class="go">Sign in</button>
+    </form>
+    <div id="siSaid"></div>
+  </section>
+  <p id="whoBar" class="small" hidden></p>
+
   <section id="s1">
     <h2><span class="step">1</span>Your form</h2>
     <div class="row">
@@ -305,8 +316,22 @@ async function fill(preview, typed) {
 }
 $("fillBtn").addEventListener("click", () => fill(false));
 $("previewBtn").addEventListener("click", () => fill(true));
-api("GET", "/api/state").then((s) => { $("state").textContent = `Map proposals: ${s.proposer}. PDF: ${s.pdf || "no converter set up"}.`; });
-loadForms().catch((e) => alert(e.message));
+async function start() {
+  const s = await api("GET", "/api/state");
+  $("state").textContent = `Map proposals: ${s.proposer}. PDF: ${s.pdf || "no converter set up"}.`;
+  const out = s.auth && !s.user;
+  $("signIn").hidden = !out;
+  for (const id of ["s1", "s2", "s3", "s4"]) $(id).hidden = out;
+  $("whoBar").hidden = !s.user;
+  if (s.user) $("whoBar").replaceChildren(`Signed in as ${s.user} (${s.roles.join(", ")})${s.twoPerson ? ". The two-person rule is on: whoever changes a map cannot confirm it" : ""}. `, h("button", { type: "button", onclick: async () => { await api("POST", "/api/logout", {}); S.form = null; start(); } }, "Sign out"));
+  if (!out) await loadForms();
+}
+$("signInForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try { await api("POST", "/api/login", { name: $("siName").value, password: $("siPass").value }); $("siPass").value = ""; $("siSaid").replaceChildren(); await start(); }
+  catch (err) { $("siSaid").replaceChildren(h("div", { class: "note" }, err.message)); }
+});
+start().catch((e) => alert(e.message));
 </script>
 </body>
 </html>
