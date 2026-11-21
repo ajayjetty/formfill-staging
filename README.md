@@ -275,4 +275,4 @@ FormFill is the form-filling part of the OpenJetty engine, cut out to stand alon
 
 MIT. See [LICENSE](LICENSE).
 
-Runtime dependencies and their licences: `pizzip` (MIT or GPL-3.0 at your choice; used here under MIT) with `pako` (MIT and Zlib), and `@anthropic-ai/sdk` (Apache-2.0), which brings in packages under MIT, Apache-2.0 and the Unlicense. None is copyleft-only.
+Runtime dependencies and their licences, as listed by `npm sbom` on 2026-11-21 (20 packages): `pizzip` (MIT or GPL-3.0 at your choice; used here under MIT), `pdf-lib` (MIT), `pdfjs-dist` (Apache-2.0), `@anthropic-ai/sdk` (Apache-2.0), and what they bring in, under MIT, Apache-2.0, Zlib, 0BSD and the Unlicense. None is copyleft-only. CI keeps the full list with each run as a download named `sbom`.
