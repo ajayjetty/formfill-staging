@@ -10,3 +10,4 @@ export { Store } from "./store.js";
 export { config, type Config } from "./config.js";
 /** The lower-level Word engine, for builders who want to work on the file directly. */
 export * as docx from "./docx.js";
+export { runDemo } from "./demo.js";

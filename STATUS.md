@@ -35,9 +35,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 6 of 200 (1, 2, 3, 4, 5, 6).
+- Ticked: 7 of 200 (1, 2, 3, 4, 5, 6, 7).
 - Waiting on the owner before this point: none.
-- Next task for a build session: 7. Add `formfill demo` so the installed package can run the demo without the repo.
+- Next task for a build session: 8. Write `docs/HOW-BLANKS-ARE-FOUND.md` with one example per blank style.
 
 ## Rules for whoever continues
 

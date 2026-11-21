@@ -14,6 +14,7 @@ import { Store } from "./store.js";
 
 const HELP = `formfill: fill your own Word forms from your own records.
 
+  formfill demo [--out dir]                     Fill three made-up forms from a made-up CSV. No key needed
   formfill check <form.docx>                    Look at a Word form: its blanks, and anything that would block it
   formfill add <form.docx> [--name "Name"]      Read a Word form and keep it on file
   formfill forms                                List the forms on file
@@ -104,6 +105,11 @@ async function main(): Promise<void> {
   if (cmd === "forms") {
     const forms = await store.list();
     console.log(forms.length ? forms.map((f) => `${f.id.padEnd(30)} ${f.blanks.length} blanks  ${f.confirmedAt ? "confirmed" : "not confirmed"}  ${f.name}`).join("\n") : "No forms on file yet. Add one: formfill add <form.docx>");
+    return;
+  }
+  if (cmd === "demo") {
+    const { runDemo } = await import("./demo.js");
+    await runDemo(resolve(str(a.flags.out) ?? "formfill-demo"));
     return;
   }
   if (cmd === "check") {

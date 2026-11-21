@@ -12,7 +12,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **4.** Read and fill blanks in headers and footers. *Proof:* test: a `{ref}` in a footer is found, filled and reported.
 - [x] **5.** Stop treating an empty spacer cell as a blank when its row has no label text to its left, and add a per-blank `ignore` link kind. *Proof:* test on a table with a spacer column.
 - [x] **6.** Add `formfill check <form>`: lists every blank, its place, and anything that blocks a confirm. *Proof:* test on the three examples.
-- [ ] **7.** Add `formfill demo` so the installed package can run the demo without the repo. *Proof:* test: runs from a temp folder.
+- [x] **7.** Add `formfill demo` so the installed package can run the demo without the repo. *Proof:* test: runs from a temp folder.
 - [ ] **8.** Write `docs/HOW-BLANKS-ARE-FOUND.md` with one example per blank style. *Proof:* every example is also a test case.
 - [ ] **9.** Build a corpus of 12 made-up forms saved by hand in different editors (owner or contributor supplies files) under `examples/corpus/` with expected blank counts. *Proof:* test reads all 12.
 - [ ] **10.** OWNER: install LibreOffice, run `npm test`, and tick when the PDF test passes. *Proof:* the skipped test passes.

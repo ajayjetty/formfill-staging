@@ -59,3 +59,26 @@ test("with no key the stand-in is used; asking for the model with no key is an e
     assert.equal(config().proposer, "standin", "the stand-in can be forced even with a key");
   } finally { process.env = saved; }
 });
+
+test("the demo runs anywhere: it writes its own forms and records, fills nine forms, and flags the two that need a look", async () => {
+  const { mkdtempSync, readFileSync, existsSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { runDemo } = await import("../src/demo.js");
+  const { EXAMPLE_CSV } = await import("../src/examples.js");
+  const dir = mkdtempSync(join(tmpdir(), "formfill-demo-"));
+  const said: string[] = [];
+  const saved = { g: process.env.GOTENBERG_URL, s: process.env.SOFFICE_PATH };
+  delete process.env.GOTENBERG_URL; process.env.SOFFICE_PATH = "/nonexistent/soffice";
+  try {
+    const r = await runDemo(dir, (l) => said.push(l));
+    assert.deepEqual({ filled: r.filled, needALook: r.needALook }, { filled: 9, needALook: 2 });
+    assert.ok(existsSync(join(dir, "out", "loan-agreement-row-3.docx")));
+    assert.ok(existsSync(join(dir, "out", "loan-agreement-row-3.report.md")));
+    assert.match(said.join("\n"), /No PDF made/);
+    assert.equal(readFileSync("examples/records/members.csv", "utf8"), EXAMPLE_CSV, "the packaged records match the file in examples/");
+  } finally {
+    if (saved.g) process.env.GOTENBERG_URL = saved.g;
+    if (saved.s) process.env.SOFFICE_PATH = saved.s; else delete process.env.SOFFICE_PATH;
+  }
+});
