@@ -26,7 +26,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - **PDF output.** No converter on the build laptop (no LibreOffice, no Docker). Two tries to get one were stopped by the session's permission rules (driving the Pages app; running a downloaded LibreOffice-in-WebAssembly package). The conversion code is tested against a stand-in converter only. `tests/pdf.test.ts` runs the real conversion on the three forms as soon as LibreOffice is installed or `GOTENBERG_URL` is set. **Needs the owner:** install LibreOffice, then run `npm test`.
 - **The real model call.** No key is on file for this project, so it has never run live.
 - Headers and footers are read and filled (tested on generated forms).
-- Only code-generated example forms are tested. Filled files were not opened in Microsoft Word.
+- No form saved by Microsoft Word or Google Docs is tested (the corpus of 12 was saved by macOS textutil, which drops tables). Filled files were not opened in Microsoft Word.
 - The fill flow was not re-run by hand at phone width (layout only).
 
 ## In progress
@@ -35,9 +35,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 8 of 200 (1, 2, 3, 4, 5, 6, 7, 8).
-- Waiting on the owner before this point: none.
-- Next task for a build session: 9. Build a corpus of 12 made-up forms saved by hand in different editors (owner or contributor supplies files) under `examples/corpus/` with expected blank counts.
+- Ticked: 9 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9).
+- Waiting on the owner before this point: 10.
+- Next task for a build session: 11. After PDF runs: compare each PDF's text with the Word text for the three forms.
 
 ## Rules for whoever continues
 

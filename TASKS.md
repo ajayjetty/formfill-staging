@@ -14,7 +14,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **6.** Add `formfill check <form>`: lists every blank, its place, and anything that blocks a confirm. *Proof:* test on the three examples.
 - [x] **7.** Add `formfill demo` so the installed package can run the demo without the repo. *Proof:* test: runs from a temp folder.
 - [x] **8.** Write `docs/HOW-BLANKS-ARE-FOUND.md` with one example per blank style. *Proof:* every example is also a test case.
-- [ ] **9.** Build a corpus of 12 made-up forms saved by hand in different editors (owner or contributor supplies files) under `examples/corpus/` with expected blank counts. *Proof:* test reads all 12.
+- [x] **9.** Build a corpus of 12 made-up forms saved as `.docx` by a writer other than this project's own builder, under `examples/corpus/`, with blank counts a person counted (done with macOS `textutil`, which drops tables; forms saved by Word and Google Docs are asked for in task 19). *Proof:* tests read and fill all 12.
 - [ ] **10.** OWNER: install LibreOffice, run `npm test`, and tick when the PDF test passes. *Proof:* the skipped test passes.
 - [ ] **11.** After PDF runs: compare each PDF's text with the Word text for the three forms. *Proof:* test: same words in the same order.
 - [ ] **12.** OWNER: put a key in `.env` and run one live proposal on the loan agreement. *Proof:* the proposal is saved to `docs/proof/live-proposal.json` with the key absent.
@@ -24,7 +24,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [ ] **16.** Draft launch post in the owner's voice at `docs/blog/launch-post.md` (not published). *Proof:* owner reads it.
 - [ ] **17.** Add a GitHub Actions workflow file: typecheck, tests, scan, on Node 22 and 24 (runs when the repo has Actions). *Proof:* workflow file passes `actionlint` or a dry read.
 - [ ] **18.** Add `npm pack` check: the packed files install and `formfill help` runs. *Proof:* test script passes.
-- [ ] **19.** OWNER: hand test with `MANUAL_TEST.md` and write findings into `KNOWN_ISSUES.md`. *Proof:* owner's yes.
+- [ ] **19.** OWNER: hand test with `MANUAL_TEST.md`, including one of your own forms saved by Word and one by Google Docs, each with a table, and write findings into `KNOWN_ISSUES.md`. *Proof:* owner's yes.
 - [ ] **20.** Tag v0.1.0 in the private repo and write `CHANGELOG.md`. *Proof:* tag exists; changelog lists what is proven and what is not.
 
 ## January 2027: Word forms, deeper

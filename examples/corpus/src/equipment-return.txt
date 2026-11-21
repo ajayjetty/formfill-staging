@@ -1,0 +1,5 @@
+EQUIPMENT RETURN
+Item: [          ]
+Returned on: [          ]
+Condition: [          ]
+Checked by: ____________

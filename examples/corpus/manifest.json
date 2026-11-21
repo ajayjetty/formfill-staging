@@ -1,0 +1,79 @@
+{
+  "writer": "macOS textutil",
+  "forms": [
+    {
+      "file": "gym-membership.docx",
+      "writtenFrom": "html",
+      "blanks": 5,
+      "clauses": []
+    },
+    {
+      "file": "parking-permit.docx",
+      "writtenFrom": "html",
+      "blanks": 6,
+      "clauses": []
+    },
+    {
+      "file": "reference-letter.docx",
+      "writtenFrom": "html",
+      "blanks": 6,
+      "clauses": []
+    },
+    {
+      "file": "volunteer-agreement.docx",
+      "writtenFrom": "html",
+      "blanks": 4,
+      "clauses": [
+        "driving"
+      ]
+    },
+    {
+      "file": "room-booking.docx",
+      "writtenFrom": "rtf",
+      "blanks": 5,
+      "clauses": []
+    },
+    {
+      "file": "pet-adoption.docx",
+      "writtenFrom": "rtf",
+      "blanks": 4,
+      "clauses": []
+    },
+    {
+      "file": "library-card.docx",
+      "writtenFrom": "txt",
+      "blanks": 3,
+      "clauses": []
+    },
+    {
+      "file": "equipment-return.docx",
+      "writtenFrom": "txt",
+      "blanks": 4,
+      "clauses": []
+    },
+    {
+      "file": "course-enrolment.docx",
+      "writtenFrom": "html",
+      "blanks": 6,
+      "clauses": []
+    },
+    {
+      "file": "change-of-address.docx",
+      "writtenFrom": "html",
+      "blanks": 4,
+      "clauses": []
+    },
+    {
+      "file": "expense-claim.docx",
+      "writtenFrom": "html",
+      "blanks": 4,
+      "clauses": []
+    },
+    {
+      "file": "consent-form.docx",
+      "writtenFrom": "html",
+      "blanks": 6,
+      "clauses": []
+    }
+  ]
+}
