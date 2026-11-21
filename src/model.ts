@@ -76,6 +76,8 @@ export type Form = {
   kind?: "pdf";
   /** The PDF has no fields: its blanks are lines printed on its pages, and values are written onto the page. */
   flatPdf?: boolean;
+  /** Pages that are pictures and were read by an OCR function the builder supplied. Every report says so. */
+  ocrPages?: number[];
   /** The PDF carried a signature when it was uploaded; a fill says that signature no longer covers the file. */
   signedPdf?: boolean;
   blanks: Blank[];

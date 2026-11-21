@@ -234,3 +234,24 @@ test("a flat PDF takes a signature picture on its line, and a row of boxes takes
   assert.match(long.report.rows.map((r) => r.note ?? "").join(" "), /has 8 letters and there are 6 boxes/);
   assert.match(long.report.rows.map((r) => r.note ?? "").join(" "), /not a PNG or JPEG picture that was supplied/);
 });
+
+test("a scan can be read when the builder supplies an OCR function; FormFill itself sends the page nowhere", async () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const scan = await PDFDocument.create();
+  const page = scan.addPage([612, 792]);
+  page.drawImage(await scan.embedPng(png), { x: 0, y: 0, width: 612, height: 792 });
+  const file = Buffer.from(await scan.save());
+  const asked: number[] = [];
+  // A stand-in for a real OCR engine: it "sees" two lines on the page.
+  const ocr = ({ page: n, width }: { page: number; width: number }) => { asked.push(n); assert.equal(width, 612); return [{ str: "Name: ______________", x: 60, y: 700, width: 140, size: 11 }, { str: "Date: ________", x: 60, y: 670, width: 95, size: 11 }]; };
+  let form = await newPdfForm(file, "Scan", "scan.pdf", { ocr });
+  assert.deepEqual(asked, [1]);
+  assert.deepEqual([form.blanks.map((b) => b.label), form.ocrPages], [["Name", "Date"], [1]]);
+  form = confirmMap(setLinks(form, { b1: { fill: "record", field: "full_name" }, b2: { fill: "today" } }).form);
+  const out = await fillPdfForm({ form, file, ...rec(0) });
+  assert.equal(out.report.problems, 0);
+  assert.match(out.report.reminders.join(" "), /is a scan, read by the OCR that was supplied/);
+  const { pageText } = await import("../src/flatpdf.js");
+  assert.ok((await pageText(out.pdf))[0].items.some((i) => i.str === "Ada Example"), "the value is written over the scan");
+  await assert.rejects(newPdfForm(file, "Scan", "scan.pdf", { ocr: () => [] }), /is a scan/, "an OCR that sees nothing leaves it a scan");
+});

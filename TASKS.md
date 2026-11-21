@@ -80,7 +80,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **63.** A page-image review step on the web screen: show each blank outlined on the page before confirming. *Proof:* hand check.
 - [x] **64.** Let the person add, move or delete a blank on that page view. *Proof:* server test.
 - [x] **65.** Scanned forms: detect that a page is an image and say what is needed (OCR is not built in). *Proof:* test.
-- [ ] **66.** Optional OCR hook: a function the builder supplies, with one worked example. *Proof:* test with a stub OCR.
+- [x] **66.** Optional OCR hook: a function the builder supplies, with one worked example. *Proof:* test with a stub OCR.
 - [x] **67.** Yearly form versions: compare a new version of a form with the confirmed one and carry over links that still match. *Proof:* test on two versions of a made-up form.
 - [x] **68.** Refuse a fill when the form file's hash differs, with the carry-over offer. *Proof:* test.
 - [x] **69.** Made-up examples: a certificate form in two yearly versions. *Proof:* built by script.

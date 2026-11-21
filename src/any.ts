@@ -6,10 +6,11 @@ import { fillForm, newForm, type FillInput } from "./form.js";
 import type { Form } from "./model.js";
 import { fillPdfForm, isPdf, newPdfForm } from "./pdfform.js";
 import type { FillReport } from "./report.js";
+import type { Ocr } from "./flatpdf.js";
 
 /** A new form on file from a Word .docx or a fillable PDF. */
-export async function readForm(file: Buffer, name: string, fileName?: string): Promise<Form> {
-  return isPdf(file) ? newPdfForm(file, name, fileName ?? "form.pdf") : newForm(file, name, fileName ?? "form.docx");
+export async function readForm(file: Buffer, name: string, fileName?: string, opts: { ocr?: Ocr } = {}): Promise<Form> {
+  return isPdf(file) ? newPdfForm(file, name, fileName ?? "form.pdf", opts) : newForm(file, name, fileName ?? "form.docx");
 }
 
 export type AnyFilled = { file: Buffer; ext: "docx" | "pdf"; report: FillReport };

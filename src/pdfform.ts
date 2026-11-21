@@ -15,7 +15,7 @@ import { fileHashOf } from "./hash.js";
 import { formatSaid, formatValue } from "./format.js";
 import type { Blank, Form, RecordRow } from "./model.js";
 import { buildReport, type FillReport, type ReportRow } from "./report.js";
-import { pageText, readFlatBlanks } from "./flatpdf.js";
+import { pageText, readFlatBlanks, type Ocr } from "./flatpdf.js";
 import { pictureFromDataUri, readPicture } from "./image.js";
 
 const lib = () => import("pdf-lib");
@@ -87,18 +87,20 @@ export async function readPdfBlanks(file: Buffer): Promise<{ blanks: Blank[]; si
 }
 
 /** A new form on file from a fillable PDF: read, nothing linked, not confirmed. */
-export async function newPdfForm(file: Buffer, name: string, fileName = "form.pdf"): Promise<Form> {
+export async function newPdfForm(file: Buffer, name: string, fileName = "form.pdf", opts: { ocr?: Ocr } = {}): Promise<Form> {
   let { blanks, signed } = await readPdfBlanks(file);
   let flat = false;
+  let ocrPages: number[] = [];
   if (!blanks.length) {
     // No fields: look for blanks printed on the page itself.
-    const read = await readFlatBlanks(file);
-    if (read.scannedPages.length && !read.blanks.length) throw new Error(`That PDF is a scan: page ${read.scannedPages.join(", ")} is a picture with no text to read. FormFill does not read scans (it has no OCR built in).`);
+    const read = await readFlatBlanks(file, opts.ocr);
+    ocrPages = read.ocrPages;
+    if (read.scannedPages.length && !read.blanks.length) throw new Error(`That PDF is a scan: page ${read.scannedPages.join(", ")} is a picture with no text to read. FormFill has no OCR built in; a builder can supply one (see docs/FLAT-PDFS.md).`);
     if (!read.blanks.length) throw new Error("That PDF has no fields and no printed blanks that could be found. Blanks drawn as graphics (ruled lines, boxes) are not found yet; lines of underscores or dots are.");
     blanks = read.blanks; flat = true; signed = false;
   }
   const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "form";
-  return { id, name, fileName, fileHash: fileHashOf(file), kind: "pdf", ...(flat ? { flatPdf: true } : {}), blanks, clauses: [], ...(signed ? { signedPdf: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
+  return { id, name, fileName, fileHash: fileHashOf(file), kind: "pdf", ...(flat ? { flatPdf: true } : {}), ...(ocrPages.length ? { ocrPages } : {}), blanks, clauses: [], ...(signed ? { signedPdf: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
 const YES = ["yes", "y", "true", "x", "1", "on"];
@@ -259,6 +261,7 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
     if (stillBlank !== expected) notes.push(`The filled PDF has ${stillBlank} empty field${stillBlank === 1 ? "" : "s"}; this report accounts for ${expected}. Read the form.`);
   }
   const reminders = form.signedPdf ? ["This PDF carried a signature before it was filled. Filling changes the file, so that signature no longer covers it."] : [];
+  if (form.ocrPages?.length) reminders.push(`Page ${form.ocrPages.join(", ")} is a scan, read by the OCR that was supplied. Where each value sits depends on how well it read the page: look at this copy.`);
   if (input.flatten) reminders.push("The fields were flattened: the result can no longer be edited as a form.");
   const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: [], repeats: [], notes, reminders, stillBlankOnPage: stillBlank });
   return { pdf: out, report };

@@ -95,11 +95,27 @@ A link is carried only when exactly one blank in each version has that name. Two
 
 On the web screen, a PDF form is shown page by page with every blank outlined where it was found. On a PDF with no fields you can tap a blank to move it, widen it or take it off, and tap an empty place to add a blank the reader missed (a ruled line drawn as a graphic, for example). Any such change clears the yes, like any other change to the form.
 
+## Scans, with your own OCR
+
+A scanned page is a picture. FormFill has no OCR built in and never sends a page anywhere. If you have an OCR engine you trust, pass it in as a function: it is given the file and a page number, and returns the words it sees with where each sits.
+
+```ts
+import { readForm, type Ocr } from "formfill";
+
+const ocr: Ocr = async ({ file, page, width, height }) => {
+  // Call your own OCR here. Return each piece of text with its place in PDF points from the bottom left:
+  return [{ str: "Name: ______________", x: 60, y: 700, width: 140, size: 11 }];
+};
+const form = await readForm(scannedPdf, "Scanned form", "scan.pdf", { ocr });
+```
+
+The blanks are then found in what the OCR returned, the same way as on any flat page, and every report on that form says the page is a scan read by OCR. This is for the library only; the command and the web screen do not take an OCR.
+
 ## Limits
 
 - Blanks printed as **text** only are found for you. A ruled line or a box drawn as a graphic is not found, but you can add it by hand on the page view. A dotted line's outline can come out a little short; widen it there.
 - One line per value. A value with line breaks is refused.
 - The place of a blank inside a longer piece of text is worked out from letter widths, so a value can sit a little left or right of where a person would start writing. Look at the first filled copy.
 - Western European letters only, because a built-in font is used.
-- A signature picture can be set on a printed line (`--picture`, with `fill --pictures <folder>`), not into a box. No OCR.
+- A signature picture can be set on a printed line (`--picture`, with `fill --pictures <folder>`), not into a box. No OCR of its own.
 - The examples are built in code. No flat PDF made by another program has been tested.

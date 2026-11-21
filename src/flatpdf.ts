@@ -11,18 +11,25 @@
  */
 import type { Blank } from "./model.js";
 
-type Item = { str: string; x: number; y: number; width: number; size: number };
+export type Item = { str: string; x: number; y: number; width: number; size: number };
+
+/**
+ * A reader for pages that are pictures, supplied by the builder: given the file and a page number, it
+ * returns the words it sees with where each sits (PDF points from the bottom left). FormFill has no
+ * OCR of its own and never sends a page anywhere; whatever this function does is the builder's choice.
+ */
+export type Ocr = (page: { file: Buffer; page: number; width: number; height: number }) => Promise<Item[]> | Item[];
 
 /** Three or more boxes in a row with nothing between them are one blank written a letter to a box. */
 const BLANK_RUN = /(?:\[ \]){3,}|_{3,}|\.{5,}|\[ +\]/g;
 
 /** Each page's text, as the pieces the PDF holds, with where each piece sits. Also whether any page is only a picture. */
-export async function pageText(file: Buffer): Promise<Array<{ page: number; items: Item[]; pictureOnly: boolean }>> {
+export async function pageText(file: Buffer, ocr?: Ocr): Promise<Array<{ page: number; items: Item[]; pictureOnly: boolean; readByOcr?: boolean }>> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const task = pdfjs.getDocument({ data: new Uint8Array(file), useSystemFonts: false, verbosity: 0 });
   try {
     const pdf = await task.promise;
-    const out: Array<{ page: number; items: Item[]; pictureOnly: boolean }> = [];
+    const out: Array<{ page: number; items: Item[]; pictureOnly: boolean; readByOcr?: boolean }> = [];
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const content = await page.getTextContent();
@@ -33,6 +40,11 @@ export async function pageText(file: Buffer): Promise<Array<{ page: number; item
       if (!items.length) {
         const ops = await page.getOperatorList();
         pictureOnly = ops.fnArray.some((f: number) => f === pdfjs.OPS.paintImageXObject || f === pdfjs.OPS.paintInlineImageXObject);
+      }
+      if (pictureOnly && ocr) {
+        const view = page.getViewport({ scale: 1 });
+        const seen = (await ocr({ file, page: n, width: view.width, height: view.height })).filter((i) => i && typeof i.str === "string" && i.str.trim() && [i.x, i.y, i.width, i.size].every(Number.isFinite));
+        if (seen.length) { out.push({ page: n, items: seen, pictureOnly: false, readByOcr: true }); continue; }
       }
       out.push({ page: n, items, pictureOnly });
     }
@@ -50,8 +62,8 @@ function relativeWidth(text: string): number {
 }
 
 /** The printed blanks of a flat PDF, each with its page and place. Empty when the pages hold none. */
-export async function readFlatBlanks(file: Buffer): Promise<{ blanks: Blank[]; scannedPages: number[] }> {
-  const pages = await pageText(file);
+export async function readFlatBlanks(file: Buffer, ocr?: Ocr): Promise<{ blanks: Blank[]; scannedPages: number[]; ocrPages: number[] }> {
+  const pages = await pageText(file, ocr);
   const blanks: Blank[] = [];
   for (const { page, items } of pages) {
     // Lines: pieces at the same height, read left to right; pages read top to bottom.
@@ -93,5 +105,5 @@ export async function readFlatBlanks(file: Buffer): Promise<{ blanks: Blank[]; s
       }
     });
   }
-  return { blanks, scannedPages: pages.filter((p) => p.pictureOnly).map((p) => p.page) };
+  return { blanks, scannedPages: pages.filter((p) => p.pictureOnly).map((p) => p.page), ocrPages: pages.filter((p) => p.readByOcr).map((p) => p.page) };
 }
