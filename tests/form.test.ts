@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkFile, choicesIn, confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLinks, setRules } from "../src/form.js";
+import { checkFile, choicesIn, notADocx, confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLinks, setRules } from "../src/form.js";
 import { proposeStandIn } from "../src/propose.js";
 import { formatValue, parseFormat } from "../src/format.js";
 import { readPicture } from "../src/image.js";
@@ -380,4 +380,33 @@ test("Word's own fields are blanks: content controls, legacy form fields and mer
   assert.match(xml, /PAGE/, "the page field is still a field");
   assert.ok(fillForm({ form, file, record: { client: "Example Bakery", first: "Ada", last: "Example" }, recordFrom: "x" }).report.rows[0].state === "missing");
   assert.match(textOf(fillForm({ form, file, record: { client: "E", first: "A", last: "E" }, recordFrom: "x" }).docx), /Reference: \{RefNo\}/, "an unfilled form field shows its name, not five invisible spaces");
+});
+
+test("tracked changes are accepted before a form is read: struck words go, added words stay, and the report says so", () => {
+  const body = `<w:p>${run("Fee: ")}<w:del w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>$____ per week</w:delText></w:r></w:del><w:ins w:id="2" w:author="A" w:date="2026-01-01T00:00:00Z">${run("$____ per month")}</w:ins></w:p>`
+    + `<w:p><w:pPr><w:pPrChange w:id="3" w:author="A"><w:pPr><w:jc w:val="center"/></w:pPr></w:pPrChange></w:pPr>${run("Name: ____")}</w:p>`;
+  const file = docx(body);
+  let form = newForm(file, "Tracked");
+  assert.equal(form.trackedChanges, true);
+  assert.deepEqual(form.blanks.map((b) => b.line), ["Fee: $ ____ per month", "Name: ____"]);
+  form = confirmMap(setLinks(form, { b1: { fill: "record", field: "fee" }, b2: { fill: "record", field: "name" } }).form);
+  const { docx: out, report } = fillForm({ form, file, record: { fee: "40", name: "Ada" }, recordFrom: "x" });
+  assert.equal(textOf(out).trim(), "Fee: $40 per month\nName: Ada");
+  const xml = new PizZip(out).file("word/document.xml")!.asText();
+  assert.doesNotMatch(xml, /w:del\b|w:ins\b|pPrChange|per week/);
+  assert.match(report.reminders[0], /had tracked changes/);
+  assert.equal(report.problems, 0);
+  assert.equal(newForm(welcomeLetter(), "L").trackedChanges, undefined);
+});
+
+test("a file that is not a .docx is refused by what it is, with what to do", () => {
+  const zipOf = (files: Record<string, string>) => { const z = new PizZip(); for (const [n, t] of Object.entries(files)) z.file(n, t); return z.generate({ type: "nodebuffer" }) as Buffer; };
+  assert.match(notADocx(Buffer.from("%PDF-1.7 ..."))!, /is a PDF/);
+  assert.match(notADocx(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))!, /old-style Word \.doc.*Save As/);
+  assert.match(notADocx(Buffer.from("{\\rtf1\\ansi hello}"))!, /Rich Text.*Save As/);
+  assert.match(notADocx(zipOf({ mimetype: "application/vnd.oasis.opendocument.text", "content.xml": "<x/>" }))!, /OpenDocument.*save a copy as Word/);
+  assert.match(notADocx(zipOf({ "xl/workbook.xml": "<x/>" }))!, /spreadsheet/);
+  assert.match(notADocx(Buffer.from("PK not really a zip"))!, /damaged or is not/);
+  assert.equal(notADocx(welcomeLetter()), null);
+  assert.throws(() => newForm(Buffer.from("{\\rtf1 x}"), "x"), /Rich Text/);
 });

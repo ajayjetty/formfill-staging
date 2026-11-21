@@ -37,9 +37,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 26 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31).
+- Ticked: 28 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 36).
 - Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20, 27.
-- Next task for a build session: 32. Accept tracked changes before reading, and say so in the report.
+- Next task for a build session: 33. Clause rules: `any of` groups and `contains` on list fields.
 
 ## Rules for whoever continues
 

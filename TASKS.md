@@ -40,11 +40,11 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **29.** Handle Word content controls (structured document tags) as blanks. *Proof:* test on a form with three content controls.
 - [x] **30.** Handle Word legacy form fields (FORMTEXT) as blanks. *Proof:* test.
 - [x] **31.** Handle Word mail-merge fields (MERGEFIELD) as blanks. *Proof:* test.
-- [ ] **32.** Accept tracked changes before reading, and say so in the report. *Proof:* test.
+- [x] **32.** Accept tracked changes before reading, and say so in the report. *Proof:* test.
 - [ ] **33.** Clause rules: `any of` groups and `contains` on list fields. *Proof:* tests.
 - [ ] **34.** Nested optional clauses. *Proof:* test.
 - [ ] **35.** Clause preview on the web screen: show which paragraphs each clause covers. *Proof:* hand check plus a server test.
-- [ ] **36.** Refuse a `.doc`, `.rtf` or `.odt` upload with advice on saving as `.docx`. *Proof:* tests.
+- [x] **36.** Refuse a `.doc`, `.rtf` or `.odt` upload with advice on saving as `.docx`. *Proof:* tests.
 - [ ] **37.** Research task: check Word mail merge, content controls and Google Docs merge add-ons; update `docs/STATE-OF-THE-ART.md` section 8. *Proof:* file updated with links.
 - [ ] **38.** Blog draft: "Your Word file is the template" at `docs/blog/`. *Proof:* file exists.
 

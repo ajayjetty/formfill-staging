@@ -13,6 +13,7 @@ import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { asFormat, formatSaid, formatValue } from "./format.js";
 import { pictureFromDataUri, placePictures, readPicture, type Picture } from "./image.js";
 import { withWordFieldsAsBlanks } from "./wordfields.js";
+import { withChangesAccepted } from "./tracked.js";
 import { expandRepeats, findRepeats, withoutRepeats, type Repeat } from "./repeat.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
 
@@ -51,7 +52,7 @@ function withBodyXml(file: Buffer, xml: string): Buffer {
 }
 
 /** The form as it is read and filled: Word's own fields written as printed blanks, and empty value cells given a line. */
-const prepared = (file: Buffer): Buffer => formBytes(withWordFieldsAsBlanks(file));
+const prepared = (file: Buffer): Buffer => formBytes(withWordFieldsAsBlanks(withChangesAccepted(file).file));
 
 /** The blanks of one text (the body, or one header or footer), without ids. */
 function blanksOfText(text: string, clauseAt: (pos: number) => string | undefined): Array<Omit<Blank, "id">> {
@@ -136,7 +137,8 @@ export function readBlanks(file: Buffer): { blanks: Blank[]; clauses: string[]; 
  * stop its map being confirmed or its form being filled. Nothing is stored and no model is asked.
  */
 export function checkFile(file: Buffer): { blanks: Blank[]; clauses: string[]; problems: string[] } {
-  if (file.subarray(0, 2).toString("latin1") !== "PK") return { blanks: [], clauses: [], problems: ["This is not a Word .docx file."] };
+  const not = notADocx(file);
+  if (not) return { blanks: [], clauses: [], problems: [not] };
   let read;
   try { read = readBlanks(file); } catch (e) { return { blanks: [], clauses: [], problems: [e instanceof Error ? e.message : String(e)] }; }
   const problems: string[] = [];
@@ -148,12 +150,30 @@ export function checkFile(file: Buffer): { blanks: Blank[]; clauses: string[]; p
   return { ...read, problems };
 }
 
+/** Why a file is not a .docx FormFill can read, with what to do about it. Null when it is one. By the file's own bytes, never its name. */
+export function notADocx(file: Buffer): string | null {
+  const head = file.subarray(0, 8);
+  const only = "FormFill reads Word forms only (.docx).";
+  if (head.subarray(0, 4).toString("latin1") === "%PDF") return `That file is a PDF. ${only} PDF forms are planned, not built.`;
+  if (head.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) return `That file is an old-style Word .doc file. ${only} Open it in Word and use Save As, Word Document (.docx).`;
+  if (head.subarray(0, 5).toString("latin1") === "{\\rtf") return `That file is a Rich Text (.rtf) file. ${only} Open it in Word and use Save As, Word Document (.docx).`;
+  if (head.subarray(0, 2).toString("latin1") !== "PK") return `That file is not a Word .docx file. ${only}`;
+  let zip;
+  try { zip = new PizZip(file); } catch { return `That file is damaged or is not a Word .docx file. ${only}`; }
+  if (zip.file("word/document.xml")) return null;
+  if (zip.file("mimetype")?.asText().includes("opendocument")) return `That file is an OpenDocument (.odt) file. ${only} Open it in your editor and save a copy as Word (.docx).`;
+  if (zip.file("xl/workbook.xml")) return `That file is a spreadsheet. ${only}`;
+  if (zip.file("ppt/presentation.xml")) return `That file is a slide deck. ${only}`;
+  return `That file is not a Word .docx file. ${only}`;
+}
+
 /** A new form on file from an uploaded Word file: read, nothing linked, not confirmed. */
 export function newForm(file: Buffer, name: string, fileName = "form.docx"): Form {
-  if (file.subarray(0, 2).toString("latin1") !== "PK") throw new Error("That file is not a Word .docx file. FormFill reads Word forms only (not .doc, not PDF).");
+  const why = notADocx(file);
+  if (why) throw new Error(why);
   const { blanks, clauses, repeats, choices } = readBlanks(file);
   const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "form";
-  return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), ...(choices.length ? { choices } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
+  return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), ...(choices.length ? { choices } : {}), ...(withChangesAccepted(file).had ? { trackedChanges: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
 const LINK_KINDS = ["record", "tick", "image", "today", "fixed", "by_hand", "signing", "ignore"];
@@ -398,6 +418,7 @@ export function fillForm(input: FillInput): Filled {
   // Looked for on the filled page, so a choice inside a clause that was left out is not asked for. Read from the page as filled, so a line shows with its values in.
   const choicesStanding = choicesIn(textOf(filledFile));
   const reminders = (form.choices?.length ? choicesStanding : []).map((c) => `Choose one by hand and strike out the rest, on the line: "${c}".`);
+  if (form.trackedChanges) reminders.unshift("This form had tracked changes. They were accepted for this copy: struck words are gone and added words are in. Check the wording is the one you mean.");
   const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: (input.today ?? new Date()).toISOString(), preview: !form.confirmedAt, rows, clauses: clauseRows, repeats: (expanded?.done ?? []).map((d) => ({ ...d, source: `${input.recordFrom}, field "${d.list}"` })), notes, reminders, stillBlankOnPage });
   return { docx: filledFile, report };
 }

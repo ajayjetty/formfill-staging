@@ -65,6 +65,8 @@ export type Form = {
   repeats?: Array<{ list: string; kind: "row" | "block"; fields: string[] }>;
   /** Lines that offer a choice to strike out ("Mr / Mrs / Ms"). FormFill does not make the choice; every report says it is still to do. */
   choices?: string[];
+  /** The uploaded file carried tracked changes; they are accepted whenever it is read or filled, and every report says so. */
+  trackedChanges?: boolean;
   map: FieldMap;
   rules: ClauseRule[];
   /** Who proposed the map last: "stand-in" or the model id. Null when set by hand. */
