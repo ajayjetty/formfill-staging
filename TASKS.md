@@ -214,10 +214,10 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [ ] **176.** Phone-width pass on every screen, including the page view. *Proof:* screenshots in `docs/proof/`.
 - [ ] **177.** Speed: a 200-page form and a 10,000-row CSV, measured. *Proof:* numbers recorded in `docs/PERFORMANCE.md` from a real run.
 - [ ] **178.** Stream large CSV files instead of reading them whole. *Proof:* test with a large file.
-- [ ] **179.** Memory and time limits on uploads, with a zip-bomb test. *Proof:* tests.
-- [ ] **180.** Fuzz the Word reader with broken files. *Proof:* no crash across the fuzz run.
-- [ ] **181.** Fuzz the PDF reader with broken files. *Proof:* no crash across the fuzz run.
-- [ ] **182.** Property tests: a fill never changes a paragraph that holds no blank. *Proof:* test.
+- [x] **179.** Memory and time limits on uploads, with a zip-bomb test. *Proof:* tests.
+- [x] **180.** Fuzz the Word reader with broken files. *Proof:* no crash across the fuzz run.
+- [x] **181.** Fuzz the PDF reader with broken files. *Proof:* no crash across the fuzz run.
+- [x] **182.** Property tests: a fill never changes a paragraph that holds no blank. *Proof:* test.
 - [ ] **183.** Windows and Linux runs of the full test suite in CI. *Proof:* CI jobs pass.
 - [ ] **184.** Docs: `docs/LANGUAGES.md` and `docs/ACCESSIBILITY.md`. *Proof:* reviewed.
 - [ ] **185.** Blog draft: "Forms are not only in English". *Proof:* file exists.

@@ -23,6 +23,19 @@ jobs:
       # No key and no network are needed. The real PDF test is skipped unless a converter is present.
       - run: npm test
       - run: npm run scan
+  windows:
+    # The same tests on Windows. Allowed to fail without failing the run until it has been seen green once.
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
   pdf:
     # The one job that proves PDF output: LibreOffice is installed, so tests/pdf.test.ts runs for real.
     runs-on: ubuntu-latest

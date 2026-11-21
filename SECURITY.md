@@ -24,6 +24,8 @@ Please do not open a public issue for a security problem. Use GitHub's private "
 
 **Filled forms and reports contain your records.** They are written under `formfill-data/` (ignored by git). Treat that folder like the records themselves.
 
+**A file that swells on unpacking** is refused before it is opened: a form's file may unpack to 200 MB in all, 60 MB for one part, 3,000 parts. The readers of Word files, PDFs and web pages are fuzzed in the test suite (damaged files, odd markup); the fuzzing found and fixed one crash on a numbered character that was out of range.
+
 **No virus scanning** is done on anything.
 
 ## Forms on websites

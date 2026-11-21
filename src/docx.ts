@@ -112,13 +112,15 @@ const splitToken = (para: string, tokens: string[]): boolean => {
 };
 
 type TextPart = { at: number; open: string; innerAt: number; raw: string; units: Array<{ raw: string; ch: string }>; from: number };
+/** A numbered character, or the text as written when the number is not a character at all (a damaged file). */
+const codePoint = (n: number, asWritten: string): string => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : asWritten);
 const ENTITY: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" };
 const unitsOf = (raw: string): Array<{ raw: string; ch: string }> =>
   (raw.match(/&(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);|[\s\S]/g) ?? []).map((u) => {
     if (u.length === 1) return { raw: u, ch: u };
     const n = /^&#x([0-9a-fA-F]+);$/.exec(u)?.[1];
     const d = /^&#(\d+);$/.exec(u)?.[1];
-    return { raw: u, ch: ENTITY[u] ?? (n ? String.fromCodePoint(parseInt(n, 16)) : d ? String.fromCodePoint(Number(d)) : u) };
+    return { raw: u, ch: ENTITY[u] ?? (n ? codePoint(parseInt(n, 16), u) : d ? codePoint(Number(d), u) : u) };
   });
 
 function readParagraph(para: string): { text: string; parts: TextPart[] } {

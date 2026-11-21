@@ -161,6 +161,24 @@ export function checkFile(file: Buffer): { blanks: Blank[]; clauses: string[]; p
   return { ...read, problems };
 }
 
+/** The most a form's file may unpack to. A real form is far below these; a file built to exhaust memory is far above. */
+export const UNPACK_LIMITS = { oneEntry: 60 * 1024 * 1024, all: 200 * 1024 * 1024, entries: 3000 };
+
+/**
+ * Whether a zip claims to unpack to more than a form ever would, read from its own list of contents
+ * before anything is unpacked. Stops a small file that swells to gigabytes from being opened at all.
+ */
+export function zipTooBig(file: Buffer): string | null {
+  let total = 0, entries = 0;
+  for (let at = file.indexOf("PK\u0001\u0002", 0, "latin1"); at >= 0 && at + 46 <= file.length; at = file.indexOf("PK\u0001\u0002", at + 46, "latin1")) {
+    const size = file.readUInt32LE(at + 24);
+    entries++;
+    total += size;
+    if (size > UNPACK_LIMITS.oneEntry || total > UNPACK_LIMITS.all || entries > UNPACK_LIMITS.entries) return "That file unpacks to far more than a form would, so it was not opened. If it is a real form, save a clean copy from Word and try again.";
+  }
+  return null;
+}
+
 /** Why a file is not a .docx FormFill can read, with what to do about it. Null when it is one. By the file's own bytes, never its name. */
 export function notADocx(file: Buffer): string | null {
   const head = file.subarray(0, 8);
@@ -169,6 +187,8 @@ export function notADocx(file: Buffer): string | null {
   if (head.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) return `That file is an old-style Word .doc file. ${only} Open it in Word and use Save As, Word Document (.docx).`;
   if (head.subarray(0, 5).toString("latin1") === "{\\rtf") return `That file is a Rich Text (.rtf) file. ${only} Open it in Word and use Save As, Word Document (.docx).`;
   if (head.subarray(0, 2).toString("latin1") !== "PK") return `That file is not a Word .docx file. ${only}`;
+  const tooBig = zipTooBig(file);
+  if (tooBig) return tooBig;
   let zip;
   try { zip = new PizZip(file); } catch { return `That file is damaged or is not a Word .docx file. ${only}`; }
   if (zip.file("word/document.xml")) return null;

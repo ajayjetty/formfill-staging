@@ -1,0 +1,109 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import PizZip from "pizzip";
+import { checkFile, confirmMap, fillForm, newForm, notADocx, setLinks, zipTooBig } from "../src/form.js";
+import { newPdfForm } from "../src/pdfform.js";
+import { consentForm } from "../src/pdfexamples.js";
+import { readWebPage } from "../src/web.js";
+import { docx, loanAgreement, membershipApplication, p, run, welcomeLetter } from "../examples/make-forms.js";
+
+/** A small repeatable random source, so a failure can be run again exactly. */
+function rng(seed: number) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 32; }; }
+
+test("a file built to swell on unpacking is refused before it is opened", () => {
+  const zip = new PizZip();
+  zip.file("[Content_Types].xml", "<Types/>");
+  zip.file("word/document.xml", Buffer.alloc(70 * 1024 * 1024)); // seventy megabytes of nothing, a few kilobytes zipped
+  const bomb = zip.generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer;
+  assert.ok(bomb.length < 200_000, `the file itself is small (${bomb.length} bytes)`);
+  assert.match(zipTooBig(bomb)!, /unpacks to far more than a form would/);
+  assert.match(notADocx(bomb)!, /was not opened/);
+  assert.throws(() => newForm(bomb, "x"), /was not opened/);
+  assert.equal(zipTooBig(welcomeLetter()), null);
+  const many = new PizZip();
+  for (let i = 0; i < 3100; i++) many.file(`word/x${i}.xml`, "x");
+  assert.match(zipTooBig(many.generate({ type: "nodebuffer" }) as Buffer)!, /was not opened/);
+});
+
+test("fuzz: three hundred damaged Word files are each read or refused in words, never a crash", () => {
+  const random = rng(20261121);
+  const sources = [welcomeLetter(), loanAgreement(), membershipApplication()];
+  let read = 0, refused = 0;
+  for (let i = 0; i < 300; i++) {
+    const bytes = Buffer.from(sources[i % 3]);
+    const hits = 1 + Math.floor(random() * 8);
+    for (let h = 0; h < hits; h++) {
+      const at = Math.floor(random() * bytes.length);
+      const kind = random();
+      if (kind < 0.5) bytes[at] = Math.floor(random() * 256);
+      else if (kind < 0.8) bytes.fill(0, at, Math.min(bytes.length, at + Math.floor(random() * 64)));
+      else bytes.copyWithin(at, Math.floor(random() * bytes.length), Math.min(bytes.length, at + 32));
+    }
+    const cut = random() < 0.15 ? bytes.subarray(0, Math.floor(random() * bytes.length)) : bytes;
+    const result = checkFile(Buffer.from(cut)); // must never throw
+    assert.ok(Array.isArray(result.problems));
+    if (result.problems.length) { refused++; assert.ok(result.problems.every((x) => typeof x === "string" && x.length > 5)); } else read++;
+  }
+  assert.equal(read + refused, 300);
+  assert.ok(refused > 20, `some were refused (${refused})`);
+});
+
+test("fuzz: damaged Word XML inside a sound zip is read or refused, never a crash or a hang", () => {
+  const random = rng(7);
+  const junk = ["<w:p>", "</w:p>", "<w:r>", "</w:t>", "<w:t>", "[[clause:x]]", "[[/clause]]", "[[each:items]]", "{a}", "____", "<w:sdt>", "<w:fldChar w:fldCharType=\"begin\"/>", "&amp;", "&#99999999;", "&#xFFFFFFFF;", "<", ">", "\u0000", "<w:tbl><w:tr><w:tc>", "</w:tc></w:tr></w:tbl>"];
+  const started = Date.now();
+  for (let i = 0; i < 200; i++) {
+    let body = "";
+    for (let n = 0; n < 40; n++) body += random() < 0.5 ? junk[Math.floor(random() * junk.length)] : p(run(`Name: ____ and {field${n}}`));
+    const result = checkFile(docx(body));
+    assert.ok(Array.isArray(result.blanks) && Array.isArray(result.problems));
+  }
+  assert.ok(Date.now() - started < 20_000, "two hundred odd files in well under twenty seconds");
+});
+
+test("fuzz: two hundred damaged PDFs are each read or refused in words, never a crash", { timeout: 120_000 }, async () => {
+  const random = rng(99);
+  const source = await consentForm();
+  let read = 0, refused = 0;
+  for (let i = 0; i < 200; i++) {
+    const bytes = Buffer.from(source);
+    for (let h = 0; h < 1 + Math.floor(random() * 6); h++) bytes[Math.floor(random() * bytes.length)] = Math.floor(random() * 256);
+    const cut = random() < 0.15 ? bytes.subarray(0, Math.floor(random() * bytes.length)) : bytes;
+    try { await newPdfForm(Buffer.from(cut), "x"); read++; }
+    catch (e) { refused++; assert.ok(e instanceof Error && e.message.length > 5, "refused with words"); }
+  }
+  assert.equal(read + refused, 200);
+});
+
+test("fuzz: odd web pages are read without a crash, and nothing in them is ever planned for unless it is a field", () => {
+  const random = rng(3);
+  const bits = ["<form>", "</form>", "<input name=a>", "<input type=password name=p>", "<select name=s><option>x", "</select>", "<label for=a>A", "<textarea name=t>", "<iframe src=//x.example/>", "<script>alert(1)</script>", "<!--", "-->", "<input name='", "\"", "<form action=", "<fieldset><legend>L", "&#99999999;", "<input type=hidden name=h value=1>"];
+  for (let i = 0; i < 300; i++) {
+    let html = "";
+    for (let n = 0; n < 30; n++) html += bits[Math.floor(random() * bits.length)];
+    const page = readWebPage(html, "https://site.example/x");
+    for (const f of page.forms) for (const field of f.fields) if (field.type === "password" || field.type === "hidden") assert.ok(field.never, "a password or hidden field is always marked never");
+  }
+});
+
+test("property: whatever is filled, every paragraph that holds no blank comes back byte for byte", () => {
+  const random = rng(42);
+  const words = ["Signed", "for", "the", "Library", "Terms", "apply", "see", "over", "Fish & Chips", "(see note 2)", "50%", "a_b"];
+  const xmlOf = (b: Buffer) => new PizZip(b).file("word/document.xml")!.asText();
+  for (let round = 0; round < 60; round++) {
+    const paras: Array<{ xml: string; blank: boolean }> = [];
+    for (let n = 0; n < 12; n++) {
+      const text = Array.from({ length: 2 + Math.floor(random() * 5) }, () => words[Math.floor(random() * words.length)]).join(" ");
+      const blank = random() < 0.4;
+      // Paragraphs with no blank are written in two or three runs with mixed formatting, the way Word leaves them.
+      const xml = blank ? p(run(`${text} ${n}: `), run(random() < 0.5 ? "______" : `{field_${n}}`)) : p(run(`${text} `, { bold: random() < 0.5 }), run(`${n}\tend`), run(".", { size: 9 }));
+      paras.push({ xml, blank });
+    }
+    const file = docx(paras.map((x) => x.xml).join(""));
+    let form = newForm(file, "P");
+    form = confirmMap(setLinks(form, Object.fromEntries(form.blanks.map((b, i) => [b.id, i % 3 === 0 ? { fill: "by_hand" } : { fill: "fixed", value: `Value & <${i}>` }]))).form);
+    const out = xmlOf(fillForm({ form, file, record: {}, recordFrom: "x" }).docx);
+    for (const para of paras.filter((x) => !x.blank)) assert.ok(out.includes(para.xml), `round ${round}: an untouched paragraph changed`);
+    assert.equal(form.blanks.length, paras.filter((x) => x.blank).length);
+  }
+});
