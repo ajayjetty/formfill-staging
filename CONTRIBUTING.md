@@ -20,6 +20,8 @@ The tests need no key and no network. Please keep it so: a test that needs a liv
 - **A new record source.** One function that returns a `RecordSet` and says where each record sits.
 - **A fix for something in `KNOWN_ISSUES.md`.** Update that file in the same change.
 
+Somewhere to start: [docs/GOOD-FIRST-ISSUES.md](docs/GOOD-FIRST-ISSUES.md). Every name the library exports: [docs/LIBRARY.md](docs/LIBRARY.md).
+
 ## Rules of the code
 
 - **Blanks are found by how they are printed, never by reading their words.** No word lists that guess what a blank means. Meaning comes from the map a person confirmed.

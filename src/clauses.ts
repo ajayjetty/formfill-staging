@@ -26,6 +26,7 @@ export type ClauseRule = {
 
 export type Facts = Record<string, string | number | boolean | null | undefined>;
 
+/** Which clauses a set of rules puts in for one record, why, and which could not be decided. */
 export type ClauseDecision = {
   include: string[];
   because: Array<{ clauseId: string; rule: string }>;

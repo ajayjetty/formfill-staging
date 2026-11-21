@@ -14,6 +14,7 @@ import { dirname } from "node:path";
 import type { Form } from "./model.js";
 import type { FillReport } from "./report.js";
 
+/** One line of the log: when, who, what, which form, and the fingerprints at that moment. Never a record's values. */
 export type LogEntry = {
   at: string;
   who: string;
@@ -35,6 +36,7 @@ export function mapHashOf(form: Pick<Form, "map" | "rules">): string {
   return createHash("sha256").update(JSON.stringify([sorted, form.rules])).digest("hex").slice(0, 16);
 }
 
+/** The record of what was done, kept in a file that is only ever added to, each line tied to the one before. */
 export class AuditLog {
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private readonly path: string) {}

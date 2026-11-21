@@ -24,6 +24,7 @@ export type RowState =
   /** Inside an optional clause that was taken out. */
   | "left_out";
 
+/** One blank's line in a report: what went in, where it came from, and whether it needs a look. */
 export type ReportRow = {
   blank: string;
   label: string;
@@ -36,11 +37,13 @@ export type ReportRow = {
   problem: boolean;
 };
 
+/** One optional clause's line in a report: in or out, and why. */
 export type ClauseRow = { clause: string; included: boolean; why: string; problem: boolean };
 
 /** A part of the form that repeats for each item of a list: how many were written, and from where. */
 export type RepeatRow = { list: string; kind: "row" | "block"; rows: number | null; problem: boolean; said: string; source: string };
 
+/** The report that comes with every filled form: each blank, its value and its source, problems first. */
 export type FillReport = {
   form: string;
   record: string;

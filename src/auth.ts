@@ -23,14 +23,18 @@ import { promisify } from "node:util";
 const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number, options: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer>;
 const SCRYPT = { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 };
 
+/** The roles an account or a key may hold: editor, confirmer, filler, admin. */
 export const ROLES = ["editor", "confirmer", "filler", "admin"] as const;
+/** One of the roles an account or a key may hold. */
 export type Role = (typeof ROLES)[number];
+/** An account: a name, its roles, and a salted hash of its password. Never the password. */
 export type Account = { name: string; roles: Role[]; salt: string; hash: string; createdAt: string };
 
 const SESSION_MS = 8 * 60 * 60 * 1000;
 const MAX_FAILS = 5;
 const FAIL_WINDOW_MS = 10 * 60 * 1000;
 
+/** The accounts that may sign in to the web screen, their roles, and their sessions. */
 export class Accounts {
   private sessions = new Map<string, { name: string; until: number }>();
   private fails = new Map<string, number[]>();

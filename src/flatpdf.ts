@@ -11,6 +11,7 @@
  */
 import type { Blank } from "./model.js";
 
+/** One piece of a page's text and where it is printed, in PDF points from the bottom left. */
 export type Item = { str: string; x: number; y: number; width: number; size: number };
 
 /**

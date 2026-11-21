@@ -15,6 +15,7 @@ import type { Blank, Form, Link } from "./model.js";
 import { asLink } from "./form.js";
 import { config } from "./config.js";
 
+/** A proposed map: a link for each blank the proposer could place, who proposed it, and notes for the person confirming. */
 export type Proposal = {
   /** Blank id to proposed link. A blank the proposer could not place has no entry. */
   links: Record<string, Link>;

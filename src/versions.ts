@@ -9,6 +9,7 @@
  */
 import type { Blank, Form } from "./model.js";
 
+/** The result of carrying a map to a new version of a form: what was carried, what needs a person, what has gone. */
 export type CarryOver = {
   form: Form;
   /** Labels of blanks whose link was carried. */

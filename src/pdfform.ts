@@ -22,6 +22,7 @@ import { valueOf } from "./values.js";
 
 const lib = () => import("pdf-lib");
 
+/** Whether a file is a PDF, by its own first bytes. */
 export const isPdf = (file: Buffer): boolean => file.subarray(0, 5).toString("latin1") === "%PDF-";
 
 /** A field's name made readable: "applicant.full_name" reads "applicant full name". */
@@ -108,6 +109,7 @@ export async function newPdfForm(file: Buffer, name: string, fileName = "form.pd
 const YES = ["yes", "y", "true", "x", "1", "on"];
 const NO = ["no", "n", "false", "0", "off"];
 
+/** What a PDF fill needs: the form, its file, one record, and where that record came from. */
 export type PdfFillInput = {
   form: Form;
   file: Buffer;
@@ -302,6 +304,7 @@ export async function pdfFieldValues(file: Buffer): Promise<Record<string, strin
   return out;
 }
 
+/** One page of a PDF as the web screen draws it: its size, its words, and every blank's box. */
 export type PageView = {
   page: number; width: number; height: number;
   /** The page's own words, each where it is printed. */

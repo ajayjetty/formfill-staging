@@ -15,6 +15,7 @@ function loadEnvOnce(): void {
   if (existsSync(file)) process.loadEnvFile(file);
 }
 
+/** FormFill's settings: the proposer and its key, where forms are kept, the port, and the webhook. */
 export type Config = {
   /** "standin": no key, no network. "anthropic": your key, one call per proposal. */
   proposer: "standin" | "anthropic";
@@ -27,6 +28,7 @@ export type Config = {
   webhook: { url: string; secret?: string } | null;
 };
 
+/** The settings, read once from the environment and a .env file in the folder FormFill is run from. */
 export function config(): Config {
   loadEnvOnce();
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim() || null;

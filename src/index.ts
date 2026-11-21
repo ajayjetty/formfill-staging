@@ -1,6 +1,6 @@
 /** FormFill as a library. See README.md for a walk-through. */
 export type { Blank, FieldMap, Form, Link, RecordRow, RecordSet } from "./model.js";
-export { readBlanks, checkFile, clauseTexts, zipTooBig, UNPACK_LIMITS, newForm, setLinks, setRules, mapProblems, confirmMap, fillForm, fitValue, fileHashOf, asLink, type FillInput, type Filled } from "./form.js";
+export { readBlanks, checkFile, clauseTexts, zipTooBig, UNPACK_LIMITS, newForm, setLinks, setRules, mapProblems, confirmMap, fillForm, fitValue, asLink, type FillInput, type Filled } from "./form.js";
 export { proposeMap, proposeWith, type Proposer, proposeStandIn, proposeWithAnthropic, proposalRequest, readProposal, type Proposal } from "./propose.js";
 export { fromCsvText, fromCsvFile, fromJsonValue, fromJsonFile, fromApi, fromQuery, fromSqlite, fromSqliteTable, csvWithValues, jsonWithValues, joinRecordSets, fromXlsxFile, fromFhirBundle, pickRecord, parseCsv, type ApiSource } from "./records.js";
 export { decideClauses, evaluateCondition, type ClauseRule, type ClauseCondition, type ClauseDecision } from "./clauses.js";
@@ -27,3 +27,4 @@ export { fillBatch, summaryMarkdown, batchZip, type BatchItem, type BatchSummary
 export { AuditLog, mapHashOf, verifyFilled, type LogEntry } from "./audit.js";
 export { Accounts, ApiKeys, may, ROLES, type Role, type Account } from "./auth.js";
 export { sendForSignature, sendByEmail, saveToFolder, saveWith, mergePdfs, signersOf, NotApproved, type SigningService, type Signer, type SignatureRequest, type SignatureAnswer, type Sent, type Mail } from "./handoff.js";
+export { fileHashOf } from "./hash.js";

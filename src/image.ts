@@ -7,6 +7,7 @@
  */
 import PizZip from "pizzip";
 
+/** A PNG or JPEG picture with its size in pixels. */
 export type Picture = { bytes: Buffer; kind: "png" | "jpeg"; width: number; height: number };
 
 /** Read a picture's kind and size from its own bytes. Null for anything that is not a PNG or a JPEG. */

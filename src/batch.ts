@@ -9,7 +9,9 @@ import type { FillInput } from "./form.js";
 import type { Form, RecordSet } from "./model.js";
 import { reportMarkdown, type FillReport } from "./report.js";
 
+/** One record's filled file and report within a batch. */
 export type BatchItem = { index: number; where: string; name: string; ext: "docx" | "pdf"; file: Buffer; report: FillReport };
+/** The one page a reviewer reads about a batch: how many are ready, how many need a look, and why. */
 export type BatchSummary = {
   form: string; source: string;
   /** Records in the source. */

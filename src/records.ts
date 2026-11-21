@@ -48,6 +48,7 @@ export function fromCsvText(text: string, source = "CSV"): RecordSet {
   return { source, fields: names, records, where: (i) => `row ${i + 2}` };
 }
 
+/** Records from a CSV file. The first row is the field names. */
 export async function fromCsvFile(path: string): Promise<RecordSet> {
   return fromCsvText(await readFile(path, "utf8"), basename(path));
 }
@@ -83,10 +84,12 @@ export function fromJsonValue(value: unknown, source = "JSON", path?: string): R
   return { source, fields: fieldsOf(records), records, where: (i) => `item ${i + 1}` };
 }
 
+/** Records from a JSON file: a list of objects, or a list found at a path inside it. */
 export async function fromJsonFile(path: string, at?: string): Promise<RecordSet> {
   return fromJsonValue(JSON.parse(await readFile(path, "utf8")), basename(path), at);
 }
 
+/** An API call that answers with JSON: the address, your own headers, and where the list of records sits in the answer. */
 export type ApiSource = {
   url: string;
   method?: "GET" | "POST";

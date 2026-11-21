@@ -17,6 +17,7 @@ import { valueOf } from "./values.js";
 import type { Blank, Form, RecordRow } from "./model.js";
 import { buildReport, type FillReport, type ReportRow } from "./report.js";
 
+/** One field of a web form: its label, kind, options, and why it is never filled when it is one of those. */
 export type WebField = {
   /** How the field is found again: its name, else its id, else its place in the form. */
   key: string;
@@ -37,6 +38,7 @@ export type WebField = {
   never?: string;
 };
 
+/** One form on a web page: its fields, and whether it is a sign-in form. */
 export type WebForm = {
   /** Its place among the page's forms, from 1. A multi-step page has one form per step. */
   index: number;
@@ -49,6 +51,7 @@ export type WebForm = {
   signIn: boolean;
 };
 
+/** A web page as read: its forms, whether it has a CAPTCHA, its frames. */
 export type WebPage = {
   url: string;
   forms: WebForm[];
@@ -216,6 +219,7 @@ export type WebAction =
   | { do: "tick"; field: string }
   | { do: "untick"; field: string };
 
+/** What would go into each field of a web form for one record, with the report. It never submits. */
 export type WebPlan = {
   /** What would be typed, chosen or ticked, in the form's own order. */
   actions: WebAction[];

@@ -22,6 +22,7 @@ export class StaleForm extends Error {
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 
+/** Forms on file as plain files in one folder, with the log, the accounts and the keys beside them. */
 export class Store {
   /** The record of what was done with these forms. Only ever added to. */
   readonly log: AuditLog;

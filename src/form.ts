@@ -335,6 +335,7 @@ function withoutClearedMarks(file: Buffer): Buffer {
   return zip.generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer;
 }
 
+/** What a fill needs: the form, its file, one record, and where that record came from. */
 export type FillInput = {
   form: Form;
   /** The same Word file the form was read from. */
@@ -355,6 +356,7 @@ export type FillInput = {
   pictures?: Record<string, Buffer>;
 };
 
+/** A filled Word file with its report. */
 export type Filled = { docx: Buffer; report: FillReport };
 
 const WHY_NOT: Record<string, string> = {

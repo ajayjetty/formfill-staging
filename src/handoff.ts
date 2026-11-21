@@ -13,7 +13,9 @@ import type { Form } from "./model.js";
 /** A person who signs, and the signing places on the form that are theirs. */
 export type Signer = { name: string; email?: string; places: string[] };
 
+/** A filled file with the people who are to sign it. */
 export type SignatureRequest = { file: Buffer; fileName: string; signers: Signer[]; note?: string };
+/** A signing service's answer: an id, how it stands, and a link when it gives one. */
 export type SignatureAnswer = { id: string; status: string; url?: string };
 
 /** A signing service, as FormFill needs it: one call to send, one to ask how it stands. You write these two against your service's own API. */
@@ -50,6 +52,7 @@ export function signersOf(form: Form, emails: Record<string, string> = {}): { si
   return { signers, unnamed };
 }
 
+/** What a hand-off did: how, where to, who approved it, and when. */
 export type Sent = { how: string; where: string; approvedBy: string; at: string };
 
 /** Send a filled form for signature. Refused without an approver, without a signer, or while a signing place has no signer named. */
@@ -62,6 +65,7 @@ export async function sendForSignature(service: SigningService, input: { form: F
   return { how: `sent for signature with ${service.name}`, where: answer.url ?? answer.id, approvedBy: by, at: new Date().toISOString(), answer };
 }
 
+/** An email as FormFill hands it to your own mail function: who to, the subject, the words, the files. */
 export type Mail = { to: string[]; subject: string; text: string; attachments: Array<{ name: string; bytes: Buffer }> };
 
 /** Email a filled form through your own mail function. Refused without an approver or a recipient. FormFill has no mail system of its own. */

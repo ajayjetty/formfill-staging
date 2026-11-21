@@ -18,6 +18,7 @@ export type InPagePlan = {
   actions: Array<{ do: "type"; field: string; value: string } | { do: "choose"; field: string; value: string; shown: string } | { do: "tick"; field: string } | { do: "untick"; field: string }>;
 };
 
+/** What typing a plan into a page did: what was typed, what was left alone and why, and what the page says is not valid. */
 export type InPageResult = {
   done: Array<{ field: string; did: string }>;
   skipped: Array<{ field: string; why: string }>;

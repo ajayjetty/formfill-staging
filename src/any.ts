@@ -14,6 +14,7 @@ export async function readForm(file: Buffer, name: string, fileName?: string, op
   return isPdf(file) ? newPdfForm(file, name, fileName ?? "form.pdf", opts) : newForm(file, name, fileName ?? "form.docx");
 }
 
+/** A filled form of either kind (Word or PDF) with its report. */
 export type AnyFilled = { file: Buffer; ext: "docx" | "pdf"; report: FillReport };
 
 /** Fill a form of either kind from one record. `flatten` applies to PDFs only. */

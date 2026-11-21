@@ -24,6 +24,14 @@ jobs:
       # No key and no network are needed. The real PDF test is skipped unless a converter is present.
       - run: npm test
       - run: npm run scan
+      # A list of everything the published package would depend on, kept with each run.
+      - run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
+        if: matrix.node == 22
+      - uses: actions/upload-artifact@v4
+        if: matrix.node == 22
+        with:
+          name: sbom
+          path: sbom.cdx.json
   windows:
     # The same tests on Windows (first green in run 44945147440).
     runs-on: windows-latest

@@ -32,6 +32,7 @@ export function sofficePath(): string | null {
   return null;
 }
 
+/** Which PDF converter a conversion would use right now, or null when none is set up. */
 export function docxPdfEngine(): "gotenberg" | "soffice" | null {
   if (process.env.GOTENBERG_URL?.trim()) return "gotenberg";
   if (sofficePath()) return "soffice";
@@ -99,6 +100,7 @@ async function viaSoffice(bytes: Buffer, fileName: string): Promise<Buffer | nul
   });
 }
 
+/** A PDF of a Word file, made by LibreOffice or a Gotenberg service. Null when neither is set up or the conversion failed. */
 export async function docxToPdf(bytes: Buffer, fileName = "document.docx"): Promise<Buffer | null> {
   if (!bytes?.length) return null;
   if (process.env.GOTENBERG_URL?.trim()) return viaGotenberg(bytes, fileName);

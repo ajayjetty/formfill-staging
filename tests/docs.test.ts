@@ -50,3 +50,13 @@ for (const f of corpus.forms) {
     assert.equal(report.rows.filter((r) => r.state === "filled").length, f.blanks);
   });
 }
+
+test("the library reference lists every exported name, each with a sentence, and matches the code", async () => {
+  const lib = await import("../src/index.js");
+  const page = readFileSync("docs/LIBRARY.md", "utf8");
+  assert.doesNotMatch(page, /\(no comment yet\)/, "every exported name has a comment");
+  for (const name of Object.keys(lib)) if (name !== "docx") assert.ok(page.includes(`\`${name}\``), `${name} is exported and must be on the page (run npm run docs:library)`);
+  const listed = Array.from(page.matchAll(/^\| `([^`]+)` \| (function|class|value) \|/gm), (m) => m[1]);
+  for (const name of listed) assert.ok(name in lib, `${name} is on the page and must be exported`);
+  assert.ok(listed.length > 60);
+});
