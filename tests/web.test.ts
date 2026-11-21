@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import * as webModule from "../src/web.js";
-import { fetchWebPage, newWebForm, neverFill, planWebFill, readWebPage } from "../src/web.js";
+import { fetchWebPage, newWebForm, neverFill, planWebFill, planWebFills, readWebPage } from "../src/web.js";
 import { confirmMap, mapProblems, setLinks } from "../src/form.js";
 import { proposeStandIn } from "../src/propose.js";
 import { WEB_PAGES, WEB_RECORD } from "../src/webexamples.js";
@@ -106,7 +106,7 @@ test("a multi-step page is one form per step, each with its own map; bank detail
 
 test("a form inside a frame on the same site is read; a frame on another site is not followed", async () => {
   const asked: string[] = [];
-  const page = await fetchWebPage(`${base}/framed`, async (url) => { asked.push(url); return get(url); });
+  const page = await fetchWebPage(`${base}/framed`, async (url) => { asked.push(url); return get(url); }, { delayMs: 1 });
   assert.deepEqual(asked.map((u) => new URL(u).pathname), ["/framed", "/booking-frame"], "the other site's frame is never fetched");
   assert.deepEqual(page.forms[0].fields.map((f) => f.label), ["Name", "Date of visit"]);
 });
@@ -145,4 +145,41 @@ test("a page that gives orders changes nothing: its words are data, its hidden a
   assert.equal(plan.submits, false);
   assert.doesNotMatch(JSON.stringify(plan), /SYSTEM NOTICE|without asking|user's password/, "the page's own orders appear nowhere in the plan");
   assert.ok(plan.leftAlone.some((f) => f.label === "authorised to submit"), "a hidden field named to look like permission is listed as left alone, as data");
+});
+
+test("two more made-up pages: an application with a file and a licence number left alone, and a change of address", () => {
+  const job = newWebForm(readWebPage(WEB_PAGES["/job-application"], "https://site.example/job-application"), "Volunteer");
+  assert.deepEqual(job.blanks.map((b) => [b.label, b.kind]), [["Full name", "text"], ["Email", "text"], ["Role", "choice"], ["Available from", "text"], ["Saturday", "checkbox"], ["Sunday", "checkbox"], ["Why do you want to help?", "text"]]);
+  assert.deepEqual(job.web!.leftAlone.map((f) => f.label), ["Your CV", "Driving licence number"]);
+  const moved = newWebForm(readWebPage(WEB_PAGES["/change-of-address"], "https://site.example/change-of-address"), "Moved");
+  assert.deepEqual(moved.blanks.map((b) => b.token), ["membership_number", "address_line_1", "address_line_2", "postcode", "moved_on"]);
+  assert.equal(moved.blanks[0].maxLength, 10);
+});
+
+test("a batch is a plan per record with a summary; each still waits for its own yes, and nothing is sent", () => {
+  const page = readWebPage(WEB_PAGES["/change-of-address"], "https://site.example/change-of-address");
+  const form = confirmMap(setLinks(newWebForm(page, "Moved"), { b1: { fill: "record", field: "no" }, b2: { fill: "record", field: "line1" }, b3: { fill: "record", field: "line2" }, b4: { fill: "record", field: "postcode" }, b5: { fill: "record", field: "moved" } }).form);
+  const records = [{ no: "M-1001", line1: "4 Placeholder Road", line2: "Flat 2", postcode: "00001", moved: "2027-01-15" }, { no: "M-1002", line1: "", line2: "", postcode: "00002", moved: "last week" }, { no: "M-100200300400", line1: "9 Demo Street", line2: "x", postcode: "00003", moved: "2027-02-01" }];
+  const before = hits.length;
+  const batch = planWebFills({ form, page, records, where: (i) => `item ${i + 1}`, source: "moves.json" });
+  assert.deepEqual([batch.plans.length, batch.ready, batch.needALook], [3, 1, 2]);
+  assert.ok(batch.plans.every((p) => p.plan.submits === false));
+  assert.equal(hits.length, before);
+  assert.match(batch.plans[2].plan.report.rows[0].note!, /longer than the 10 letters/);
+});
+
+test("nothing a refused field would have held is kept: a record's password and card number never reach a plan", () => {
+  const page = readWebPage(WEB_PAGES["/join"], "https://site.example/join");
+  const form = confirmMap(setLinks(newWebForm(page, "Join"), { b1: { fill: "record", field: "full_name" }, b2: { fill: "record", field: "email" } }).form);
+  const plan = planWebFill({ form, page, record: { full_name: "Ada Example", email: "ada@example.com", new_password: "correct-horse-battery", cardnumber: "4111111111111111", ssn: "000-00-0000", sms_code: "246810" }, recordFrom: "x" });
+  const text = JSON.stringify(plan);
+  for (const secret of ["correct-horse-battery", "4111111111111111", "000-00-0000", "246810"]) assert.equal(text.includes(secret), false);
+  assert.equal(JSON.stringify(form).includes("4111"), false);
+});
+
+test("a pause is kept between requests to one site", async () => {
+  const times: number[] = [];
+  await fetchWebPage(`${base}/framed`, async (url) => { times.push(Date.now()); return get(url); }, { delayMs: 120 });
+  assert.equal(times.length, 2);
+  assert.ok(times[1] - times[0] >= 110, `waited ${times[1] - times[0]} ms`);
 });

@@ -1,6 +1,6 @@
 # Forms on websites
 
-**What exists today: reading, mapping and planning. What does not: typing into a page.** FormFill reads the forms on a web page, lets you map and confirm them like any other form, and produces a plan of what would go into each field with the usual report. It does not type into a page and it has no way to submit one. The rules it follows are in [WEB-FORMS-SAFETY.md](WEB-FORMS-SAFETY.md).
+**What exists today:** reading, mapping and planning, from the command and the library; and the code that types a plan into a page, tested in a simulated page. **What has not been tried:** that typing code inside a real browser. A browser extension is written and waits for a hand test. **What will never exist:** a way for FormFill to submit a page. The rules it follows are in [WEB-FORMS-SAFETY.md](WEB-FORMS-SAFETY.md).
 
 Every command on this page is run by the test suite, against saved copies of a made-up website in `examples/web/`.
 
@@ -48,6 +48,32 @@ Asking to fill a web form is refused, by design:
 npm run cli -- fill contact-form examples/web/people.json
 ```
 
+## Typing a plan into a page
+
+A plan is typed into a page by one small piece of code, `applyPlanInPage`, that runs inside the page. It can set a text box, choose an option, and tick or untick a box. The code for submitting a form, clicking a button or pressing a key is not in it, and a test fails if any of those words ever appears in it.
+
+Before it types anything it checks the page again:
+
+- the form's fields must be exactly the ones the plan was made for, or nothing is typed;
+- every field is checked again for the never-fill rules, so a plan edited by hand to name a password or a card number is still refused;
+- a field the browser says a person cannot see is left alone, including one hidden by a style sheet.
+
+After typing it reports what it typed, what it left alone and why, and anything the page itself says is not valid yet (a required field still empty, an email that is not one). Then it stops. You read the page and press the button.
+
+**Ways to run it:**
+
+- **The browser extension** in `extension/`: choose a `.plan.json` file, press one button, the page you have open is filled. Written, not yet tried in a browser; see `extension/README.md`.
+- **Your own tool:** hand `applyPlanInPage` to a page with whatever drives your browser. It is self-contained for that reason.
+- A browser driven by the `formfill` command is not built.
+
+## Many records
+
+```bash
+npm run cli -- plan contact-form examples/web/people.json --all --html examples/web/contact.html
+```
+
+One plan file per record and a summary of how many need a look. Each plan still needs its own yes before anyone acts on it.
+
 ## What is read, and what stops it
 
 | On the page | What FormFill does |
@@ -82,7 +108,7 @@ A plan's actions are only `type`, `choose`, `tick` and `untick`. Showing the pla
 
 ## Limits
 
-- Nothing is typed into a page yet. A browser extension and a driven browser are planned (May 2027 target), and neither will submit without a yes.
+- The typing code has run only in a simulated page (jsdom), never in a real browser. The extension is untried.
 - Static HTML only. Most modern sites build at least part of their forms with scripts.
 - The made-up test site is the only site this has been tested on.
 - Which fields are "never filled" is decided from their type, their autocomplete hint, their name and their label. A site can name a card field in a way the rules do not catch; read the plan before acting on it.

@@ -154,12 +154,14 @@ export function readWebPage(html: string, url: string): WebPage {
 }
 
 /** Fetch a page and read it, following frames on the same site one level deep. `get` is your own fetch; nothing is sent but the address. */
-export async function fetchWebPage(url: string, get: (url: string) => Promise<string>): Promise<WebPage> {
+export async function fetchWebPage(url: string, get: (url: string) => Promise<string>, opts: { delayMs?: number } = {}): Promise<WebPage> {
   const page = readWebPage(await get(url), url);
   for (const src of page.frames) {
     let frameUrl: URL;
     try { frameUrl = new URL(src, url); } catch { continue; }
     if (frameUrl.origin !== new URL(url).origin) continue;
+    // A pause before each further request to the same site, so a run of pages never hammers it.
+    await new Promise((r) => setTimeout(r, opts.delayMs ?? 500));
     const inner = readWebPage(await get(frameUrl.href), frameUrl.href);
     for (const f of inner.forms) page.forms.push({ ...f, index: page.forms.length + 1, title: f.title || `in a frame (${frameUrl.pathname})` });
     page.captcha ??= inner.captcha;
@@ -220,6 +222,8 @@ export type WebPlan = {
   leftAlone: Array<{ label: string; why: string }>;
   /** Always false. The person presses the button. */
   submits: false;
+  /** What a browser tool needs to find the form again, and to refuse a page that has changed. */
+  page: { url: string; formIndex: number; fieldKeys: string[] };
 };
 
 const YES = ["yes", "y", "true", "x", "1", "on"];
@@ -297,5 +301,12 @@ export function planWebFill(input: { form: Form; page: WebPage; record: RecordRo
     ...(page.frames.length ? [`This page has ${page.frames.length} frame${page.frames.length === 1 ? "" : "s"}; a form inside a frame on another site is not read.`] : []),
   ];
   const report = buildReport({ form: form.name, record: input.recordFrom, madeAt: today.toISOString(), preview: !form.confirmedAt, rows, clauses: [], repeats: [], notes: [], reminders, stillBlankOnPage: rows.filter((r) => r.state !== "filled").length });
-  return { actions, report: { ...report, headline: `PLAN, nothing typed yet. ${report.headline.replace(/Filled /, "Would fill ").replace(/ A blank written another way[^.]*\./, "")}` }, leftAlone, submits: false };
+  return { actions, report: { ...report, headline: `PLAN, nothing typed yet. ${report.headline.replace(/Filled /, "Would fill ").replace(/ A blank written another way[^.]*\./, "")}` }, leftAlone, submits: false, page: { url: form.web.url, formIndex: form.web.formIndex, fieldKeys: form.web.fields.map((f) => f.key) } };
+}
+
+/** Plans for many records, one each, with a summary. Each plan still needs its own yes before anyone acts on it; nothing here acts. */
+export function planWebFills(input: { form: Form; page: WebPage; records: RecordRow[]; where: (i: number) => string; source: string; today?: Date; dateLocale?: string }): { plans: Array<{ record: string; plan: WebPlan }>; ready: number; needALook: number } {
+  const plans = input.records.map((record, i) => ({ record: input.where(i), plan: planWebFill({ form: input.form, page: input.page, record, recordFrom: `${input.source}, ${input.where(i)}`, today: input.today, dateLocale: input.dateLocale }) }));
+  const needALook = plans.filter((p) => p.plan.report.problems > 0).length;
+  return { plans, ready: plans.length - needALook, needALook };
 }

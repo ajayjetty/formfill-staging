@@ -59,8 +59,8 @@ test("docs/FLAT-PDFS.md: a flat form is filled, then next year's version is swap
 
 test("docs/WEB-FORMS.md: a page is read, mapped, confirmed and planned; asking to fill it is refused", { timeout: 120_000 }, () => {
   const r = runPage("docs/WEB-FORMS.md", ["fill contact-form"]);
-  assert.equal(r.ran, 8);
+  assert.equal(r.ran, 9);
   assert.ok(r.files.some((f) => f.endsWith(".plan.json")));
   assert.equal(r.files.filter((f) => /\.(docx|pdf)$/.test(f)).length, 0, "no filled file exists for a web form");
-  assert.match(r.lastOut, /does not type into pages or submit them/);
+  assert.match(r.lastOut, /each plan needs its own yes/);
 });

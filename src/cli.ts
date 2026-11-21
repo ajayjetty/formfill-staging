@@ -6,7 +6,7 @@ import { config } from "./config.js";
 import { checkFile, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
 import { isPdf, readPdfBlanks } from "./pdfform.js";
-import { fetchWebPage, newWebForm, planWebFill, readWebPage, type WebPage } from "./web.js";
+import { fetchWebPage, newWebForm, planWebFill, planWebFills, readWebPage, type WebPage } from "./web.js";
 import type { ClauseCondition } from "./clauses.js";
 import type { Form, Link, RecordSet } from "./model.js";
 import { docxPdfEngine, docxToPdf } from "./pdf.js";
@@ -38,7 +38,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 Fill the form. No model is called
   formfill page <address | file.html> [--url address] [--form N] [--add --name "Name"]
                                                 Read the forms on a web page: what can be filled and what never is
-  formfill plan <form> <records> [--row N] [--html file.html]
+  formfill plan <form> <records> [--row N | --all] [--html file.html]
                                                 For a web form: what WOULD go into each field. Nothing is typed or sent
   formfill web [--port N]                       Open the small web screen on this machine
 
@@ -195,6 +195,18 @@ async function main(): Promise<void> {
     if (form.kind !== "web" || !form.web) throw new Error(`"${form.name}" is not a web form. Use: formfill fill`);
     const set = await loadRecords(a._[1], a.flags);
     const page = await readPage(str(a.flags.html), form.web.url);
+    if (a.flags.all) {
+      const batch = planWebFills({ form, page, records: set.records, where: set.where, source: set.source, dateLocale: str(a.flags["date-locale"]) });
+      const dir = resolve(str(a.flags.out) ?? join(c.dataDir, "forms", form.id, "out"));
+      await mkdir(dir, { recursive: true });
+      for (const p of batch.plans) {
+        await writeFile(join(dir, `${form.id}-${p.record.replace(/[^\w]+/g, "-")}.plan.json`), `${JSON.stringify(p.plan, null, 2)}\n`);
+        console.log(`${p.record}: ${p.plan.report.headline}`);
+      }
+      console.log(`${batch.ready} of ${batch.plans.length} plans have nothing to check; ${batch.needALook} need a look. Nothing was typed or sent, and each plan needs its own yes before anyone acts on it.\n  ${dir}`);
+      if (batch.needALook) process.exitCode = 2;
+      return;
+    }
     const where = str(a.flags.where);
     const i = where ? pickRecord(set, { field: where.split("=")[0], equals: where.split("=").slice(1).join("=") }).index : pickRecord(set, (Number(str(a.flags.row)) || 1) - 1).index;
     const plan = planWebFill({ form, page, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview, dateLocale: str(a.flags["date-locale"]) });

@@ -2,7 +2,7 @@
 
 Filling a form on a website is different from filling a file. A file sits still. A page can change under you, ask for things it should not have, and send what was typed the moment a button is pressed. These rules are written before the code, and the code is tested against each one.
 
-**Status: reading and mapping are being built (April 2027 target). Filling a live page is not built.** Nothing in FormFill touches a web page today.
+**Status (2026-11-21):** reading, mapping and planning are built and tested. The code that types a plan into a page is built and tested in a simulated page; it has not been run in a real browser. There is no code anywhere in FormFill that submits a page.
 
 ## The rules
 
@@ -32,7 +32,7 @@ Filling a form on a website is different from filling a file. A file sits still.
 
 ## How each rule is checked
 
-Every refusal is decided from the field's own markup (its type, its autocomplete hint, its name and label), never from a model's opinion, and each has a test on a made-up page. See `tests/web.test.ts`. A field that is refused is shown in the report with the reason, so nothing is silently skipped.
+Every refusal is decided from the field's own markup (its type, its autocomplete hint, its name and label), never from a model's opinion, and each has a test on a made-up page. See `tests/web.test.ts` and `tests/inpage.test.ts`. The typing code checks every rule again at the moment of typing, and one test reads its source to make sure the words for submitting, clicking and pressing keys are not in it. A field that is refused is shown in the report with the reason, so nothing is silently skipped.
 
 ## What this means for a builder
 

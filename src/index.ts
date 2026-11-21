@@ -20,4 +20,5 @@ export { carryOver, type CarryOver } from "./versions.js";
 export { readFlatBlanks, pageText } from "./flatpdf.js";
 export { pdfPages, addFlatBlank, moveFlatBlank, removeFlatBlank, type PageView } from "./pdfform.js";
 export type { Ocr, Item as PageWord } from "./flatpdf.js";
-export { readWebPage, fetchWebPage, newWebForm, planWebFill, neverFill, webSignature, type WebPage, type WebForm, type WebField, type WebPlan, type WebAction } from "./web.js";
+export { readWebPage, fetchWebPage, newWebForm, planWebFill, planWebFills, neverFill, webSignature, type WebPage, type WebForm, type WebField, type WebPlan, type WebAction } from "./web.js";
+export { applyPlanInPage, collectInPage, type InPagePlan, type InPageResult } from "./inpage.js";

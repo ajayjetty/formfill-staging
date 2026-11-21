@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tell us you have moved</title><style>.sr-only{position:absolute;left:-9999px}</style></head><body><h1>Tell us you have moved</h1>
+    <form action="/moved" method="post">
+      <label for="mn">Membership number</label><input id="mn" name="membership_number" required maxlength="10">
+      <label for="l1">New address, line 1</label><input id="l1" name="address_line_1" autocomplete="address-line1" required>
+      <label for="l2">New address, line 2</label><input id="l2" name="address_line_2" autocomplete="address-line2">
+      <label for="pc">Postcode</label><input id="pc" name="postcode" autocomplete="postal-code" required>
+      <label for="md">Date you moved</label><input id="md" type="date" name="moved_on">
+      <button>Save</button>
+    </form></body></html>

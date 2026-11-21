@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "FormFill: fill this page from a plan",
+  "version": "0.1.0",
+  "description": "Types a plan made by FormFill into the page you have open. It never submits: you read the page and press the button.",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_title": "FormFill", "default_popup": "popup.html" }
+}

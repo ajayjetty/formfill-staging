@@ -43,6 +43,32 @@ export const WEB_PAGES: Record<string, string> = {
       <button>Submit registration</button>
     </form>`),
 
+  "/job-application": page("Apply to volunteer", `
+    <form action="/apply" method="post">
+      <label for="an">Full name</label><input id="an" name="full_name" required>
+      <label for="ae">Email</label><input id="ae" type="email" name="email" required>
+      <label for="role">Role</label><select id="role" name="role" required><option value="">Choose</option><option value="desk">Front desk</option><option value="repair">Repairs</option><option value="driver">Driver</option></select>
+      <label for="from">Available from</label><input id="from" type="date" name="available_from">
+      <fieldset><legend>Days you can help</legend>
+        <label><input type="checkbox" name="day_sat" value="1"> Saturday</label>
+        <label><input type="checkbox" name="day_sun" value="1"> Sunday</label>
+      </fieldset>
+      <label for="why">Why do you want to help?</label><textarea id="why" name="why" maxlength="800"></textarea>
+      <label for="cv">Your CV</label><input id="cv" type="file" name="cv">
+      <label for="dl">Driving licence number</label><input id="dl" name="driving_licence">
+      <button>Apply</button>
+    </form>`),
+
+  "/change-of-address": page("Tell us you have moved", `
+    <form action="/moved" method="post">
+      <label for="mn">Membership number</label><input id="mn" name="membership_number" required maxlength="10">
+      <label for="l1">New address, line 1</label><input id="l1" name="address_line_1" autocomplete="address-line1" required>
+      <label for="l2">New address, line 2</label><input id="l2" name="address_line_2" autocomplete="address-line2">
+      <label for="pc">Postcode</label><input id="pc" name="postcode" autocomplete="postal-code" required>
+      <label for="md">Date you moved</label><input id="md" type="date" name="moved_on">
+      <button>Save</button>
+    </form>`),
+
   "/sign-in": page("Sign in", `<form action="/session" method="post"><label for="e">Email</label><input id="e" type="email" name="email"><label for="p">Password</label><input id="p" type="password" name="password"><label><input type="checkbox" name="remember"> Remember me</label><button>Sign in</button></form>`),
 
   "/join": page("Join online", `

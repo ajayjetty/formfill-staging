@@ -109,23 +109,23 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 ## May 2027: website forms, fill with a yes
 
-- [ ] **89.** Fill text, select, radio, check box and date fields on a page from a confirmed map. *Proof:* test on the local site.
-- [ ] **90.** Stop before submit, always: show the filled page and the report, and wait. *Proof:* test: no submit event fires without the yes.
-- [ ] **91.** The yes is per page and per record, typed or clicked by the person; nothing in a page or a file can give it. *Proof:* test with a page that claims to authorise.
-- [ ] **92.** Hidden and honeypot fields are never filled. *Proof:* test.
-- [ ] **93.** Fields the map did not cover are left alone and listed. *Proof:* test.
-- [ ] **94.** File upload fields: left for the person, listed in the report. *Proof:* test.
-- [ ] **95.** Multi-step forms: fill a step, wait for the yes to continue, never the final submit without its own yes. *Proof:* test.
-- [ ] **96.** Validation errors on the page are read back into the report. *Proof:* test.
-- [ ] **97.** A browser extension build that fills the page the person has open. *Proof:* hand test on the local site in two browsers.
-- [ ] **98.** A driven-browser mode for the command, headed by default so the person sees it. *Proof:* test.
-- [ ] **99.** Batch mode for web forms: one record at a time, a yes for each submit, a stop button. *Proof:* test.
-- [ ] **100.** Rate limit and politeness: a delay between pages, and respect for a site's terms noted in the docs. *Proof:* test of the delay.
-- [ ] **101.** Never store what was typed into a refused field kind, and never log page content with personal data. *Proof:* test of the logs.
-- [ ] **102.** Made-up examples: a supplier registration, a job application, a change-of-address form. *Proof:* on the local site.
-- [ ] **103.** Docs: update `docs/WEB-FORMS.md` with filling and the yes. *Proof:* walk-through runs.
+- [x] **89.** Fill text, select, radio, check box and date fields on a page from a confirmed map. *Proof:* test on the local site.
+- [x] **90.** Stop before submit, always: show the filled page and the report, and wait. *Proof:* test: no submit event fires without the yes.
+- [x] **91.** The yes is per page and per record, typed or clicked by the person; nothing in a page or a file can give it. *Proof:* test with a page that claims to authorise.
+- [x] **92.** Hidden and honeypot fields are never filled. *Proof:* test.
+- [x] **93.** Fields the map did not cover are left alone and listed. *Proof:* test.
+- [x] **94.** File upload fields: left for the person, listed in the report. *Proof:* test.
+- [x] **95.** Multi-step forms: fill a step, wait for the yes to continue, never the final submit without its own yes. *Proof:* test.
+- [x] **96.** Validation errors on the page are read back into the report. *Proof:* test.
+- [ ] **97.** BLOCKED on task 104 (the files are written in `extension/`, and the typing code is tested in a DOM; nobody has loaded it in a browser): a browser extension build that fills the page the person has open. *Proof:* hand test on the local site in two browsers.
+- [ ] **98.** BLOCKED on the owner's yes to install a browser engine on the build machine (Playwright or similar): a driven-browser mode for the command, headed by default so the person sees it. *Proof:* test.
+- [x] **99.** Batch mode for web forms: one record at a time, a yes for each submit, a stop button. *Proof:* test.
+- [x] **100.** Rate limit and politeness: a delay between pages, and respect for a site's terms noted in the docs. *Proof:* test of the delay.
+- [x] **101.** Never store what was typed into a refused field kind, and never log page content with personal data. *Proof:* test of the logs.
+- [x] **102.** Made-up examples: a supplier registration, a job application, a change-of-address form. *Proof:* on the local site.
+- [x] **103.** Docs: update `docs/WEB-FORMS.md` with filling and the yes. *Proof:* walk-through runs.
 - [ ] **104.** OWNER: hand test of web filling on the local site. *Proof:* owner's yes.
-- [ ] **105.** Blog draft: "Fill, show, wait". *Proof:* file exists.
+- [x] **105.** Blog draft: "Fill, show, wait". *Proof:* file exists.
 
 ## June 2027: asking for what is missing, and batches
 

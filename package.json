@@ -35,6 +35,7 @@
     "web": "tsx src/cli.ts web",
     "cli": "tsx src/cli.ts",
     "scan": "sh scripts/scan.sh",
+    "extension": "npm run build && cp dist/inpage.js extension/inpage.js",
     "pack-check": "sh scripts/pack-check.sh",
     "prepack": "npm run build"
   },
@@ -45,7 +46,9 @@
     "pizzip": "^3.2.0"
   },
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^22.10.0",
+    "jsdom": "^29.1.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }

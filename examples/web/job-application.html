@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Apply to volunteer</title><style>.sr-only{position:absolute;left:-9999px}</style></head><body><h1>Apply to volunteer</h1>
+    <form action="/apply" method="post">
+      <label for="an">Full name</label><input id="an" name="full_name" required>
+      <label for="ae">Email</label><input id="ae" type="email" name="email" required>
+      <label for="role">Role</label><select id="role" name="role" required><option value="">Choose</option><option value="desk">Front desk</option><option value="repair">Repairs</option><option value="driver">Driver</option></select>
+      <label for="from">Available from</label><input id="from" type="date" name="available_from">
+      <fieldset><legend>Days you can help</legend>
+        <label><input type="checkbox" name="day_sat" value="1"> Saturday</label>
+        <label><input type="checkbox" name="day_sun" value="1"> Sunday</label>
+      </fieldset>
+      <label for="why">Why do you want to help?</label><textarea id="why" name="why" maxlength="800"></textarea>
+      <label for="cv">Your CV</label><input id="cv" type="file" name="cv">
+      <label for="dl">Driving licence number</label><input id="dl" name="driving_licence">
+      <button>Apply</button>
+    </form></body></html>

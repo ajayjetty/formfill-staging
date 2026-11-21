@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FormFill</title>
+<style>
+  body { font: 14px/1.45 system-ui, sans-serif; width: 340px; margin: 0; padding: 14px; color: #1d1d1b; }
+  h1 { font-size: 16px; margin: 0 0 6px; }
+  p { margin: 6px 0; } .small { font-size: 12px; color: #6b6a64; }
+  button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #c9c7bf; background: #fff; cursor: pointer; width: 100%; margin-top: 8px; min-height: 40px; }
+  button.go { background: #1f5f4a; border-color: #1f5f4a; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  ul { margin: 6px 0; padding-left: 18px; } .warn { color: #9a4a10; }
+</style>
+</head>
+<body>
+  <h1>FormFill</h1>
+  <p>Types a plan into the page you have open. <strong>It never submits.</strong> You read the page and press the button yourself.</p>
+  <button id="pick">Choose a plan file (.plan.json)</button>
+  <input type="file" id="file" accept=".json" hidden>
+  <p id="said" class="small">No plan chosen.</p>
+  <button id="fill" class="go" disabled>Type the plan into this page</button>
+  <div id="out"></div>
+  <p class="small">Passwords, one-time codes, card and bank details, identity numbers, hidden fields and file boxes are never filled, whatever a plan says.</p>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

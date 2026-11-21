@@ -7,3 +7,4 @@ examples/out/
 *.log
 scratch/
 .claude/
+extension/inpage.js
