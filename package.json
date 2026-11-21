@@ -30,6 +30,7 @@
     "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "examples": "tsx examples/make-forms.ts",
     "examples:pdf": "tsx examples/make-pdf-forms.ts",
+    "examples:web": "tsx examples/make-web-pages.ts",
     "demo": "tsx examples/demo.ts",
     "web": "tsx src/cli.ts web",
     "cli": "tsx src/cli.ts",

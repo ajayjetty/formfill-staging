@@ -50,6 +50,8 @@ What this means for FormFill: both need the author to insert the tool's own fiel
 | Chrome enhanced autofill | Fills forms from saved data; since October 2026 it can also suggest values drawn from Gmail ("Suggested by Gemini"), US rollout, with a setting to turn it off and admin policies | Proprietary | [Google blog](https://blog.google/products-and-platforms/products/chrome/enhanced-autofill-gmail/), [admin help](https://support.google.com/chrome/a/answer/16278400), [9to5Google](https://9to5google.com/2026/10/28/chrome-autofill-gemini) |
 | Password managers (1Password and others) | Autofill of logins, identities and cards | **Unknown**: the search returned nothing usable | none |
 
+**Licences read first-hand on 2026-11-21, from each repository's own licence record on GitHub:** browser-use MIT; Stagehand (`browserbase/stagehand`) MIT; Skyvern AGPL-3.0; Documenso AGPL-3.0; DocuSeal AGPL-3.0; pdf-lib MIT (last push 2024); pdfcpu Apache-2.0; pypdf's licence file is not one GitHub recognises (listed elsewhere as BSD 3-Clause). Their documentation was not read in depth. FormFill reuses no code from any of them: see `docs/DECISIONS.md` for why its website layer follows a confirmed map and does not decide on the page.
+
 **The shape of it:** the open-source agents are general "do this task in a browser" tools. Their published benchmark scores are not comparable with each other (different task counts, vendor-published), so none is quoted here; see [this note on the denominators](https://www.digitalapplied.com/blog/open-source-browser-computer-use-agents-2026). Browser autofill fills from a person's own profile, one person at a time. Nothing found fills a website form **from a row of the user's own records, with a per-field report of where each value came from, and stops for a yes before submitting**. Whether such a tool exists is **unknown**.
 
 ## 4. E-signature hand-off
@@ -105,4 +107,4 @@ What others have and FormFill lacks:
 
 ## 8. Not checked in this pass
 
-Licences of Documenso and Skyvern at their repositories; pypdf's and PDFBox's at theirs (only directory listings were seen). pdfcpu and PDFtk. Word content controls (no first-hand page found). Password-manager autofill. Healthcare referrals. Customer-service letters. Prices of any paid tool. Google Workspace merge add-ons from the marketplace. Each is a task in `TASKS.md`.
+The documentation of browser-use, Stagehand and Skyvern in depth. PDFBox's licence at its repository. PDFtk. Word content controls (no first-hand page found). Password-manager autofill. Healthcare referrals. Customer-service letters. Prices of any paid tool. Google Workspace merge add-ons from the marketplace. Each is a task in `TASKS.md`.

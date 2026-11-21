@@ -32,6 +32,15 @@ export class Store {
     return form;
   }
 
+  /** Keep a form that has no file of its own (a form on a website): only what was read and its map are stored. */
+  async addForm(form: Form): Promise<Form> {
+    let kept = form;
+    for (let n = 2; existsSync(this.dir(kept.id)); n++) kept = { ...kept, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
+    await mkdir(this.dir(kept.id), { recursive: true });
+    await this.save(kept);
+    return kept;
+  }
+
   /** Put a new version of a form's file in place of the old one, carrying over the links that still fit. The map then needs a new yes. */
   async replace(id: string, file: Buffer, fileName?: string): Promise<CarryOver> {
     const old = await this.get(id);

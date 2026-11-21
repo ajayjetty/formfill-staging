@@ -9,7 +9,7 @@ You upload a form you already use: a letter, a contract, an application, as a Wo
 - Use it as a library, a command, or a small web screen.
 - MIT licence. Runs on your machine. The demo needs no key.
 
-**Forms it fills today:** Word files (`.docx`), PDF forms that have fields, and PDFs with printed lines and no fields (where the lines are text). **Not yet:** a scanned form, an old `.doc` file, or a form on a website (see [ROADMAP.md](ROADMAP.md)). The full list of limits is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+**Forms it fills today:** Word files (`.docx`), PDF forms that have fields, and PDFs with printed lines and no fields (where the lines are text). **Not yet:** a scanned form, an old `.doc` file, or typing into a form on a website (reading and planning a web form is built) (see [ROADMAP.md](ROADMAP.md)). The full list of limits is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## Quick start
 
@@ -134,6 +134,10 @@ A blank with no value is **left standing** on the page. A blank still showing is
 ## PDF forms
 
 A PDF with fields goes through the same steps: its fields are the blanks. Text fields take values (with a format if you ask), tick boxes take a tick rule, and a list or a choose-one group takes only one of its own options. XFA forms and locked files are refused in plain words. Walk-through and limits: [docs/PDF-FORMS.md](docs/PDF-FORMS.md). A PDF with no fields is filled by writing on its printed lines, and a new version of any form can be swapped in with its links carried over: [docs/FLAT-PDFS.md](docs/FLAT-PDFS.md).
+
+## Forms on websites
+
+Reading and planning only, for now. FormFill reads the forms on a web page, says which fields can be filled and which never are (passwords, one-time codes, card and bank details, identity numbers, hidden fields), and makes a plan of what would go where with the usual report. It does not type into pages and has no way to submit one. Walk-through: [docs/WEB-FORMS.md](docs/WEB-FORMS.md). The rules: [docs/WEB-FORMS-SAFETY.md](docs/WEB-FORMS-SAFETY.md).
 
 ## Optional clauses
 

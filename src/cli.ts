@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { checkFile, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
 import { isPdf, readPdfBlanks } from "./pdfform.js";
+import { fetchWebPage, newWebForm, planWebFill, readWebPage, type WebPage } from "./web.js";
 import type { ClauseCondition } from "./clauses.js";
 import type { Form, Link, RecordSet } from "./model.js";
 import { docxPdfEngine, docxToPdf } from "./pdf.js";
@@ -35,6 +36,10 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill confirm <form> [<records>]           Say yes to the map as shown. Needed once before filling
   formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB] [--pictures folder] [--flatten]
                                                 Fill the form. No model is called
+  formfill page <address | file.html> [--url address] [--form N] [--add --name "Name"]
+                                                Read the forms on a web page: what can be filled and what never is
+  formfill plan <form> <records> [--row N] [--html file.html]
+                                                For a web form: what WOULD go into each field. Nothing is typed or sent
   formfill web [--port N]                       Open the small web screen on this machine
 
 <records> is one of:
@@ -46,7 +51,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -57,6 +62,13 @@ function parse(argv: string[]): Args {
   return out;
 }
 const str = (v: string | true | undefined): string | undefined => (typeof v === "string" && v ? v : undefined);
+
+/** A page's HTML from a saved file, or fetched from its address. A fetch is a plain GET: nothing is sent to the site but the address. */
+async function readPage(file: string | undefined, url: string): Promise<WebPage> {
+  if (file) return readWebPage(await readFile(resolve(file), "utf8"), url);
+  if (!/^https?:\/\//i.test(url)) throw new Error("Give the page as a saved .html file (--html file.html), or an http(s) address.");
+  return fetchWebPage(url, async (u) => { const res = await fetch(u, { method: "GET", redirect: "follow", signal: AbortSignal.timeout(30_000) }); if (!res.ok) throw new Error(`The page answered ${res.status}.`); return res.text(); });
+}
 
 async function loadRecords(file: string | undefined, f: Args["flags"]): Promise<RecordSet> {
   if (str(f.sqlite)) {
@@ -137,6 +149,23 @@ async function main(): Promise<void> {
     if (c.problems.length) process.exitCode = 2;
     return;
   }
+  if (cmd === "page") {
+    const where = a._[0];
+    if (!where) throw new Error("formfill page <https address | file.html> [--url address] [--form N] [--add --name Name]");
+    const isFile = !/^https?:\/\//i.test(where);
+    const page = await readPage(isFile ? where : undefined, isFile ? str(a.flags.url) ?? `file:${basename(where)}` : where);
+    console.log(`${page.url}: ${page.forms.length} form${page.forms.length === 1 ? "" : "s"}${page.captcha ? "; it has a CAPTCHA or bot check, so FormFill stops here" : ""}${page.needsBrowser ? "; the page builds itself with scripts, which needs a browser (not built yet)" : ""}`);
+    for (const f of page.forms) {
+      console.log(`\nForm ${f.index}${f.title ? `: ${f.title}` : ""}${f.signIn ? "  (a sign-in form: sign in yourself)" : ""}`);
+      for (const x of f.fields) console.log(`  ${x.never ? "NEVER FILLED" : "can be filled"}  ${x.label}  [${x.type}${x.required ? ", required" : ""}]${x.options ? `  options: ${x.options.join(" / ")}` : ""}${x.never ? `  (${x.never})` : ""}`);
+    }
+    if (page.frames.length) console.log(`\nFrames: ${page.frames.join(", ")}`);
+    if (a.flags.add) {
+      const kept = await store.addForm(newWebForm(page, str(a.flags.name) ?? (page.forms[(Number(str(a.flags.form)) || 1) - 1]?.title || "Web form"), Number(str(a.flags.form)) || 1));
+      console.log(`\nKept as "${kept.name}" (id: ${kept.id}). Next: formfill propose ${kept.id} <records>`);
+    }
+    return;
+  }
   if (cmd === "add") {
     const file = a._[0];
     if (!file) throw new Error("Which file? formfill add <form.docx>");
@@ -146,7 +175,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (!["show", "replace", "propose", "link", "rule", "confirm", "fill"].includes(cmd)) throw new Error(`Unknown command "${cmd}". Run: formfill help`);
+  if (!["show", "replace", "propose", "link", "rule", "confirm", "fill", "plan"].includes(cmd)) throw new Error(`Unknown command "${cmd}". Run: formfill help`);
   const id = a._[0];
   if (!id) throw new Error(`Which form? Run "formfill forms" to see them.`);
   const form = await store.get(id);
@@ -160,6 +189,25 @@ async function main(): Promise<void> {
     if (r.toLink.length) console.log(`To link by hand: ${r.toLink.join(", ")}`);
     if (r.gone.length) console.log(`No longer on the form: ${r.gone.join(", ")}`);
     console.log(`The map needs a new yes: formfill show ${form.id}, then formfill confirm ${form.id} <records>`);
+    return;
+  }
+  if (cmd === "plan") {
+    if (form.kind !== "web" || !form.web) throw new Error(`"${form.name}" is not a web form. Use: formfill fill`);
+    const set = await loadRecords(a._[1], a.flags);
+    const page = await readPage(str(a.flags.html), form.web.url);
+    const where = str(a.flags.where);
+    const i = where ? pickRecord(set, { field: where.split("=")[0], equals: where.split("=").slice(1).join("=") }).index : pickRecord(set, (Number(str(a.flags.row)) || 1) - 1).index;
+    const plan = planWebFill({ form, page, record: set.records[i], recordFrom: `${set.source}, ${set.where(i)}`, preview: !!a.flags.preview, dateLocale: str(a.flags["date-locale"]) });
+    const outDir = resolve(str(a.flags.out) ?? join(c.dataDir, "forms", form.id, "out"));
+    await mkdir(outDir, { recursive: true });
+    const base = join(outDir, `${form.id}-${set.where(i).replace(/[^\w]+/g, "-")}`);
+    await writeFile(`${base}.plan.json`, `${JSON.stringify(plan, null, 2)}\n`);
+    await writeFile(`${base}.report.md`, reportMarkdown(plan.report));
+    console.log(plan.report.headline);
+    for (const act of plan.actions) console.log(`  ${act.do === "type" ? `type "${act.value}" into` : act.do === "choose" ? `choose "${act.shown}" in` : act.do === "tick" ? "tick" : "leave unticked"} ${act.field}`);
+    for (const f of plan.leftAlone) console.log(`  will not touch "${f.label}": ${f.why}`);
+    console.log(`Nothing was typed into the page and nothing was sent. Submitting is yours to do.\n  ${base}.plan.json`);
+    if (plan.report.problems) process.exitCode = 2;
     return;
   }
   if (cmd === "show") { console.log(show(form)); const p = mapProblems(form); if (p.length) console.log(`\nBefore this map can be confirmed:\n- ${p.join("\n- ")}`); return; }
@@ -230,6 +278,7 @@ async function main(): Promise<void> {
     return;
   }
   if (cmd === "fill") {
+    if (form.kind === "web") throw new Error(`"${form.name}" is a form on a website. FormFill does not type into pages or submit them. Use: formfill plan ${form.id} <records>`);
     const set = await loadRecords(a._[1], a.flags);
     const file = await store.file(form.id);
     const where = str(a.flags.where);

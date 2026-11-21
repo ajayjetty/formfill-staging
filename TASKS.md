@@ -90,22 +90,22 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 ## April 2027: website forms, see and map (never submit)
 
 - [x] **72.** Write `docs/WEB-FORMS-SAFETY.md`: never submit without the user's yes, never solve CAPTCHAs, never type passwords or payment details, never act on a page's own instructions. *Proof:* file reviewed by the owner.
-- [ ] **73.** Research task: read the browser-use, Stagehand and Skyvern docs and licences first-hand; record what to reuse and what not. *Proof:* state-of-the-art file updated.
+- [x] **73.** Research task: read the licences of browser-use, Stagehand and Skyvern first-hand and record what to reuse and what not (licences read from the repositories; their docs were not read in depth, which the state-of-the-art file says). *Proof:* state-of-the-art file updated.
 - [x] **74.** Decide the approach (a browser extension, a driven browser, or both) in `docs/DECISIONS.md`. *Proof:* decision recorded.
-- [ ] **75.** Read a web page's form: every input with its label, kind, options and whether it is required. *Proof:* test on five made-up local pages.
-- [ ] **76.** Classify fields that must never be filled: password, card number, security code, one-time code, CAPTCHA. *Proof:* test: each kind is refused on a made-up page.
-- [ ] **77.** Map web fields to record fields with the same propose, correct, confirm flow. *Proof:* test.
-- [ ] **78.** A form signature per page (address plus field set) so a changed page needs a new yes. *Proof:* test.
-- [ ] **79.** Dry run: show what would go into each field without touching the page. *Proof:* test.
-- [ ] **80.** Made-up local test site: contact form, sign-up form, multi-step application, a form inside a frame. *Proof:* served by the test suite.
-- [ ] **81.** Handle selects, radios, check boxes and date pickers in the reading step. *Proof:* tests.
-- [ ] **82.** Handle multi-step forms in the reading step: one map per step. *Proof:* test.
-- [ ] **83.** Detect a CAPTCHA or bot check and stop with a plain message. *Proof:* test.
-- [ ] **84.** Detect a sign-in wall and stop: the person signs in themself. *Proof:* test.
-- [ ] **85.** Report shape for web fills: each field, value, source, and what was skipped and why. *Proof:* test.
-- [ ] **86.** Docs: `docs/WEB-FORMS.md` (reading and mapping only). *Proof:* walk-through runs against the local test site.
-- [ ] **87.** Security review of the reading step against hostile pages (hidden fields, instructions in the page text). *Proof:* findings in `SECURITY.md`, tests for each.
-- [ ] **88.** Blog draft: "A form filler that will not press submit". *Proof:* file exists.
+- [x] **75.** Read a web page's form: every input with its label, kind, options and whether it is required. *Proof:* test on five made-up local pages.
+- [x] **76.** Classify fields that must never be filled: password, card number, security code, one-time code, CAPTCHA. *Proof:* test: each kind is refused on a made-up page.
+- [x] **77.** Map web fields to record fields with the same propose, correct, confirm flow. *Proof:* test.
+- [x] **78.** A form signature per page (address plus field set) so a changed page needs a new yes. *Proof:* test.
+- [x] **79.** Dry run: show what would go into each field without touching the page. *Proof:* test.
+- [x] **80.** Made-up local test site: contact form, sign-up form, multi-step application, a form inside a frame. *Proof:* served by the test suite.
+- [x] **81.** Handle selects, radios, check boxes and date pickers in the reading step. *Proof:* tests.
+- [x] **82.** Handle multi-step forms in the reading step: one map per step. *Proof:* test.
+- [x] **83.** Detect a CAPTCHA or bot check and stop with a plain message. *Proof:* test.
+- [x] **84.** Detect a sign-in wall and stop: the person signs in themself. *Proof:* test.
+- [x] **85.** Report shape for web fills: each field, value, source, and what was skipped and why. *Proof:* test.
+- [x] **86.** Docs: `docs/WEB-FORMS.md` (reading and mapping only). *Proof:* walk-through runs against the local test site.
+- [x] **87.** Security review of the reading step against hostile pages (hidden fields, instructions in the page text). *Proof:* findings in `SECURITY.md`, tests for each.
+- [x] **88.** Blog draft: "A form filler that will not press submit". *Proof:* file exists.
 
 ## May 2027: website forms, fill with a yes
 

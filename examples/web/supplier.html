@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Supplier registration</title><style>.sr-only{position:absolute;left:-9999px}</style></head><body><h1>Supplier registration</h1>
+    <form action="/supplier/step-2" method="post">
+      <h2>Step 1: your organisation</h2>
+      <label for="org">Organisation name</label><input id="org" name="org_name" required>
+      <label for="start">Trading since</label><input id="start" type="date" name="trading_since">
+      <label for="staff">Number of staff</label><input id="staff" type="number" name="staff_count">
+      <fieldset><legend>Size of organisation</legend>
+        <label><input type="radio" name="size" value="s" required> Sole trader</label>
+        <label><input type="radio" name="size" value="m"> Up to 50 people</label>
+        <label><input type="radio" name="size" value="l"> More than 50 people</label>
+      </fieldset>
+      <button>Next</button>
+    </form>
+    <form action="/supplier/done" method="post">
+      <h2>Step 2: getting paid</h2>
+      <label for="inv">Email for invoices</label><input id="inv" type="email" name="invoice_email" required>
+      <label for="acct">Bank account number</label><input id="acct" name="account_number" inputmode="numeric">
+      <label for="sortc">Sort code</label><input id="sortc" name="sort_code">
+      <label for="taxid">Tax number</label><input id="taxid" name="tax_id">
+      <label for="ins">Insurance certificate</label><input id="ins" type="file" name="insurance">
+      <button>Submit registration</button>
+    </form></body></html>

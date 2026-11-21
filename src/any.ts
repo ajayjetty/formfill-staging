@@ -17,6 +17,7 @@ export type AnyFilled = { file: Buffer; ext: "docx" | "pdf"; report: FillReport 
 
 /** Fill a form of either kind from one record. `flatten` applies to PDFs only. */
 export async function fill(input: FillInput & { flatten?: boolean }): Promise<AnyFilled> {
+  if (input.form.kind === "web") throw new Error(`"${input.form.name}" is a form on a website. FormFill does not type into pages or submit them; planWebFill gives the plan of what would go where.`);
   if (input.form.kind === "pdf") {
     const { pdf, report } = await fillPdfForm(input);
     return { file: pdf, ext: "pdf", report };

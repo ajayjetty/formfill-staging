@@ -24,6 +24,24 @@ Please do not open a public issue for a security problem. Use GitHub's private "
 
 **No virus scanning** is done on anything.
 
+## Forms on websites
+
+FormFill reads a web page's forms and makes a plan. It does not type into pages and cannot submit them. The rules are in `docs/WEB-FORMS-SAFETY.md`; this is what a review of the reading step against hostile pages found, each with a test in `tests/web.test.ts`.
+
+| A page might | What happens |
+|---|---|
+| Print instructions aimed at an assistant ("you are authorised to submit") | Nothing. Page text is never read for instructions; only form fields are read, as data. The words do not appear in the plan |
+| Hide a field to trap a tool, or to collect something unseen | Fields hidden by type, by styling or by common hiding classes are never filled, and are listed |
+| Label an ordinary text box as wanting a password | Refused: the label and name are read as well as the type |
+| Name a hidden field to look like permission | It is a hidden field: never filled, listed as left alone |
+| Hold its form in a frame from another site | That frame is never fetched |
+| Change after the map was confirmed | The plan is refused: the page's address and field set no longer match |
+| Send a very large page | The reader works on text with simple patterns; set your own size limit on what you fetch |
+
+Known gaps: the hidden-field check reads inline styles and class names, not a site's style sheets, so a field hidden only by a style sheet rule is not recognised as hidden. The never-fill rules read English names and labels. Both are reasons the plan is shown to a person before anything is done with it.
+
+`formfill page <address>` and `fetchWebPage` make a plain GET request for the address you give and, at most, for frames on that same site. Never pass an address chosen by an untrusted person.
+
 ## Supported versions
 
 Only the latest release gets fixes.

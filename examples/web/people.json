@@ -1,0 +1,18 @@
+[
+  {
+    "full_name": "Ada Example",
+    "email": "ada@example.com",
+    "phone": "555-0101",
+    "topic": "A loan",
+    "message": "Is the ladder free on Friday?",
+    "newsletter": "no",
+    "org_name": "Example Bakery",
+    "trading_since": "1 March 2019",
+    "staff_count": "1,200",
+    "size": "Up to 50 people",
+    "invoice_email": "accounts@example.com",
+    "visitor": "Ada Example",
+    "visit_date": "2027-01-15",
+    "feedback": "Thank you."
+  }
+]

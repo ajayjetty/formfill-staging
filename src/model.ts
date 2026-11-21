@@ -72,8 +72,17 @@ export type Form = {
   fileName: string;
   /** SHA-256 of the uploaded bytes. A fill refuses a file that is not the one the map was confirmed on. */
   fileHash: string;
-  /** "pdf" for a fillable PDF. Absent for a Word form. */
-  kind?: "pdf";
+  /** "pdf" for a PDF form, "web" for a form on a website. Absent for a Word form. */
+  kind?: "pdf" | "web";
+  /** A form on a website: where it is, and what was read from the page. `fileHash` is then the page's signature (its address and its fields). */
+  web?: {
+    url: string;
+    formIndex: number;
+    title: string;
+    /** Fields that are never filled, with why, so every plan can say they were left alone. */
+    leftAlone: Array<{ label: string; why: string }>;
+    fields: Array<{ key: string; type: string; required: boolean; optionValues?: string[] }>;
+  };
   /** The PDF has no fields: its blanks are lines printed on its pages, and values are written onto the page. */
   flatPdf?: boolean;
   /** Pages that are pictures and were read by an OCR function the builder supplied. Every report says so. */

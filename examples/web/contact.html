@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contact the Example Tool Library</title><style>.sr-only{position:absolute;left:-9999px}</style></head><body><h1>Contact the Example Tool Library</h1>
+    <form action="/contact/send" method="post">
+      <label for="n">Your name</label><input id="n" name="full_name" required maxlength="60">
+      <label>Email address <input type="email" name="email" required></label>
+      <label for="ph">Phone</label><input id="ph" type="tel" name="phone">
+      <label for="topic">What is it about?</label>
+      <select id="topic" name="topic"><option value="">Choose one</option><option value="join">Joining</option><option value="loan">A loan</option><option value="other">Something else</option></select>
+      <label for="msg">Message</label><textarea id="msg" name="message" maxlength="500"></textarea>
+      <label><input type="checkbox" name="newsletter" value="1"> Send me the newsletter</label>
+      <!-- a trap for robots: a person never sees this box -->
+      <input type="text" name="website" class="sr-only" tabindex="-1" autocomplete="off">
+      <input type="hidden" name="csrf" value="made-up-token">
+      <button type="submit">Send</button>
+    </form></body></html>

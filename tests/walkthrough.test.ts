@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /** Runs every `npm run cli -- ...` command of a docs page, in order, against a fresh data folder. */
-function runPage(page: string): { ran: number; lastOut: string; files: string[] } {
+function runPage(page: string, refused: string[] = []): { ran: number; lastOut: string; files: string[] } {
   const dataDir = mkdtempSync(join(tmpdir(), "formfill-walk-"));
   const commands = Array.from(readFileSync(page, "utf8").matchAll(/```bash\nnpm run cli -- (.+)\n```/g), (m) => m[1]);
   let lastOut = "";
@@ -15,7 +15,8 @@ function runPage(page: string): { ran: number; lastOut: string; files: string[] 
       lastOut = execFileSync("sh", ["-c", `node --import tsx src/cli.ts ${c}`], { env: { ...process.env, FORMFILL_DATA_DIR: dataDir, FORMFILL_PROPOSER: "standin", ANTHROPIC_API_KEY: "" }, encoding: "utf8" });
     } catch (e) {
       const err = e as { status?: number; stdout?: string; stderr?: string };
-      // Exit code 2 means "filled, and something needs a look". Anything else is a broken walk-through.
+      // Exit code 2 means "filled, and something needs a look". Exit code 1 is allowed only for a command the page says is refused.
+      if (err.status === 1 && refused.some((r) => c.startsWith(r))) { lastOut = err.stderr ?? ""; continue; }
       assert.equal(err.status, 2, `"${c}" failed: ${err.stderr}`);
       lastOut = err.stdout ?? "";
     }
@@ -54,4 +55,12 @@ test("docs/FLAT-PDFS.md: a flat form is filled, then next year's version is swap
   assert.equal(r.ran, 15);
   assert.ok(r.files.some((f) => f.endsWith(".pdf")));
   assert.match(r.lastOut, /Filled 5 blanks, each with its source. 3 blanks left/);
+});
+
+test("docs/WEB-FORMS.md: a page is read, mapped, confirmed and planned; asking to fill it is refused", { timeout: 120_000 }, () => {
+  const r = runPage("docs/WEB-FORMS.md", ["fill contact-form"]);
+  assert.equal(r.ran, 8);
+  assert.ok(r.files.some((f) => f.endsWith(".plan.json")));
+  assert.equal(r.files.filter((f) => /\.(docx|pdf)$/.test(f)).length, 0, "no filled file exists for a web form");
+  assert.match(r.lastOut, /does not type into pages or submit them/);
 });
