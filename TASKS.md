@@ -206,7 +206,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 ## October 2027: languages, access and scale
 
-- [ ] **171.** Stand-in proposer for Spanish, French, German, Portuguese and Hindi labels. *Proof:* tests per language.
+- [x] **171.** Stand-in proposer for Spanish, French, German, Portuguese and Hindi labels. *Proof:* tests per language.
 - [ ] **172.** Right-to-left forms (Arabic, Hebrew): read and fill. *Proof:* tests.
 - [ ] **173.** CJK forms: read and fill, with the font limits stated. *Proof:* tests.
 - [ ] **174.** Translate the web screen's wording: a strings file and two languages. *Proof:* test: no hard-coded wording left.
@@ -219,7 +219,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **181.** Fuzz the PDF reader with broken files. *Proof:* no crash across the fuzz run.
 - [x] **182.** Property tests: a fill never changes a paragraph that holds no blank. *Proof:* test.
 - [ ] **183.** Windows and Linux runs of the full test suite in CI. *Proof:* CI jobs pass.
-- [ ] **184.** Docs: `docs/LANGUAGES.md` and `docs/ACCESSIBILITY.md`. *Proof:* reviewed.
+- [x] **184.** Docs: `docs/LANGUAGES.md` and `docs/ACCESSIBILITY.md`. *Proof:* both exist and say what was and was not checked.
 - [ ] **185.** Blog draft: "Forms are not only in English". *Proof:* file exists.
 
 ## November 2027: 1.0

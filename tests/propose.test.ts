@@ -82,3 +82,21 @@ test("the demo runs anywhere: it writes its own forms and records, fills nine fo
     if (saved.s) process.env.SOFFICE_PATH = saved.s; else delete process.env.SOFFICE_PATH;
   }
 });
+
+test("the stand-in can try a form in Spanish, French, German, Portuguese or Hindi: common labels meet English field names", async () => {
+  const { docx, p } = await import("../examples/make-forms.js");
+  const fields = ["full_name", "date_of_birth", "address", "city", "phone", "email"];
+  const forms: Record<string, string[]> = {
+    Spanish: ["Nombre completo: ____", "Fecha de nacimiento: ____", "Dirección: ____", "Ciudad: ____", "Teléfono: ____", "Correo: ____", "Firma: ____"],
+    French: ["Nom complet: ____", "Date de naissance: ____", "Adresse: ____", "Ville: ____", "Téléphone: ____", "Courriel: ____", "Signature: ____"],
+    German: ["Name: ____", "Geburtsdatum: ____", "Anschrift: ____", "Stadt: ____", "Telefon: ____", "E-Mail: ____", "Unterschrift: ____"],
+    Portuguese: ["Nome completo: ____", "Data de nascimento: ____", "Endereço: ____", "Cidade: ____", "Telefone: ____", "Email: ____", "Assinatura: ____"],
+    Hindi: ["नाम: ____", "जन्म तारीख: ____", "पता: ____", "शहर: ____", "फ़ोन: ____", "ईमेल: ____", "हस्ताक्षर: ____"],
+  };
+  for (const [language, lines] of Object.entries(forms)) {
+    const form = newForm(docx(lines.map((l) => p(l)).join("")), language);
+    assert.equal(form.blanks.length, 7, `${language}: seven blanks are found whatever the language`);
+    const got = form.blanks.map((b) => { const l = proposeStandIn(form, fields).links[b.id]; return !l ? "-" : l.fill === "record" ? l.field : l.fill; });
+    assert.deepEqual(got, ["full_name", "date_of_birth", "address", "city", "phone", "email", "signing"], language);
+  }
+});
