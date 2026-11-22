@@ -9,7 +9,7 @@ You upload a form you already use: a letter, a contract, an application, as a Wo
 - Use it as a library, a command, or a small web screen.
 - MIT licence. Runs on your machine. The demo needs no key.
 
-**How far to trust it today:** every statement on this page is checked by a test or a CI job, listed in [QUALITY-AUDIT.md](QUALITY-AUDIT.md). What has not been proven is listed there and in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) just as plainly: no form saved by Microsoft Word or Google Docs has been tested yet, the model call has never been run on a live key, and nobody outside the build has used it.
+**How far to trust it today:** every statement on this page is checked by a test or a CI job, listed in [QUALITY-AUDIT.md](QUALITY-AUDIT.md). What has not been proven is listed there and in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) just as plainly: no form saved by Microsoft Word or Google Docs has been tested yet, a real model has been run only once, on eight made-up forms (30 of 31 blanks right), and nobody outside the build has used it.
 
 **Forms it fills today:** Word files (`.docx`), PDF forms that have fields, and PDFs with printed lines and no fields (where the lines are text). **Not yet:** a scanned form (unless you supply your own OCR), an old `.doc` file, or filling a form on a website in a real browser. A web form can be read, mapped and planned, and the code that types a plan into a page exists, but that code has only been run in a simulated page (see [ROADMAP.md](ROADMAP.md)). The full list of limits is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
