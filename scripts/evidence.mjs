@@ -22,6 +22,8 @@ export const EVIDENCE = {
   9: [T("docs", "the corpus has twelve forms"), "file:examples/corpus/manifest.json"],
   10: ["ci:pdf"],
   11: ["ci:pdf", T("pdf", "convert with a real engine")],
+  12: ["file:docs/proof/live-proposal.json", "file:evals/runs/2026-11-22-claude-opus-5-5.json"],
+  13: [T("propose", "recorded answer of a real model replays")],
   14: [T("walkthrough", "USE-CASES.md")],
   15: [T("walkthrough", "its example runs and says what the page says")],
   17: ["ci:test", "file:.github/workflows/ci.yml"],

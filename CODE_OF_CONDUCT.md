@@ -17,4 +17,4 @@ Insults, harassment, threats, sexual remarks, publishing someone's private detai
 
 Tell the maintainer privately. Reports are read, kept in confidence, and acted on: a warning, removal of a comment, or removal from the project, depending on what happened.
 
-**Maintainer and contact: to be named by the owner before the first public release.** Until then this project is private and has no outside contributors.
+**Maintainer:** Ajay, hello@openjetty.ai. This project is private for now and has no outside contributors.

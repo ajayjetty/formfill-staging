@@ -17,15 +17,15 @@ A test (`tests/quality.test.ts`) fails if the evidence file is missing a check, 
 | Level | Checks | Pass | Part | Fail | Does not apply |
 |---|---|---|---|---|---|
 | 1. Private build | 19 | 17 | 1 | 0 | 1 |
-| 2. Public release | 47 | 23 | 10 | 8 | 6 |
+| 2. Public release | 47 | 30 | 8 | 3 | 6 |
 | 3. Enterprise ready | 18 | 3 | 2 | 10 | 3 |
-| All | 84 | 43 | 13 | 18 | 10 |
+| All | 84 | 50 | 11 | 13 | 10 |
 
 A "part" is not counted as a pass. "Does not apply" is the build session's reading (no walled-off accounts, no model tools, no phone app) and needs the owner's agreement.
 
 What stands between today and level 1: **A4 only.** The proposer no longer matches words (decided 2026-11-22 under the owner's order to decide by the hard rules). The web never-fill rules still read words such as "password". They only refuse, and removing them would break a hard rule, so they stay until the owner agrees a written exception. M4 is set aside as not applying, which also needs the owner's agreement.
 
-The largest gap at level 2 is the model: nothing has ever been run against a real model, so there is no eval set and no recorded run (C6, D1 to D7, F7).
+**Measured with a real model, 2026-11-22** (`claude-opus-5-5`, one run, eight made-up forms): 30 of 31 blanks right, 3 of 4 whole maps right, 4 of 4 must-not-happen cases clean, 8,180 tokens in and 2,103 out. The miss: the model left "borrower address" for a person where `street_address` was expected. See [evals/README.md](evals/README.md). This shows the path works; it does not measure accuracy on real forms.
 
 ## How the audit was done
 
@@ -78,7 +78,7 @@ Ten more ticked tasks (18, 89, 90, 91, 95, 99, 134, 152, 157, 175) had their wor
 ## What is still not proven
 
 - **Real forms saved by Microsoft Word or Google Docs.** None has been tested. Getting public-domain samples means downloading files, which needs the owner's yes; none was downloaded. The tests use forms built by this project's code and twelve made-up forms saved by a different writer (macOS `textutil`, which drops tables).
-- **A real model.** No key is on file for this project, so no live call has been made.
+- **A real model on real forms.** One run on eight made-up forms has been made. Nothing else has.
 - **The web screen in a real browser.** Its tests drive it in a simulated page. It was looked at by hand in a browser once, on 2026-11-21; the sign-in form was not. No accessibility checker has been run on it.
 - **PDF output** is proven in CI with LibreOffice on Linux only.
 - **The compose file** in `docs/DEPLOY.md` has not been run. The container image is built and started in CI.
@@ -90,7 +90,6 @@ Ten more ticked tasks (18, 89, 90, 91, 95, 99, 134, 152, 157, 175) had their wor
 2. **`sweep` truly deletes** filled files older than a number of days, at the operator's command, and logs it. The rule says nothing is wiped. Keep as a stated exception, or change it to move files aside.
 3. **A webhook**, when the operator sets one, is told of each fill without a yes per message. Keep as a standing yes, or remove.
 4. **The ten checks marked "does not apply"** (C7, F2, F6, F8, G1 to G4, M4, N4): agree or not.
-5. **A maintainer's name and contact** for `CODE_OF_CONDUCT.md` and `SECURITY.md` (L6).
 6. **Read `KNOWN_ISSUES.md`** (N3).
 7. **Real Word and Google Docs forms**: a yes to download public-domain samples, or a few of your own made-up forms saved from each.
 8. **Three update proposals** were opened in the private repository by the dependency tool the moment it was switched on (new major versions of three CI actions). They are yours to merge or close.
@@ -161,6 +160,8 @@ Written by `npm run evidence -- --write`. A tick with no row here cannot pass CI
 | 9 | Build a corpus of 12 made-up forms saved as `.docx` by a writer other than this project's own builder, under `... | test "the corpus has twelve forms" in `tests/docs.test.ts`; `examples/corpus/manifest.json` | a test or a CI job |
 | 10 | Prove PDF output with a real engine on the three example forms (done in the private repo's CI with LibreOffice... | CI job `pdf` | a test or a CI job |
 | 11 | Compare each PDF's text with the Word text for the three forms | CI job `pdf`; test "convert with a real engine" in `tests/pdf.test.ts` | a test or a CI job |
+| 12 | OWNER: put a key in `.env` and run one live proposal on the loan agreement | `docs/proof/live-proposal.json`; `evals/runs/2026-11-22-claude-opus-5-5.json` | a file exists (a draft, a decision, a note) |
+| 13 | BLOCKED on task 12: add a recorded-answer test for the model path from that live run | test "recorded answer of a real model replays" in `tests/propose.test.ts` | a test or a CI job |
 | 14 | Add `docs/USE-CASES.md`: letters, contracts, applications, each a short walk-through with the commands | test "USE-CASES.md" in `tests/walkthrough.test.ts` | a test or a CI job |
 | 15 | Add `docs/FOR-BUILDERS.md`, `docs/FOR-STARTUPS.md`, `docs/FOR-ENTERPRISES.md` | test "its example runs and says what the page says" in `tests/walkthrough.test.ts` | a test or a CI job |
 | 17 | Add a GitHub Actions workflow file: typecheck, tests, scan, on Node 22 and 24 (runs when the repo has Actions) | CI job `test`; `.github/workflows/ci.yml` | a test or a CI job |

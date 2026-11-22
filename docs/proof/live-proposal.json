@@ -1,0 +1,84 @@
+{
+  "what": "The map a real model proposed for the made-up loan agreement, taken from the eval run. No key is in this file and no record value was sent.",
+  "source": "evals/runs/2026-11-22-claude-opus-5-5.json",
+  "ranAt": "2026-11-22T18:42:12.775Z",
+  "model": "claude-opus-5-5",
+  "usage": {
+    "model": "claude-opus-5-5",
+    "inputTokens": 1407,
+    "outputTokens": 473,
+    "ms": 6010
+  },
+  "fields": [
+    "membership_number",
+    "full_name",
+    "email",
+    "phone",
+    "street_address",
+    "city",
+    "postcode",
+    "date_of_birth",
+    "plan",
+    "annual_fee",
+    "fee_due_date",
+    "item_description",
+    "loan_days",
+    "deposit",
+    "late_fee_per_day",
+    "item_powered",
+    "emergency_contact_name",
+    "emergency_contact_phone"
+  ],
+  "links": [
+    {
+      "blank": "b1",
+      "label": "date",
+      "fill": "today"
+    },
+    {
+      "blank": "b2",
+      "label": "borrower name",
+      "fill": "record",
+      "field": "full_name"
+    },
+    {
+      "blank": "b3",
+      "label": "borrower address",
+      "fill": "by_hand"
+    },
+    {
+      "blank": "b4",
+      "label": "item description",
+      "fill": "record",
+      "field": "item_description"
+    },
+    {
+      "blank": "b5",
+      "label": "2. Term. The loan runs for",
+      "fill": "record",
+      "field": "loan_days"
+    },
+    {
+      "blank": "b6",
+      "label": "3. Deposit. The Borrower pays a refundable deposit of $",
+      "fill": "record",
+      "field": "deposit"
+    },
+    {
+      "blank": "b7",
+      "label": "Late return. If the item comes back after the term ends, the Borrower pays",
+      "fill": "record",
+      "field": "late_fee_per_day"
+    },
+    {
+      "blank": "b8",
+      "label": "Signed for the Library",
+      "fill": "signing"
+    },
+    {
+      "blank": "b9",
+      "label": "Signed by the Borrower",
+      "fill": "signing"
+    }
+  ]
+}

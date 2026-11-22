@@ -29,7 +29,18 @@ From the same command, run again on 2026-11-21 (Node 22.20, the same laptop, oth
 
 These are one-page forms built by this project's code. A form saved by Word carries more markup and will be slower; that has not been measured.
 
-**The cost and time of a model call are not here, because none has been made.** A proposal is one request per form. When a key is on file, `npm run eval` records the size of each request and answer in tokens and the time each took; a price is your own rate times those tokens. A call that has not answered in two minutes is stopped.
+## A real model proposing a map
+
+One paid run on 2026-11-22 with `claude-opus-5-5`: eight small made-up forms, one request each (`evals/runs/2026-11-22-claude-opus-5-5.json`).
+
+| Measure | Result |
+|---|---|
+| Time per request, median of 8 | 4.2 seconds |
+| Slowest request | 6.0 seconds |
+| Tokens in all | 8,180 in, 2,103 out |
+| Tokens per form, on average | about 1,023 in, 263 out |
+
+No cost in money is given, because no price is on file. Multiply the tokens by your own rate, or set the two price settings and run `formfill calls`. Eight requests in one run is a small sample.
 
 ## What these do and do not say
 

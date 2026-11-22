@@ -15,10 +15,10 @@ A lot of code for later versions was written early, in hours, before this order.
 <!-- progress:start -->
 | Version | Tasks | Ticked | Counts? | Quality level asked | Checks passing | Gate |
 |---|---|---|---|---|---|---|
-| **V1** (December 2026) | 1 to 20 | 15 of 20 | yes | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
-| **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 43 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V1** (December 2026) | 1 to 20 | 17 of 20 | yes | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
+| **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 50 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
 <!-- progress:end -->
 
 The table and the gate status below are written by `npm run versions -- --write` from [TASKS.md](TASKS.md) and [quality/EVIDENCE.md](quality/EVIDENCE.md). CI fails when they are out of date.
@@ -47,12 +47,10 @@ Target: December 2026. Tasks 1 to 20. Tag when passed: `v0.1.0`.
 Passing this gate makes V1 ready for a public release. Publishing is still the owner's yes, separately.
 
 <!-- gate:start -->
-**V1 has not passed its gate.** 15 of 20 tasks are ticked, and 19 of the 59 quality checks it needs are not yet a pass.
+**V1 has not passed its gate.** 17 of 20 tasks are ticked, and 12 of the 59 quality checks it needs are not yet a pass.
 
 Open tasks of V1 (each is a gate item, none is skipped):
 
-- **12.** OWNER: put a key in `.env` and run one live proposal on the loan agreement.
-- **13.** BLOCKED on task 12: add a recorded-answer test for the model path from that live run.
 - **16.** OWNER: read the draft launch post (written, at `docs/blog/launch-post.md`, not published).
 - **19.** OWNER: hand test with `MANUAL_TEST.md`, including one of your own forms saved by Word and one by Google Docs, each with a table, and write findings into `KNOWN_ISSUES.md`.
 - **20.** BLOCKED on task 19: tag v0.1.0 in the private repo (`CHANGELOG.md` is written).
@@ -72,8 +70,8 @@ Quality checks that wait for the owner, or for the first release:
 | C5 | 2 | part | a word list kept outside the repo (with H4) |
 | H1 | 2 | part | a yes to install and run `gitleaks` |
 | H4 | 2 | fails | the word list and the sweep |
+| J3 | 2 | part | a price to record |
 | L5 | 2 | part | or anyone, opening the 9 links a script could not tell |
-| L6 | 2 | part | a maintainer's name |
 | M1 | 2 | fails | a yes to install and run an accessibility checker |
 | N3 | 2 | fails | read KNOWN_ISSUES.md |
 | K2 | 2 | part | passes at the first release: there is no release to upgrade from |
@@ -83,14 +81,7 @@ Quality checks that wait for a key to a real model (task 12):
 
 | Check | Level | Stands | What it waits for |
 |---|---|---|---|
-| C6 | 2 | fails | key |
-| D2 | 2 | fails | key |
-| D4 | 2 | fails | key |
-| D7 | 2 | fails | key |
-| E3 | 2 | part | key |
-| F1 | 2 | part | key |
-| F7 | 2 | fails | key |
-| J3 | 2 | part | the cost and time of a model call |
+| D7 | 2 | part | a further approved run that keeps the model's notes |
 <!-- gate:end -->
 
 ## V2: the forms people are actually sent

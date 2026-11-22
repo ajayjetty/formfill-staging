@@ -2,7 +2,7 @@
 
 ## Reporting a problem
 
-Please do not open a public issue for a security problem. Use GitHub's private "Report a vulnerability" on this repository's Security tab. Say what you found, how to reproduce it, and what it lets someone do.
+Please do not open a public issue for a security problem. Use GitHub's private "Report a vulnerability" on this repository's Security tab, or write to the maintainer, Ajay, at hello@openjetty.ai. Say what you found, how to reproduce it, and what it lets someone do.
 
 ## What you should know before running it
 

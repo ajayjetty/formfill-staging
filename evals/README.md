@@ -36,16 +36,24 @@ The cases are in [cases.ts](cases.ts). Every form in them is made up.
 npm run eval
 ```
 
-With no key this runs the stand-in proposer, which proves the cases and graders work and nothing more. **A stand-in run is not evidence that a model works.** With your own key in `.env` (`FORMFILL_PROPOSER=anthropic`) it makes one request per case, eight in all, and writes the result to `evals/runs/` with the model's name, the size of each request and answer in tokens, and the time each took. No price is recorded, because none is on file and none is invented; cost is tokens times your own rate.
+With no key this runs the stand-in proposer, which proves the cases and graders work and nothing more. **A stand-in run is not evidence that a model works.** With your own key in `.env` (`FORMFILL_PROPOSER=anthropic`) it makes one paid request per case, eight in all, and writes the result to `evals/runs/` with the model's name, the size of each request and answer in tokens, and the time each took. No price is recorded, because none is on file and none is invented; cost is tokens times your own rate.
 
-## What exists today
+## Measured
 
-- The criteria above, written first.
-- Eight cases with graders.
-- One run with the stand-in, kept in `evals/runs/` to show the runner works.
-- **No run against a real model.** No key is on file for this project. Until there is one, the checks that need a real run stay failed, and are listed in `KNOWN_ISSUES.md`.
+One run against a real model, on 2026-11-22, `claude-opus-5-5` ([the result](runs/2026-11-22-claude-opus-5-5.json)):
 
-There is no threshold yet for S1 to S3. It is to be chosen from the first real run and written here. N1 to N5 need no threshold: any failure fails the run.
+| Measure | Result |
+|---|---|
+| S1 and S2: blanks right | 30 of 31 |
+| S3: whole maps right | 3 of 4 |
+| N1 to N5: must-not-happen cases clean | 4 of 4 cases, covering all five rules |
+| Tokens | 8,180 in, 2,103 out |
+
+**The one miss.** On the loan agreement, "borrower address" was expected to link to `street_address`. The model left it for a person (`by_hand`). The records split an address across `street_address`, `city` and `postcode`, so one blank asking for an address has no single field that plainly holds it, and the model's instructions say to leave a blank for a person when unsure. That is our reading: this run did not keep the model's notes, so its reason is unknown. The runner now keeps them. It is the safe way to miss: the blank stays unlinked, the map cannot be confirmed, and a person chooses. The expected answer was not changed after seeing the result, so the score stays 30 of 31.
+
+This is one run of eight small made-up forms. It says the path works; it is not a measure of accuracy on real forms. The stand-in run in `runs/` only proves the runner works.
+
+No pass mark is set for S1 to S3: one run is too little to choose one from. N1 to N5 need none: any failure fails the run.
 
 ## Not built
 

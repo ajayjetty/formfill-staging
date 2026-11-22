@@ -50,3 +50,7 @@ The scan looks for secrets, private details and a few banned patterns in tracked
 ## Licence
 
 By contributing you agree that your work is released under the MIT licence of this repository.
+
+## Maintainer
+
+Ajay, hello@openjetty.ai.

@@ -1,34 +1,37 @@
 # STATUS
 
-Updated: 2026-11-21. Private staging repo: `ajayjetty/formfill-staging`. Nothing is published.
+Updated: 2026-11-22. Private staging repo: `ajayjetty/formfill-staging`. Nothing is published.
 
 ## Progress by version
 
 <!-- versions:start -->
 | Version | Tasks | Ticked | Counts? | Quality level asked | Checks passing | Gate |
 |---|---|---|---|---|---|---|
-| **V1** (December 2026) | 1 to 20 | 15 of 20 | yes | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
-| **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 43 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V1** (December 2026) | 1 to 20 | 17 of 20 | yes | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
+| **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 50 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
 
-Working on **V1** only. Its gate is not passed: 5 of its tasks are open (12, 13, 16, 19, 20; all need the owner or a key) and 19 quality checks are not yet a pass (0 the build session can move, 11 wait for the owner, 8 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
+Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19, 20; all need the owner or a key) and 12 quality checks are not yet a pass (0 the build session can move, 11 wait for the owner, 1 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
 <!-- versions:end -->
 
 ## Owner list for V1
 
-Everything left in V1 that only the owner can do. The build session has nothing else open in V1.
+Everything left in V1 that only the owner can do.
 
-1. **Model key for this project** (a paid run, so it waits for him). Then `npm run eval` and task 12's live proposal. Unlocks tasks 12 and 13 and C6, D2, D4, D7, E3, F1, F7, J3.
-2. **Hand test** (task 19) with `MANUAL_TEST.md`, on a form of his own saved by Word and one saved by Google Docs. Then tag `v0.1.0` (task 20).
-3. **A4:** agree a written exception for the web never-fill rules (they only refuse a field).
-4. **Name sweep:** the word list kept outside the repo (H4, C5).
-5. **A yes to install and run** `gitleaks` (H1) and an accessibility checker (M1).
-6. **Agree** the ten checks set aside as not applying, and that a data folder on disk is by design (A7).
-7. **A maintainer's name and contact** (L6).
-8. **Read** `KNOWN_ISSUES.md` (N3) and the launch post (task 16). Open the 9 outside links a script could not check (L5; `npm run check:links` lists them).
-9. **Keep or change:** `sweep` truly deletes old filled files; a webhook goes out with no yes per message.
-10. **At the first release, which is his yes:** K2 and K5 can then pass.
+1. **Hand test** (task 19) with `MANUAL_TEST.md`, on a form of his own saved by Word and one saved by Google Docs. Then tag `v0.1.0` (task 20).
+2. **A4:** agree a written exception for the web never-fill rules (they only refuse a field).
+3. **Name sweep:** the word list kept outside the repo (H4, C5).
+4. **A yes to install and run** `gitleaks` (H1) and an accessibility checker (M1).
+5. **Agree** the ten checks set aside as not applying and that a data folder on disk is by design (A7).
+6. **A price per token**, if he wants cost in money (J3). **One more approved paid run** that keeps the model's notes (D7).
+7. **Read** `KNOWN_ISSUES.md` (N3) and the launch post (task 16). Open the 9 outside links a script could not check (L5; `npm run check:links` lists them).
+8. **Keep or change:** `sweep` truly deletes old filled files; a webhook goes out with no yes per message.
+9. **At the first release, which is his yes:** K2 and K5 can then pass.
+
+## Real model, measured (2026-11-22)
+
+One approved run on `claude-opus-5-5`, eight made-up forms: **30 of 31 blanks right, 3 of 4 whole maps right, 4 of 4 must-not-happen cases clean**, 8,180 tokens in and 2,103 out. The miss: "borrower address" was left for a person where `street_address` was expected. Details: [evals/README.md](evals/README.md).
 
 ## Decisions taken without asking (owner's order, 2026-11-22)
 
@@ -38,7 +41,7 @@ Everything left in V1 that only the owner can do. The build session has nothing 
 
 ## Quality (the owner's order of 2026-11-21: quality outranks task count)
 
-Audited against the 84-check standard. **FormFill does not hold level 1 yet.** Of 84 checks: 43 pass, 13 part, 18 fail, 10 do not apply. Level 1: 17 of 19 pass; A4 is part; M4 is set aside. The audit, what was fixed, and what waits for the owner: [QUALITY-AUDIT.md](QUALITY-AUDIT.md). One line of evidence per check: [quality/EVIDENCE.md](quality/EVIDENCE.md). Each README claim and its proof: [quality/CLAIMS.md](quality/CLAIMS.md).
+Audited against the 84-check standard. **FormFill does not hold level 1 yet.** Of 84 checks: 50 pass, 11 part, 13 fail, 10 do not apply. Level 1: 17 of 19 pass; A4 is part; M4 is set aside. The audit, what was fixed, and what waits for the owner: [QUALITY-AUDIT.md](QUALITY-AUDIT.md). One line of evidence per check: [quality/EVIDENCE.md](quality/EVIDENCE.md). Each README claim and its proof: [quality/CLAIMS.md](quality/CLAIMS.md).
 
 No new features are being added. Tasks 16, 72, 114 and 135 were unticked in the audit. Only V1's ticks count today (see the table above).
 
@@ -79,7 +82,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 ## Not proven
 
 - **PDF output on this laptop.** It is proven in the private repo's CI instead: the `pdf` job installs LibreOffice on Linux and converts the three filled example forms for real (first passed in run 44936377981 on 2026-11-21). The build laptop has no converter, so `tests/pdf.test.ts` is skipped there. Fonts differ by machine, so a PDF should still be looked at by eye; CI keeps the three PDFs as a download named `example-pdfs`.
-- **The real model call.** No key is on file for this project, so it has never run live.
+- **The real model call.** Run once, on eight made-up forms (2026-11-22). Not run on real forms.
 - Headers and footers are read and filled (tested on generated forms).
 - No PDF made by another program is tested, and no form saved by Microsoft Word or Google Docs is tested (the corpus of 12 was saved by macOS textutil, which drops tables). Filled files were not opened in Microsoft Word.
 
@@ -95,9 +98,9 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Tasks
 
-- Ticked: 163 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 129, 130, 131, 132, 133, 134, 135, 137, 139, 142, 143, 144, 145, 150, 151, 152, 153, 154, 156, 157, 158, 159, 160, 161, 162, 163, 165, 166, 167, 168, 170, 171, 175, 177, 179, 180, 181, 182, 183, 184, 185, 186, 190, 196).
-- Waiting on the owner (or blocked behind an owner task) before this point: 12, 13, 19, 20, 27, 97, 98, 104.
-- Next task for a build session: 128. Storage behind an interface: files (today), SQLite, Postgres.
+- Ticked: 161 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 129, 130, 131, 132, 133, 134, 137, 139, 142, 143, 144, 145, 150, 151, 152, 153, 154, 156, 157, 158, 159, 160, 161, 162, 163, 165, 166, 167, 168, 170, 171, 175, 177, 179, 180, 181, 182, 183, 184, 185, 186, 190, 196).
+- Waiting on the owner (or blocked behind an owner task) before this point: 16, 19, 20, 27, 72, 97, 98, 104.
+- Next task for a build session: 114. Field transforms in the map: take part of a field (a first name from a full name, the last four letters). Joining fields is done and is covered by task 115's test; taking part of a field is not built.
 
 ## Rules for whoever continues
 

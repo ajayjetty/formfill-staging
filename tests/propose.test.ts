@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newForm } from "../src/form.js";
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
 import { propose as proposeStandIn } from "../examples/word-matcher.js";
-import { proposalRequest, proposeWithAnthropic, readProposal } from "../src/propose.js";
+import { proposalRequest, proposeWith, proposeWithAnthropic, readProposal } from "../src/propose.js";
 import { config } from "../src/config.js";
 import { membershipApplication, welcomeLetter } from "../examples/make-forms.js";
 
@@ -130,4 +131,18 @@ test("A4: with no model, a blank is linked only when its name is exactly a colum
   const out = exact(form, ["full_name", "date_of_birth", "signature_text"]);
   assert.deepEqual(out.links, { b1: { fill: "record", field: "full_name" } });
   assert.match(exact(form, ["full_name", "Full Name"]).notes.join(" "), /could be full_name or Full Name/);
+});
+
+test("the recorded answer of a real model replays with no key: it passes the product's check and gives the map it gave on the day", async () => {
+  const { loanAgreement } = await import("../examples/make-forms.js");
+  const recorded = JSON.parse(readFileSync("docs/proof/live-proposal.json", "utf8")) as { model: string; fields: string[]; links: Array<{ blank: string; label: string; fill: string; field?: string }> };
+  const form = newForm(loanAgreement(), "Loan agreement");
+  assert.deepEqual(recorded.links.map((l) => l.label), form.blanks.map((b) => b.label), "the recording is of this form");
+  const answer = { links: recorded.links.map(({ blank, fill, field }) => ({ blank, fill, ...(field ? { field } : {}) })), notes: [] };
+  const out = await proposeWith({ name: recorded.model, ask: async () => answer }, form, recorded.fields);
+  assert.equal(out.by, "claude-opus-5-5");
+  for (const l of recorded.links) assert.equal(out.links[l.blank]?.fill, l.fill, l.label);
+  assert.deepEqual(out.links.b2, { fill: "record", field: "full_name" });
+  assert.equal(out.links.b3?.fill, "by_hand", "the one blank it left for a person on the day");
+  assert.deepEqual(out.notes, [], "nothing in the answer had to be dropped");
 });

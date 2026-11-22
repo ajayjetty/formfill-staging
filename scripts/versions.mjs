@@ -12,10 +12,9 @@ export const VERSIONS = [
 // Who can move a check that is not a pass: the build session, the owner, or a key for a real model.
 const NEEDS = {
   A4: "owner: agree a written exception for the web never-fill rules", A7: "owner: agree that a data folder on disk is by design, or ask for a database",
-  C5: "owner: a word list kept outside the repo (with H4)", C6: "key", D2: "key", D4: "key", D7: "key", E3: "key", F1: "key", F7: "key", H1: "owner: a yes to install and run `gitleaks`", H4: "owner: the word list and the sweep",
-  J3: "key: the cost and time of a model call",
-  K2: "passes at the first release: there is no release to upgrade from", K5: "passes at the first release: there is no release to roll back", L5: "owner: or anyone, opening the 9 links a script could not tell", L6: "owner: a maintainer's name",
-  M1: "owner: a yes to install and run an accessibility checker", N3: "owner: read KNOWN_ISSUES.md",
+  C5: "owner: a word list kept outside the repo (with H4)", D7: "key: a further approved run that keeps the model's notes", H1: "owner: a yes to install and run `gitleaks`", H4: "owner: the word list and the sweep",
+  J3: "owner: a price to record",
+  K2: "passes at the first release: there is no release to upgrade from", K5: "passes at the first release: there is no release to roll back", L5: "owner: or anyone, opening the 9 links a script could not tell", M1: "owner: a yes to install and run an accessibility checker", N3: "owner: read KNOWN_ISSUES.md",
 };
 
 const tasks = [...readFileSync("TASKS.md", "utf8").matchAll(/^- \[(x| )\] \*\*(\d+)\.\*\* (.*)$/gm)].map((m) => ({ n: Number(m[2]), done: m[1] === "x", text: m[3] }));

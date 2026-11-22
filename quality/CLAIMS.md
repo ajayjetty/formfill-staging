@@ -13,7 +13,7 @@ One row per bullet of [README.md](../README.md). A proof is a named test (its fi
 | a name in angle brackets or braces: <date>, <<ci | tests/docx.test.ts: "finds every printed style of blank" |
 | an empty table cell to the right of a cell with | tests/docx.test.ts: "an empty table cell beside a label" |
 | Stand-in mode (the default with no key): links a | tests/propose.test.ts: "A4: with no model, a blank is linked only when its name is exactly a column's name"<br>tests/propose.test.ts: "with no key the stand-in is used"<br>tests/claims.test.ts: "README: "filling never calls a model"" |
-| Your own key: copy .env.example to .env and set | tests/propose.test.ts: "what would be sent to a model holds field names and form lines, and no record values"<br>NOT PROVEN: no call to a real model has ever been run from this project (no key on file). What would be sent is tested; what a model answers is not. See KNOWN_ISSUES.md |
+| Your own key: copy .env.example to .env and set | tests/propose.test.ts: "what would be sent to a model holds field names and form lines, and no record values"<br>file evals/runs/2026-11-22-claude-opus-5-5.json |
 | Letters from a list. Welcome letters, renewal no | tests/walkthrough.test.ts: "docs/USE-CASES.md: every command runs" |
 | Contracts with optional parts. A loan, hire or s | tests/form.test.ts: "contract: clauses are switched by rule" |
 | Applications and intake forms. A form with a tab | tests/form.test.ts: "application: table cells fill" |

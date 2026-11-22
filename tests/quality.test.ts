@@ -332,3 +332,9 @@ test("D3: every bug in the regression set names a test that exists", () => {
   assert.ok(rows.length >= 11);
   for (const [, file, title] of rows) assert.ok(readFileSync(file!, "utf8").includes(`test("${title}`), `${file} has no test starting: ${title}`);
 });
+
+test("no symbolic link is tracked, and node_modules is ignored whether it is a folder or a link", () => {
+  const links = execFileSync("git", ["ls-files", "-s"], { encoding: "utf8" }).split("\n").filter((l) => l.startsWith("120000"));
+  assert.deepEqual(links, []);
+  assert.match(readFileSync(".gitignore", "utf8"), /^node_modules$/m);
+});

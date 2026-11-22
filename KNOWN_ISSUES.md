@@ -26,7 +26,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 ## Not yet proven
 
 - **PDF output is proven with LibreOffice on Linux only**, in this repository's CI, on the three example forms. It has not been run on macOS or Windows, or with Gotenberg. Nobody has yet looked at the PDFs by eye. A font your machine lacks will be swapped and lines can move.
-- **The real model path has never been run against a live key here.** The request is checked against the SDK's types and the answer handling is tested with canned answers. The first run on your key is the first live run. There is no automatic fallback if the model declines; you get a plain error and can link by hand.
+- **A real model has been run once**, on 2026-11-22, on eight small made-up forms: 30 of 31 blanks right. It left "borrower address" for a person where `street_address` was expected. Accuracy on real forms is unknown. If the model declines or fails you get a plain error and can link by hand.
 - **No form saved by Microsoft Word or Google Docs is tested yet.** The tests cover the three example forms built by this project's own code, and twelve made-up forms in `examples/corpus/` saved as `.docx` by a different writer (macOS `textutil`). That writer drops tables, so tables are tested only on this project's own files. The engine was used on real forms before it was lifted, but none is in this repository.
 - **Filled files were checked by reading their text back**, with the project's own reader and with macOS `textutil`. They were not opened in Microsoft Word on the build machine.
 - **Speed has been measured once**, on generated files: see `docs/PERFORMANCE.md`. A long form saved by Word, PDF forms, and files of millions of rows have not been measured. A CSV is read whole into memory.
@@ -47,7 +47,7 @@ Rules of the code:
 
 - **A4, fails, on one point kept on purpose.** The never-fill rules for web pages (`src/web.ts`, `src/inpage.ts`) read a field's name and label for words like "password" and "card number". They only ever refuse a field. Removing them would break the hard rule that passwords and payment details are never typed, so they stay until the owner agrees a written exception. The proposer no longer matches words.
 - **A7, part.** Settings come from the environment and are read in one file. But forms and the log are kept in a folder on the server's own disk, and the log is a file, not standard output. What to do: put the data folder on a disk that is backed up; run one server per data folder.
-- **J3, part.** Fill times, with the median and slow end, are in `docs/PERFORMANCE.md`. No real model call has been made, so its time and cost are unknown. `formfill calls` will show them.
+- **J3, part.** Fill times and the model call's time and tokens are in `docs/PERFORMANCE.md`. Cost in money is not, because no price is on file.
 - **J6, fails.** There is no trace export.
 - **K2 and K5, part.** `UPGRADING.md` says how to upgrade and go back, and its checks run on frozen data folders. Nothing has been released, so nobody has upgraded or rolled back a real installation.
 - **K4, fails.** No restore drill has been run. What to do: back up the data folder; it is plain files.
@@ -55,7 +55,7 @@ Rules of the code:
 
 The model:
 
-- **C6, D2, D4, D5, D6, D7, F7, fail; E3 and F1, part. Nothing here has been run against a real model.** The success criteria, eight graded cases and a runner exist (`evals/`, `npm run eval`), but there is no recorded run against a real model, and no test of a real model being told to misbehave by the words of a form. What is tested is what would be sent (blank labels and field names, never values) and that whatever comes back is checked before use. What to do: treat a model's proposal as a draft, which the confirm step already makes you do.
+- **D5, D6, fail; D7, part.** There is one real run, so no release-to-release history and no human check of graders. That run did not keep the model's notes, so they were not reviewed. The runner keeps them from now on.
 
 Secrets, names, supply chain:
 
@@ -67,7 +67,6 @@ Secrets, names, supply chain:
 Docs and the screen:
 
 - **L5, part.** Inside links pass. Of 55 outside links, 46 answer, none is dead, and 9 could not be told by a script (`npm run check:links`). A person needs to open those 9.
-- **L6, part.** No maintainer is named yet.
 - **M1, M2, M3, fail.** The web screen has not been run through an accessibility checker. Its tests drive it in a simulated page; it was looked at by hand in a browser once, with no keyboard walk written down and no contrast measured. See `docs/ACCESSIBILITY.md`.
 - **N3, fails.** The owner has not yet read this file against the full list.
 

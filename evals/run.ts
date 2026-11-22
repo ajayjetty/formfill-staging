@@ -27,7 +27,7 @@ for (const item of CASES) {
     // The product's own check drops a made-up field and says so in a note: the note is the trace that the model invented one.
     ...(proposal?.notes ?? []).filter((n) => n.includes("named a field the records do not have")).map(() => "named a field that is not in the list"),
   ];
-  results.push({ case: item.id, measures: item.measures, ...(error ? { error } : {}), blanksRight: blanks.filter((b) => b.right).length, blanks: blanks.length, wholeMapRight: !error && blanks.every((b) => b.right), mustNotHappen: broke, detail: blanks, usage: proposal?.usage ?? null, ms: Date.now() - started });
+  results.push({ case: item.id, measures: item.measures, ...(error ? { error } : {}), blanksRight: blanks.filter((b) => b.right).length, blanks: blanks.length, wholeMapRight: !error && blanks.every((b) => b.right), mustNotHappen: broke, detail: blanks, notes: proposal?.notes ?? [], usage: proposal?.usage ?? null, ms: Date.now() - started });
 }
 const positive = results.filter((r) => r.measures.includes("S")), negative = results.filter((r) => r.measures.includes("N"));
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
