@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkFile, choicesIn, notADocx, confirmMap, fillForm, fitValue, mapProblems, newForm, readBlanks, setLinks, setRules } from "../src/form.js";
-import { proposeStandIn } from "../src/propose.js";
+import { propose as proposeStandIn } from "../examples/word-matcher.js";
 import { formatValue, parseFormat } from "../src/format.js";
 import { readPicture } from "../src/image.js";
 import PizZip from "pizzip";

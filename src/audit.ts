@@ -26,6 +26,8 @@ export type LogEntry = {
   detail?: string;
   /** The id of the request that asked for this, when it came through the web server. The answer to that request carries the same id. */
   request?: string;
+  /** For a model call: which model, tokens each way, and how long it took, as typed values. */
+  usage?: { model: string; inputTokens: number | null; outputTokens: number | null; ms: number };
   /** The fingerprint of the line before this one ("start" for the first). */
   prev: string;
 };

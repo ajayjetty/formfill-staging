@@ -42,7 +42,7 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 | `proposeMap` | function | Propose a map with whichever proposer the settings choose (config.ts), or with one of your own. |
 | `proposeWith` | function | Propose a map with a proposer of your own. |
 | `Proposer` | type | A proposer of your own. |
-| `proposeStandIn` | function | The stand-in proposer. |
+| `proposeStandIn` | function | The stand-in proposer, for use with no model. |
 | `proposeWithAnthropic` | function | The model proposer, on the builder's own key. |
 | `proposalRequest` | function | What is sent to the model, exactly. |
 | `readProposal` | function | A model's answer turned into a proposal. |

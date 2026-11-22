@@ -19,7 +19,7 @@ npm run cli -- add examples/forms/welcome-letter.docx --name "Welcome letter"
 ```
 
 ```bash
-npm run cli -- propose welcome-letter examples/records/members.csv
+npm run cli -- propose welcome-letter examples/records/members.csv --proposer examples/word-matcher.ts
 ```
 
 Read the proposed map. Here the stand-in gets all seven: the date becomes the date of the fill, the signature line is left for signing, and the rest come from the CSV.
@@ -49,7 +49,7 @@ npm run cli -- add examples/forms/loan-agreement.docx --name "Loan agreement"
 ```
 
 ```bash
-npm run cli -- propose loan-agreement examples/records/members.csv
+npm run cli -- propose loan-agreement examples/records/members.csv --proposer examples/word-matcher.ts
 ```
 
 The stand-in links eight of nine blanks and says the late fee is not linked. Link it, and write the two rules:
@@ -91,7 +91,7 @@ npm run cli -- add examples/forms/membership-application.docx --name "Membership
 ```
 
 ```bash
-npm run cli -- propose membership-application examples/records/members.csv
+npm run cli -- propose membership-application examples/records/members.csv --proposer examples/word-matcher.ts
 ```
 
 The stand-in proposes the date of the fill for the last "Date". It sits beside the applicant's signature, so it is the applicant's to write:

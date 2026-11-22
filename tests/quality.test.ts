@@ -290,3 +290,45 @@ test("K2: the two checks UPGRADING.md tells a person to run work on a data folde
   assert.match(page, /npx formfill forms/);
   assert.match(run("forms"), /loan-agreement\s+9 blanks\s+confirmed\s+Loan agreement/);
 });
+
+test("K1: a data folder written by the code as it stood at commit 040733d is read, verified and filled by today's code", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "formfill-q-"));
+  cpSync("tests/fixtures/data-commit-040733d", dir, { recursive: true });
+  const store = new Store(dir);
+  const form = await store.get("loan-agreement");
+  assert.deepEqual(await store.log.verify(), { ok: true, lines: 3 });
+  const records = await fromCsvFile("examples/records/members.csv");
+  const out = await fill({ form, file: await store.file("loan-agreement"), record: records.records.find((r) => r.full_name === "Carlos Sample & Sons")!, recordFrom: "members.csv, row 3", today: new Date("2026-11-21T12:00:00Z") });
+  assert.match(textOf(out.file), /Carlos Sample & Sons/);
+  await store.as("Ben").filled(form, "members.csv, row 3", out.report);
+  assert.equal((await store.log.verify()).ok, true, "new lines follow on from the old log");
+});
+
+test("J1 and J2: each run of the command has its own id on the log, and `calls` prints each model call's size, time and cost", { timeout: 60_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "formfill-q-"));
+  const form = join(dir, "card.docx");
+  writeFileSync(form, docx(p("Name: ____")));
+  const env = { ...process.env, FORMFILL_DATA_DIR: join(dir, "data"), FORMFILL_PROPOSER: "standin", FORMFILL_PRICE_IN_PER_MTOK: "", FORMFILL_PRICE_OUT_PER_MTOK: "" };
+  const run = (extra: Record<string, string>, ...args: string[]) => execFileSync(process.execPath, ["--import", "tsx", "src/cli.ts", ...args], { encoding: "utf8", env: { ...env, ...extra } });
+  run({}, "add", form); run({}, "remove", "card"); 
+  const store = new Store(join(dir, "data"));
+  const ids = (await store.log.read()).map((e) => e.request);
+  assert.equal(ids.length, 2);
+  assert.ok(ids.every((i) => /^[0-9a-f-]{36}$/.test(i!)));
+  assert.notEqual(ids[0], ids[1]);
+  assert.match(run({}, "calls"), /No model has been called/);
+  const again = await store.as("Ada").add(docx(p("Name: ____")), "Note", "note.docx");
+  await store.as("Ada").modelCalled(again, { model: "a-model", inputTokens: 2_000_000, outputTokens: 1_000_000, ms: 42 });
+  assert.match(run({}, "calls"), /a-model {2}2000000 in, 1000000 out {2}42 ms {2}cost unknown: no price is set/);
+  assert.match(run({ FORMFILL_PRICE_IN_PER_MTOK: "1.5", FORMFILL_PRICE_OUT_PER_MTOK: "2" }, "calls"), /42 ms {2}\$5\.0000/);
+});
+
+test("A3: no source file or export is unused", { timeout: 120_000 }, () => {
+  assert.match(execFileSync(process.execPath, ["scripts/check-unused.mjs"], { encoding: "utf8" }), /; 0 unused\./);
+});
+
+test("D3: every bug in the regression set names a test that exists", () => {
+  const rows = [...readFileSync("evals/REGRESSIONS.md", "utf8").matchAll(/^\| \d{4}-\d\d-\d\d \|.*`(tests\/\w+\.test\.ts)`: "([^"]+)" \|$/gm)];
+  assert.ok(rows.length >= 11);
+  for (const [, file, title] of rows) assert.ok(readFileSync(file!, "utf8").includes(`test("${title}`), `${file} has no test starting: ${title}`);
+});

@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newForm } from "../src/form.js";
 import { createServer } from "node:http";
-import { proposalRequest, proposeStandIn, proposeWithAnthropic, readProposal } from "../src/propose.js";
+import { propose as proposeStandIn } from "../examples/word-matcher.js";
+import { proposalRequest, proposeWithAnthropic, readProposal } from "../src/propose.js";
 import { config } from "../src/config.js";
 import { membershipApplication, welcomeLetter } from "../examples/make-forms.js";
 
@@ -120,4 +121,13 @@ test("J5: a model call that hangs is stopped with a clear message, tried once, a
     // And an address nothing listens on is said as that, not as a timeout.
     await assert.rejects(proposeWithAnthropic(form, ["full_name"], { apiKey: "test-key-not-real", model: "test-model", timeoutMs: 2000, baseURL: "http://127.0.0.1:9" }), /The model could not be reached\. Nothing was changed\./);
   } finally { for (const s of open) s.destroy(); hung.close(); }
+});
+
+test("A4: with no model, a blank is linked only when its name is exactly a column's name; no word is read for meaning", async () => {
+  const { docx, p } = await import("../examples/make-forms.js");
+  const form = newForm(docx(p("{Full name}") + p("{borrower name}") + p("Signature: ____") + p("Date: ____")), "x");
+  const { proposeStandIn: exact } = await import("../src/propose.js");
+  const out = exact(form, ["full_name", "date_of_birth", "signature_text"]);
+  assert.deepEqual(out.links, { b1: { fill: "record", field: "full_name" } });
+  assert.match(exact(form, ["full_name", "Full Name"]).notes.join(" "), /could be full_name or Full Name/);
 });

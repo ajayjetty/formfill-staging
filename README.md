@@ -56,13 +56,13 @@ Its records are a CSV ([examples/records/members.csv](examples/records/members.c
 npm run cli -- add examples/forms/loan-agreement.docx --name "Loan agreement"
 ```
 
-**2. Propose the map.** With no key, the stand-in proposer compares the words beside each blank with your column names. With your key, a model reads the blanks and the column names (never the rows).
+**2. Propose the map.** With no key, FormFill links only blanks named exactly like a column and you link the rest. This walk-through uses the example word matcher (`examples/word-matcher.ts`, not part of the product) to save typing. With your key, a model reads the blanks and the column names (never the rows).
 
 ```bash
-npm run cli -- propose loan-agreement examples/records/members.csv
+npm run cli -- propose loan-agreement examples/records/members.csv --proposer examples/word-matcher.ts
 ```
 
-Each blank is shown with the line it stands on and what it would be filled from. Here the stand-in links eight of nine and leaves the late fee unlinked.
+Each blank is shown with the line it stands on and what it would be filled from. Here the example matcher links eight of nine and leaves the late fee unlinked.
 
 **3. Correct and confirm.** Link what was missed, set the clause rules, and say yes.
 
@@ -190,6 +190,10 @@ const records = await fromCsvFile("members.csv");
 let form = newForm(file, "Welcome letter");              // finds the blanks, no model
 const proposal = await proposeMap(form, records.fields); // stand-in, or a model on your key
 form = setLinks(form, proposal.links, records.fields).form;
+form = setLinks(form, {                                  // with no model, you link what no column is named after
+  b1: { fill: "today" }, b2: { fill: "record", field: "full_name" }, b3: { fill: "record", field: "membership_number" },
+  b4: { fill: "record", field: "plan" }, b5: { fill: "record", field: "annual_fee" }, b6: { fill: "record", field: "fee_due_date" }, b7: { fill: "signing" },
+}, records.fields).form;
 // Show form.blanks and form.map to a person, and let them correct it. On their yes:
 form = confirmMap(form, records.fields);                 // throws while any blank is unlinked
 
@@ -204,7 +208,7 @@ This runs as written against the example letter and records (a test runs it). `f
 
 The only step that asks a model anything is the proposal of the map, and its answer is only ever a proposal that a person confirms.
 
-- **Stand-in mode** (the default with no key): a word matcher. No key, no network. Good for the demo and the tests.
+- **Stand-in mode** (the default with no key): links a blank only when its name is exactly a column's name. It guesses nothing; you link the rest. No key, no network.
 - **Your own key**: copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. That file is the one place a key goes. The model is sent the form's blanks (their labels and the lines they stand on) and the column names of your records. It is never sent a record's values.
 
 Filling never calls a model, with or without a key.

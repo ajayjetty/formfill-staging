@@ -110,7 +110,7 @@ export class Accounts {
 /** Whether an account may do something that needs `role`. An admin may do anything. */
 export const may = (account: Pick<Account, "roles">, role: Role): boolean => account.roles.includes("admin") || account.roles.includes(role);
 
-export type ApiKey = { name: string; roles: Role[]; hash: string; createdAt: string };
+type ApiKey = { name: string; roles: Role[]; hash: string; createdAt: string };
 
 /**
  * Keys for programs that call the web server: a builder's own app, a script, a recipe. A key is shown

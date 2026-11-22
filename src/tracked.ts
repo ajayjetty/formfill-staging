@@ -11,10 +11,10 @@ import PizZip from "pizzip";
 const HAS = /<w:(?:ins|del|moveFrom|moveTo)\b|<w:(?:rPr|pPr|tblPr|trPr|tcPr|sectPr)Change\b/;
 
 /** Whether a part's XML carries tracked changes. */
-export const hasTrackedChanges = (xml: string): boolean => HAS.test(xml);
+const hasTrackedChanges = (xml: string): boolean => HAS.test(xml);
 
 /** One part's XML with every tracked change accepted. */
-export function acceptTrackedChanges(xml: string): string {
+function acceptTrackedChanges(xml: string): string {
   if (!HAS.test(xml)) return xml;
   return xml
     // Struck or moved-away content goes, with its wrapper.

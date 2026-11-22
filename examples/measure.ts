@@ -25,7 +25,7 @@ console.log(`memory at the end: ${(process.memoryUsage().rss / 1024 / 1024).toFi
 
 // Per task, the middle and the slow end: each of the three example forms, read 200 times and filled 200 times.
 const { EXAMPLE_FORMS } = await import("./make-forms.js");
-const { proposeStandIn } = await import("../src/propose.js");
+const { propose: proposeStandIn } = await import("./word-matcher.js");
 const { fromCsvFile } = await import("../src/records.js");
 const members = await fromCsvFile("examples/records/members.csv");
 const spread = (ms: number[]) => { const s = [...ms].sort((x, y) => x - y); return `median ${s[Math.floor(s.length / 2)].toFixed(1)} ms, slowest 1 in 20 at ${s[Math.floor(s.length * 0.95)].toFixed(1)} ms or more, slowest ${s[s.length - 1].toFixed(1)} ms`; };

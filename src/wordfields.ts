@@ -54,7 +54,7 @@ function complexFields(para: string): string {
 }
 
 /** One part's XML with its content controls, form fields and merge fields written as printed blanks. */
-export function wordFieldsAsBlanks(xml: string): string {
+function wordFieldsAsBlanks(xml: string): string {
   if (!/<w:sdt\b|w:fldChar|<w:fldSimple\b/.test(xml)) return xml;
   let out = xml;
   // Simple merge fields.

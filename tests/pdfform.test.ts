@@ -5,7 +5,7 @@ import { fill, readForm } from "../src/any.js";
 import { confirmMap, mapProblems, newForm, setLinks } from "../src/form.js";
 import { emptyFields, fillPdfForm, newPdfForm, pdfFieldValues, readPdfBlanks } from "../src/pdfform.js";
 import { consentForm, EXAMPLE_PDF_CSV, EXAMPLE_PDF_FORMS, insuranceStyleApplication, taxStyleReturn } from "../src/pdfexamples.js";
-import { proposeStandIn } from "../src/propose.js";
+import { propose as proposeStandIn } from "../examples/word-matcher.js";
 import { fromCsvText } from "../src/records.js";
 
 const records = fromCsvText(EXAMPLE_PDF_CSV, "people.csv");

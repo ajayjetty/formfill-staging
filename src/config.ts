@@ -52,7 +52,7 @@ export function config(): Config {
  */
 export const SETTINGS = [
   "ANTHROPIC_API_KEY", "FORMFILL_PROPOSER", "FORMFILL_MODEL", "FORMFILL_DATA_DIR", "FORMFILL_PORT", "FORMFILL_HOST", "FORMFILL_ALLOWED_HOSTS",
-  "FORMFILL_TWO_PERSON", "FORMFILL_USER", "FORMFILL_WEBHOOK_URL", "FORMFILL_WEBHOOK_SECRET", "FORMFILL_NEW_PASSWORD", "SOFFICE_PATH", "GOTENBERG_URL",
+  "FORMFILL_TWO_PERSON", "FORMFILL_USER", "FORMFILL_WEBHOOK_URL", "FORMFILL_WEBHOOK_SECRET", "FORMFILL_NEW_PASSWORD", "SOFFICE_PATH", "GOTENBERG_URL", "FORMFILL_PRICE_IN_PER_MTOK", "FORMFILL_PRICE_OUT_PER_MTOK",
 ] as const;
 
 /** The PDF converter settings: a Gotenberg address, and where LibreOffice is when it is not in a usual place. */
@@ -68,6 +68,19 @@ export function serverSettings(): { host: string; allowedHosts: string[]; twoPer
     allowedHosts: (process.env.FORMFILL_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
     twoPerson: (process.env.FORMFILL_TWO_PERSON ?? "").toLowerCase() === "on",
   };
+}
+
+/**
+ * What the operator pays per million tokens, when they have said. FormFill holds no price of its own:
+ * with none set, a call's cost is shown as unknown. Used only to report; it never limits anything.
+ */
+export function modelPrices(): { inPerMillion: number; outPerMillion: number } | null {
+  loadEnvOnce();
+  const [i, o] = [process.env.FORMFILL_PRICE_IN_PER_MTOK, process.env.FORMFILL_PRICE_OUT_PER_MTOK].map((v) => v?.trim());
+  if (!i && !o) return null;
+  const [inPerMillion, outPerMillion] = [Number(i), Number(o)];
+  if (!i || !o || !(inPerMillion >= 0) || !(outPerMillion >= 0)) throw new Error("Set both FORMFILL_PRICE_IN_PER_MTOK and FORMFILL_PRICE_OUT_PER_MTOK, each a number, or neither.");
+  return { inPerMillion, outPerMillion };
 }
 
 /** The name to write in the log for someone using the command, when they set one. */

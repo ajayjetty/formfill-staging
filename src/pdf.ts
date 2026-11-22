@@ -26,7 +26,7 @@ const KNOWN_SOFFICE = [
   "/Applications/LibreOffice.app/Contents/MacOS/soffice",
 ];
 
-export function sofficePath(): string | null {
+function sofficePath(): string | null {
   const set = pdfSettings().sofficePath;
   if (set) return existsSync(set) ? set : null;
   for (const p of KNOWN_SOFFICE) if (existsSync(p)) return p;

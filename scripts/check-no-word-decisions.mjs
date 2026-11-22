@@ -27,7 +27,7 @@ const REVIEWED = {
   "image.ts": [FORMAT, 7, "PNG and JPEG signatures; a data URI's shape."],
   "inpage.ts": [MEANING, 12, "The never-fill rules read a field's name and label for words like password, card number, passport. They only ever REFUSE a field, never fill one."],
   "web.ts": [MEANING, 51, "HTML markup (format), and the same never-fill word rules as inpage.ts, plus CAPTCHA and sign-in detection by words in the page. They only ever refuse or stop."],
-  "propose.ts": [MEANING, 9, "The stand-in proposer matches the words of a blank's label against field names to PROPOSE a link, and knows a short word list in five languages. A person confirms every proposal, and it is not used when a model is configured, but it is word matching that decides what a blank is taken to mean."],
+  "propose.ts": [FORMAT, 9, "The stand-in compares a blank's name with a column's name whole, apart from case and punctuation. No word is read for meaning. The word matcher moved out of the product to examples/word-matcher.ts."],
   "store.ts": [FORMAT, 16, "Safe form ids and file names."],
   "server.ts": [FORMAT, 11, "Routes, headers, file names, a session cookie's shape."],
   "auth.ts": [FORMAT, 7, "The shape of an account name and a key."],

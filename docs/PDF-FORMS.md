@@ -21,7 +21,7 @@ npm run cli -- add examples/pdf/consent-form.pdf --name "Consent form"
 ```
 
 ```bash
-npm run cli -- propose consent-form examples/pdf/people.csv
+npm run cli -- propose consent-form examples/pdf/people.csv --proposer examples/word-matcher.ts
 ```
 
 A PDF field's name is whatever its author typed ("participant", "agree_take_part"), so the stand-in proposer gets less right here than on a Word form with labels. Link the rest by hand. A tick box takes a tick rule: ticked when the field says yes.

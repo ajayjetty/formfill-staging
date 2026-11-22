@@ -73,7 +73,7 @@ test("the command takes typed answers for what a record lacks, and saves them ba
   writeFileSync(join(dataDir, "answers.json"), JSON.stringify({ phone: "555-0199" }));
   const run = (args: string) => { try { return execFileSync("sh", ["-c", `node --import tsx src/cli.ts ${args}`], { env: { ...process.env, FORMFILL_DATA_DIR: dataDir, FORMFILL_PROPOSER: "standin", ANTHROPIC_API_KEY: "" }, encoding: "utf8" }); } catch (e) { return String((e as { stdout?: string }).stdout ?? ""); } };
   run(`add examples/forms/membership-application.docx --name "App"`);
-  run(`propose app "${csv}"`);
+  run(`propose app "${csv}" --proposer examples/word-matcher.ts`);
   run(`confirm app "${csv}"`);
   assert.match(run(`fill app "${csv}" --row 3`), /row 4 has nothing in: phone\. Give them with --answers/);
   const before = readFileSync(csv, "utf8");
@@ -101,7 +101,7 @@ test("docs/AUDIT.md: what its log table shows is what the log holds", { timeout:
   const dataDir = mkdtempSync(join(tmpdir(), "formfill-audit-"));
   const run = (args: string) => execFileSync("sh", ["-c", `node --import tsx src/cli.ts ${args}`], { env: { ...process.env, FORMFILL_DATA_DIR: dataDir, FORMFILL_PROPOSER: "standin", ANTHROPIC_API_KEY: "" }, encoding: "utf8" });
   run(`add examples/forms/welcome-letter.docx --name "Welcome letter" --by Ada`);
-  run("propose welcome-letter examples/records/members.csv --by Ada");
+  run("propose welcome-letter examples/records/members.csv --by Ada --proposer examples/word-matcher.ts");
   run("confirm welcome-letter examples/records/members.csv --by Ben");
   run(`fill welcome-letter examples/records/members.csv --row 1 --out "${join(dataDir, "o")}" --by Ben`);
   const log = run("log");

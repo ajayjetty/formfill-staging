@@ -41,7 +41,7 @@ export type ReportRow = {
 export type ClauseRow = { clause: string; included: boolean; why: string; problem: boolean };
 
 /** A part of the form that repeats for each item of a list: how many were written, and from where. */
-export type RepeatRow = { list: string; kind: "row" | "block"; rows: number | null; problem: boolean; said: string; source: string };
+type RepeatRow = { list: string; kind: "row" | "block"; rows: number | null; problem: boolean; said: string; source: string };
 
 /** The report that comes with every filled form: each blank, its value and its source, problems first. */
 export type FillReport = {
@@ -67,7 +67,7 @@ export type FillReport = {
   headline: string;
 };
 
-export const READ_BEFORE_IT_GOES = "A blank written another way would not have been found, so read the form before it goes.";
+const READ_BEFORE_IT_GOES = "A blank written another way would not have been found, so read the form before it goes.";
 
 const RANK: Record<RowState, number> = { not_placed: 0, missing: 1, not_linked: 2, left: 3, filled: 4, left_out: 5 };
 

@@ -68,7 +68,15 @@ test("the page, used as a person uses it: upload, records, propose, confirm, fil
     assert.equal(page.doc.querySelectorAll("#mapTable tbody tr").length, 12, "one row for each blank");
     assert.equal((page.$("confirmBtn") as HTMLButtonElement).disabled, true, "no yes while blanks are unlinked");
     await page.press(page.$("proposeBtn"));
-    assert.match(page.$("mapNotes").textContent!, /stand-in matcher \(no model\)/);
+    assert.match(page.$("mapNotes").textContent!, /Proposed with no model: only blanks named exactly like a column are linked/);
+    assert.equal((page.$("confirmBtn") as HTMLButtonElement).disabled, true, "what no column is named after waits for a person");
+    // The person links the rest from the lists, one at a time.
+    for (const [label, value] of [["Plan applied for", "field:plan"], ["Emergency contact (name)", "field:emergency_contact_name"], ["Emergency contact (phone)", "field:emergency_contact_phone"], ["Applicant signature", "signing"], ["Date", "today"]]) {
+      const sel = page.doc.querySelector(`select[aria-label='Where "${label}" is filled from']`) as HTMLSelectElement;
+      sel.value = value!;
+      sel.dispatchEvent(new page.dom.window.Event("change"));
+      await wait(500);
+    }
     assert.equal((page.$("confirmBtn") as HTMLButtonElement).disabled, false);
     assert.equal((page.$("fillBtn") as HTMLButtonElement).disabled, true, "no fill before the yes");
 

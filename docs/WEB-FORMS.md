@@ -21,7 +21,7 @@ npm run cli -- page examples/web/contact.html --url https://site.example/contact
 ```
 
 ```bash
-npm run cli -- propose contact-form examples/web/people.json
+npm run cli -- propose contact-form examples/web/people.json --proposer examples/word-matcher.ts
 ```
 
 ```bash

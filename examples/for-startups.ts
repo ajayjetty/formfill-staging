@@ -6,7 +6,8 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Store, confirmMap, fillForm, fromCsvText, mapProblems, proposeStandIn, setLinks } from "../src/index.js";
+import { propose as proposeStandIn } from "./word-matcher.js";
+import { Store, confirmMap, fillForm, fromCsvText, mapProblems, setLinks } from "../src/index.js";
 import { EXAMPLE_CSV, membershipApplication } from "../src/examples.js";
 
 const store = new Store(mkdtempSync(join(tmpdir(), "formfill-startup-")));

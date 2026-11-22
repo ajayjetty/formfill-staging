@@ -16,7 +16,7 @@ import { textOf } from "../src/docx.js";
 import { confirmMap, fillForm, newForm, setLinks, setRules } from "../src/form.js";
 import { fillPdfForm, newPdfForm } from "../src/pdfform.js";
 import { consentForm } from "../src/pdfexamples.js";
-import { proposeStandIn } from "../src/propose.js";
+import { propose as proposeStandIn } from "../examples/word-matcher.js";
 import { fromCsvFile } from "../src/records.js";
 import { loanAgreement } from "../examples/make-forms.js";
 

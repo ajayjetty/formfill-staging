@@ -10,7 +10,6 @@ import { EXAMPLE_CSV, EXAMPLE_FORMS } from "./examples.js";
 import { confirmMap, fillForm, newForm, setLinks, setRules } from "./form.js";
 import type { Link } from "./model.js";
 import { docxPdfEngine, docxToPdf, PdfFailed } from "./pdf.js";
-import { proposeStandIn } from "./propose.js";
 import { fromCsvFile } from "./records.js";
 import { reportMarkdown } from "./report.js";
 
@@ -24,6 +23,13 @@ const RULES: Record<string, ClauseRule[]> = {
     { clauseId: "late_fee", describedAs: "a late fee is set for this loan", when: [{ field: "late_fee_per_day", op: "exists" }] },
     { clauseId: "power_tool_safety", describedAs: "the item is powered", when: [{ field: "item_powered", op: "equals", value: "yes" }] },
   ],
+};
+
+const T: Link = { fill: "today" }, S: Link = { fill: "signing" }, R = (field: string): Link => ({ fill: "record", field });
+const EXAMPLE_LINKS: Record<string, Record<string, Link>> = {
+  "Welcome letter": { b1: T, b2: R("full_name"), b3: R("membership_number"), b4: R("plan"), b5: R("annual_fee"), b6: R("fee_due_date"), b7: S },
+  "Loan agreement": { b1: T, b2: R("full_name"), b3: R("street_address"), b4: R("item_description"), b5: R("loan_days"), b6: R("deposit"), b8: S, b9: S },
+  "Membership application": { b1: R("full_name"), b2: R("date_of_birth"), b3: R("email"), b4: R("phone"), b5: R("street_address"), b6: R("city"), b7: R("postcode"), b8: R("plan"), b9: R("emergency_contact_name"), b10: R("emergency_contact_phone"), b11: S, b12: T },
 };
 
 /** Run the demo into `dir`: forms/, records/ and out/ are written there. Returns how many forms were filled and how many need a look. */
@@ -41,9 +47,10 @@ export async function runDemo(dir: string, log: (line: string) => void = console
     let form = newForm(file, example.name, example.file);
     log(`== ${form.name}: ${form.blanks.length} blanks found${form.clauses.length ? `, optional clauses: ${form.clauses.join(", ")}` : ""}`);
 
-    const proposal = proposeStandIn(form, records.fields);
-    form = setLinks(form, proposal.links, records.fields, proposal.by).form;
-    log(`   stand-in proposed ${Object.keys(proposal.links).length} of ${form.blanks.length} links`);
+    // The demo's map is written out by hand: with no model, nothing in the product guesses what a blank means.
+    const links = EXAMPLE_LINKS[form.name] ?? {};
+    form = setLinks(form, links, records.fields, "the demo's own map").form;
+    log(`   the demo's map links ${Object.keys(links).length} of ${form.blanks.length} blanks`);
 
     for (const [label, link] of Object.entries(CORRECTIONS[form.name] ?? {})) {
       const blank = form.blanks.find((b) => b.label === label);

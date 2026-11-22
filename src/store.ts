@@ -40,14 +40,15 @@ export class Store {
   readonly log: AuditLog;
   /** Who is acting, for the log: a name the caller sets. */
   who = "unknown";
-  private request?: string;
+  /** The id of what asked for this work: one web request or one run of the command. Written on each log line. */
+  request?: string;
   /**
    * Say in the log that a model was asked for a proposal: which model, how many tokens went in and came
    * out, and how long it took. FormFill holds no price list, so it records the counts a bill is made from, not a cost.
    */
   modelCalled(form: Form, usage: { model: string; inputTokens: number | null; outputTokens: number | null; ms: number }): Promise<void> {
     const tokens = usage.inputTokens === null && usage.outputTokens === null ? "token counts not given" : `${usage.inputTokens ?? "?"} tokens in, ${usage.outputTokens ?? "?"} out`;
-    return this.note("model.called", form, `${usage.model}; ${tokens}; ${usage.ms} ms`);
+    return this.note("model.called", form, `${usage.model}; ${tokens}; ${usage.ms} ms`, usage);
   }
 
   /** Say in the log that a filled form was handed on (for signature, by email, to storage), and who approved it. */
@@ -73,8 +74,8 @@ export class Store {
   /** Resolves when every webhook message sent so far has been delivered or has failed. */
   settled(): Promise<unknown> { return this.outbox.sending; }
 
-  private async note(what: LogEntry["what"], form: Form, detail?: string): Promise<void> {
-    const entry = { who: this.who, what, form: form.id, formHash: form.fileHash, mapHash: mapHashOf(form), ...(detail ? { detail } : {}), ...(this.request ? { request: this.request } : {}) };
+  private async note(what: LogEntry["what"], form: Form, detail?: string, usage?: LogEntry["usage"]): Promise<void> {
+    const entry = { who: this.who, what, form: form.id, formHash: form.fileHash, mapHash: mapHashOf(form), ...(detail ? { detail } : {}), ...(usage ? { usage } : {}), ...(this.request ? { request: this.request } : {}) };
     await this.log.add(entry);
     const hook = this.webhook;
     if (!hook || !["form.filled", "map.changed", "map.confirmed", "form.added", "form.replaced"].includes(what)) return;

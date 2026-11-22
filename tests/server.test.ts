@@ -1,3 +1,6 @@
+import { propose as proposeByWords } from "../examples/word-matcher.js";
+import { fromCsvFile } from "../src/records.js";
+import { newForm } from "../src/form.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -26,6 +29,8 @@ const call = async (method: string, path: string, body?: unknown, headers: Recor
   return { status: res.status, data: res.headers.get("content-type")?.includes("json") ? await res.json() : Buffer.from(await res.arrayBuffer()) };
 };
 
+const recordFields = (await fromCsvFile("examples/records/members.csv")).fields;
+
 test("the web screen's whole path: upload, propose, correct, confirm, fill, download", async () => {
   assert.equal((await call("GET", "/")).status, 200);
   const up = await call("POST", "/api/forms?fileName=loan-agreement.docx", loanAgreement());
@@ -35,10 +40,10 @@ test("the web screen's whole path: upload, propose, correct, confirm, fill, down
   assert.match(shown.data.clauseTexts.late_fee, /^Late return\. If the item comes back after the term ends, the Borrower pays \[ +\] for each day it is late\.$/);
   assert.match(shown.data.clauseTexts.power_tool_safety, /^Powered equipment\./);
   const proposed = await call("POST", `/api/forms/${id}/propose`, { records });
-  assert.equal(proposed.data.problems.length, 1);
+  assert.equal(proposed.data.problems.length, 8, "with no model only the blank named exactly like a column is linked");
   assert.equal((await call("POST", `/api/forms/${id}/fill`, { records, index: 0 })).status, 409, "no fill before the yes");
   assert.equal((await call("POST", `/api/forms/${id}/confirm`, { records })).status, 409, "no yes while a blank is unlinked");
-  const fixed = await call("PUT", `/api/forms/${id}/map`, { records, links: { b7: { fill: "record", field: "late_fee_per_day" } }, rules: [{ clauseId: "late_fee", describedAs: "a late fee is set", when: [{ field: "late_fee_per_day", op: "exists" }] }] });
+  const fixed = await call("PUT", `/api/forms/${id}/map`, { records, links: { ...proposeByWords(newForm(loanAgreement(), "x"), recordFields).links, b7: { fill: "record", field: "late_fee_per_day" } }, rules: [{ clauseId: "late_fee", describedAs: "a late fee is set", when: [{ field: "late_fee_per_day", op: "exists" }] }] });
   assert.deepEqual(fixed.data.problems, []);
   assert.ok((await call("POST", `/api/forms/${id}/confirm`, { records })).data.form.confirmedAt);
   const filled = await call("POST", `/api/forms/${id}/fill`, { records, index: 1 });
@@ -148,7 +153,7 @@ test("the screen asks for what the record lacks: the fill says which fields, and
   const { membershipApplication } = await import("../examples/make-forms.js");
   const up = await call("POST", "/api/forms?fileName=membership-application.docx", membershipApplication());
   const id = up.data.id as string;
-  await call("POST", `/api/forms/${id}/propose`, { records });
+  await call("PUT", `/api/forms/${id}/map`, { records, links: proposeByWords(newForm(membershipApplication(), "x"), recordFields).links });
   await call("POST", `/api/forms/${id}/confirm`, { records });
   const first = await call("POST", `/api/forms/${id}/fill`, { records, index: 2 });
   assert.deepEqual(first.data.missing.map((m: { field: string; label: string }) => [m.field, m.label]), [["phone", "Phone"]]);

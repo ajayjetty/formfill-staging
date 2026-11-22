@@ -2,7 +2,8 @@
  * For builders: the library in about twenty lines. Reads a form, proposes and confirms a map,
  * fills one record, and prints the report.   npx tsx examples/for-builders.ts
  */
-import { confirmMap, fillForm, fromJsonValue, newForm, proposeStandIn, reportMarkdown, setLinks } from "../src/index.js";
+import { propose as proposeStandIn } from "./word-matcher.js";
+import { confirmMap, fillForm, fromJsonValue, newForm, reportMarkdown, setLinks } from "../src/index.js";
 import { welcomeLetter } from "../src/examples.js";
 
 const file = welcomeLetter(); // your own: await readFile("form.docx")

@@ -35,7 +35,7 @@ npm run cli -- add examples/forms/welcome-letter.docx --name "Welcome letter"
 ```
 
 ```bash
-npm run cli -- propose welcome-letter examples/records/members.csv
+npm run cli -- propose welcome-letter examples/records/members.csv --proposer examples/word-matcher.ts
 ```
 
 ```bash

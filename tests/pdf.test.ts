@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { confirmMap, fillForm, newForm, setLinks } from "../src/form.js";
 import { docxPdfEngine, docxToPdf } from "../src/pdf.js";
-import { proposeStandIn } from "../src/propose.js";
+import { propose as proposeStandIn } from "../examples/word-matcher.js";
 import { fromCsvFile } from "../src/records.js";
 import { EXAMPLE_FORMS } from "../examples/make-forms.js";
 import { execFileSync } from "node:child_process";

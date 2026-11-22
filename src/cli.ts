@@ -1,16 +1,18 @@
 #!/usr/bin/env node
+import { randomUUID } from "node:crypto";
+import { pathToFileURL } from "node:url";
 /** FormFill as a command. Run `formfill help`. */
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
-import { actingUser, config, newPasswordSetting, serverSettings } from "./config.js";
+import { actingUser, config, newPasswordSetting, serverSettings, modelPrices } from "./config.js";
 import { checkFile, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
 import { isPdf, readPdfBlanks } from "./pdfform.js";
 import { fetchWebPage, newWebForm, planWebFill, planWebFills, readWebPage, type WebPage } from "./web.js";
 import type { ClauseCondition } from "./clauses.js";
 import type { Form, Link, RecordSet } from "./model.js";
-import { docxPdfEngine, docxToPdf, PdfFailed } from "./pdf.js";
-import { proposeMap } from "./propose.js";
+import { docxToPdf, PdfFailed } from "./pdf.js";
+import { proposeMap, type Proposal } from "./propose.js";
 import { csvWithValues, fromApi, fromCsvFile, fromJsonFile, fromSqlite, fromSqliteTable, fromXlsxFile, joinRecordSets, jsonWithValues, pickRecord } from "./records.js";
 import { batchZip, fillBatch, summaryMarkdown } from "./batch.js";
 import { existsSync } from "node:fs";
@@ -56,6 +58,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill sweep --days N                       Remove filled files and reports older than N days (forms and the log stay)
   formfill key add <name> --roles filler | key list | key remove <name>
                                                 Keys for programs that call the web server (see docs/API.md)
+  formfill calls [--last N]                     Each model call: size, time, and cost when a price is set
   formfill log [--last N] [--verify]            What was done, by whom and when; --verify checks no line was changed
   formfill verify <filled file> <report.json> [--form <form>]
                                                 Check a filled file is the one its report was made for
@@ -71,7 +74,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Add --by "Name" to any command to say who is acting (default: your user name). Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["proposer", "name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -161,6 +164,8 @@ async function main(): Promise<void> {
   const store = new Store(c.dataDir);
   store.webhook = c.webhook;
   store.who = str(a.flags.by) ?? actingUser() ?? userInfo().username;
+  // One id per run of the command, so every log line it causes can be traced to that run.
+  store.request = randomUUID();
 
   if (cmd === "web") {
     const { startServer } = await import("./server.js");
@@ -237,6 +242,18 @@ async function main(): Promise<void> {
     const entries = await store.log.read();
     for (const e of entries.slice(-(Number(str(a.flags.last)) || 50))) console.log(`${e.at.slice(0, 16).replace("T", " ")}  ${e.who.padEnd(14)} ${e.what.padEnd(14)} ${e.form}${e.detail ? `  (${e.detail})` : ""}`);
     if (!check.ok) { console.log(`\nThe log is BROKEN at line ${check.brokenAt}: ${check.why}.`); process.exitCode = 2; }
+    return;
+  }
+  if (cmd === "calls") {
+    const calls = (await store.log.read()).filter((e) => e.what === "model.called").slice(-(Number(str(a.flags.last)) || 20));
+    if (!calls.length) { console.log("No model has been called from this data folder."); return; }
+    const price = modelPrices();
+    for (const e of calls) {
+      const u = e.usage;
+      if (!u) { console.log(`${e.at.slice(0, 16).replace("T", " ")}  ${e.form}  ${e.detail ?? ""}`); continue; }
+      const cost = !price ? "cost unknown: no price is set" : u.inputTokens === null || u.outputTokens === null ? "cost unknown: token counts not given" : `$${((u.inputTokens * price.inPerMillion + u.outputTokens * price.outPerMillion) / 1_000_000).toFixed(4)}`;
+      console.log(`${e.at.slice(0, 16).replace("T", " ")}  ${e.form}  ${u.model}  ${u.inputTokens ?? "?"} in, ${u.outputTokens ?? "?"} out  ${u.ms} ms  ${cost}`);
+    }
     return;
   }
   if (cmd === "verify") {
@@ -346,7 +363,9 @@ async function main(): Promise<void> {
 
   if (cmd === "propose") {
     const set = await loadRecords(a._[1], a.flags);
-    const proposal = await proposeMap(form, set.fields);
+    // A proposer of your own, from a file that exports propose(form, fields). What it returns is checked when the links are set.
+    const own = str(a.flags.proposer);
+    const proposal: Proposal = own ? (await import(pathToFileURL(resolve(own)).href) as { propose(f: typeof form, x: readonly string[]): Proposal }).propose(form, set.fields) : await proposeMap(form, set.fields);
     if (proposal.usage) await store.modelCalled(form, proposal.usage);
     const { form: next, refused } = setLinks({ ...form, map: {} }, proposal.links, set.fields, proposal.by);
     await store.save({ ...next, confirmedAt: null, proposedBy: proposal.by });

@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http";
 import * as webModule from "../src/web.js";
 import { fetchWebPage, newWebForm, neverFill, planWebFill, planWebFills, readWebPage } from "../src/web.js";
 import { confirmMap, mapProblems, setLinks } from "../src/form.js";
-import { proposeStandIn } from "../src/propose.js";
+import { propose as proposeStandIn } from "../examples/word-matcher.js";
 import { WEB_PAGES, WEB_RECORD } from "../src/webexamples.js";
 
 // The made-up site, served on this machine only. It counts every request, so a test can prove nothing was sent to it.

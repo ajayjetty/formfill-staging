@@ -13,7 +13,7 @@ npm run cli -- add examples/forms/welcome-letter.docx --name "Welcome letter" --
 ```
 
 ```bash
-npm run cli -- propose welcome-letter examples/records/members.csv --by Ada
+npm run cli -- propose welcome-letter examples/records/members.csv --by Ada --proposer examples/word-matcher.ts
 ```
 
 ```bash

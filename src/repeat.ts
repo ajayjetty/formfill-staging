@@ -21,7 +21,7 @@ const PLACEHOLDER = /\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}|\{\s*([A-Za-z0-9_.-]+)\s*\}
 
 /** A part of a form that repeats for each item of a list: a table row or a block of paragraphs. */
 export type Repeat = { list: string; kind: "row" | "block"; fields: string[] };
-export type RepeatDone = { list: string; kind: "row" | "block"; rows: number | null; problem: boolean; said: string };
+type RepeatDone = { list: string; kind: "row" | "block"; rows: number | null; problem: boolean; said: string };
 
 type Part = { at: number; xml: string; list: string; kind: "row" | "block" };
 

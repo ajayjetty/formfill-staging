@@ -6,7 +6,8 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { confirmMap, fillForm, fromCsvText, fromSqliteTable, newForm, proposeStandIn, setLinks, setRules } from "../src/index.js";
+import { propose as proposeStandIn } from "./word-matcher.js";
+import { confirmMap, fillForm, fromCsvText, fromSqliteTable, newForm, setLinks, setRules } from "../src/index.js";
 import { EXAMPLE_CSV, loanAgreement } from "../src/examples.js";
 
 // A made-up database table, built here only so the example runs on its own.

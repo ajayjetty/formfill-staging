@@ -191,7 +191,7 @@ export function mergeRuns(xml: string, tokens?: string[]): string {
 }
 
 /** A blank found in the form's text, with the words the form prints around it. */
-export type Placeholder = {
+type Placeholder = {
   token: string;
   label: string;
   count: number;
@@ -202,34 +202,10 @@ export type Placeholder = {
   rowLabel: string;
 };
 
-/** A blank named by its label ("Name") as the form writes it ("(Name)", "*Name*", "#Name") when the text has that form. */
-export function blankTokensOf(text: string, keys: string[]): Map<string, string> {
-  const out = new Map<string, string>();
-  const named = new Set(keys.map((k) => String(k ?? "").trim()));
-  const wholeLines = new Set((text ?? "").split("\n").map((l) => l.trim().replace(/:$/, "")));
-  for (const raw of keys) {
-    const k = String(raw ?? "").trim();
-    if (!k) continue;
-    const marked = wholeLines.has(k) ? undefined
-      : [`(${k})`, `*${k}*`, `#${k}`, `$${k}`].find((t) => !named.has(t) && (text ?? "").includes(t));
-    const asGiven = marked ?? k;
-    const inBrackets = bracketedBlank(asGiven);
-    out.set(raw, (text ?? "").includes(inBrackets) ? inBrackets : asGiven);
-  }
-  return out;
-}
-
-/** A named blank that carries the form's own words beside its brackets ("() Years") is the bracketed part alone. */
-export function bracketedBlank(token: string): string {
-  const t = String(token ?? "").trim();
-  const groups = t.match(/\([^()]*\)/g);
-  return groups && groups.length === 1 && groups[0] !== t ? groups[0] : t;
-}
-
 const NOT_A_SIGN = new RegExp("[\\p{L}\\p{N}(\\[{\"'“‘:]", "u");
 
 /** The sign straight against a blank on its left ("$") and the words after it to the end of their phrase. */
-export function aroundBlank(before: string, after: string): { leadingMark?: string; trailingWords?: string } {
+function aroundBlank(before: string, after: string): { leadingMark?: string; trailingWords?: string } {
   const run = before.match(/(\S+)$/)?.[1] ?? "";
   const mark = run && !NOT_A_SIGN.test(run) ? run : "";
   const phrase = after.split(/[.;:()\[\]]/)[0].trim().split(/\s+/).filter(Boolean).slice(0, 8).join(" ");
@@ -345,45 +321,11 @@ export function blanksIn(text: string, tokens: string[], parts?: Record<string, 
 
 const BARE_WORD = /^[A-Za-z][A-Za-z ]*:?$/;
 
-export const isBareWord = (token: string): boolean => BARE_WORD.test(token);
-
 const aloneOnLine = (token: string): RegExp =>
   new RegExp(`^${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${token.endsWith(":") ? "" : ":?"}$`);
 
-/** Whether a line of the text is this bare word alone. */
-export function standsAlone(text: string, token: string): boolean {
-  const want = aloneOnLine(token);
-  return (text ?? "").split("\n").some((l) => want.test(l.trim()));
-}
-
-/** What still stands on the page after filling: each line that still holds one of the form's blank marks, outside blanks that were deliberately left. */
-export function standingMarks(pageText: string, marks: string[], within: string[]): Array<{ mark: string; line: string }> {
-  const out: Array<{ mark: string; line: string }> = [];
-  const page = pageText ?? "";
-  const held = new Array<boolean>(page.length).fill(false);
-  for (const w of within) for (let at = w ? page.indexOf(w) : -1; at >= 0; at = page.indexOf(w, at + 1)) held.fill(true, at, at + w.length);
-  let from = 0;
-  for (const raw of page.split("\n")) {
-    const line = raw.split("").map((ch, i) => (held[from + i] ? "\u0000" : ch)).join("");
-    for (const mark of marks) for (const at of placesIn(line, mark)) out.push({ mark, line: lineAround(raw, at, mark.length) });
-    from += raw.length + 1;
-  }
-  return out;
-}
-
-/** A line that still shows a mark, cut to the three words each side of it. */
-export function aroundMark(line: string, mark: string): string {
-  const text = String(line ?? "").replace(/\s+/g, " ").trim();
-  const at = mark ? text.indexOf(mark) : -1;
-  if (at < 0) return text;
-  const before = text.slice(0, at).trim().split(" ").filter(Boolean);
-  const after = text.slice(at + mark.length).trim().split(" ").filter(Boolean);
-  const kept = [...before.slice(-3), mark, ...after.slice(0, 3)].join(" ");
-  return `${before.length > 3 ? "… " : ""}${kept}${after.length > 3 ? " …" : ""}`;
-}
-
 /** Replace every paragraph whose whole text is `token`, keeping its formatting. A bare label ("Use:") keeps the label and takes the value after a tab. */
-export function fillWholeParagraphs(xml: string, token: string, value: string): string {
+function fillWholeParagraphs(xml: string, token: string, value: string): string {
   const want = aloneOnLine(token);
   return xml.replace(PARAGRAPH, (para) => {
     const text = xmlToText(para).trim();
@@ -398,24 +340,9 @@ export function fillWholeParagraphs(xml: string, token: string, value: string): 
   });
 }
 
-/** A bold line printed first on the page ("Draft"), above the form's own first line. */
-export function withTopLine(buffer: Buffer, text: string): Buffer {
-  const t = String(text ?? "").trim();
-  if (!t) return buffer;
-  const zip = new PizZip(buffer);
-  const xml = zip.file(DOC_PART)?.asText();
-  if (!xml) return buffer;
-  const at = xml.search(/<w:body[^>]*>/);
-  if (at < 0) return buffer;
-  const open = xml.slice(at).match(/<w:body[^>]*>/)![0];
-  const line = `<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${escapeXml(t)}</w:t></w:r></w:p>`;
-  zip.file(DOC_PART, xml.slice(0, at + open.length) + line + xml.slice(at + open.length));
-  return zip.generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer;
-}
-
 /** Two ways to read a Word file's text: "form" (every run as the file holds it) and "stored" (the final text, tracked deletions left out). */
-export type WordTextMode = "form" | "stored";
-export function wordText(buffer: Buffer, mode: WordTextMode): string {
+type WordTextMode = "form" | "stored";
+function wordText(buffer: Buffer, mode: WordTextMode): string {
   const zip = new PizZip(buffer);
   const xml = zip.file(DOC_PART)?.asText() ?? "";
   if (mode === "form") return xmlToText(xml);
@@ -434,7 +361,7 @@ export function textOf(buffer: Buffer): string {
 const LETTERHEAD_PART = /^word\/(header|footer)\d*\.xml$/;
 
 /** Whether a token is written with one of the marks a named blank is known by: in brackets, between stars, behind # or $. */
-export function writtenAsBlank(token: string): boolean {
+function writtenAsBlank(token: string): boolean {
   const t = String(token ?? "").trim();
   if (t.length < 2) return false;
   return (t.startsWith("(") && t.endsWith(")")) || (t.length > 2 && t.startsWith("*") && t.endsWith("*")) || t.startsWith("#") || t.startsWith("$");
@@ -443,24 +370,9 @@ export function writtenAsBlank(token: string): boolean {
 const WRITTEN_AS_BLANK = /\([^()\n]*\)|\*[^*\n]+\*|[#$][A-Za-z][A-Za-z0-9]*/g;
 
 /** The blanks written as blanks in a line, outside some words of it. */
-export function marksInLine(line: string, outside = ""): string[] {
+function marksInLine(line: string, outside = ""): string[] {
   const bare = outside ? String(line ?? "").split(outside).join(" ") : String(line ?? "");
   return Array.from(new Set(bare.match(WRITTEN_AS_BLANK) ?? []));
-}
-
-/** The text a form's blanks are looked for in: its body, then the marked blanks of its header and footer, one a line. */
-export function formTextOf(buffer: Buffer): string {
-  const body = textOf(buffer);
-  const marked = letterheadText(buffer).split("\n").flatMap((line) => line.match(WRITTEN_AS_BLANK) ?? []);
-  return marked.length ? `${body}\n${marked.join("\n")}` : body;
-}
-
-/** The text of the header and footer parts. */
-export function letterheadText(buffer: Buffer): string {
-  const zip = new PizZip(buffer);
-  return zip.file(LETTERHEAD_PART)
-    .map((f) => xmlToText(f.asText())).join("\n")
-    .split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
 }
 
 /** The parts beside the body that can hold blanks: headers, footers, footnotes and endnotes. Headers first, as a page reads. */
@@ -496,20 +408,6 @@ export function fillLetterheadPart(buffer: Buffer, partName: string, values: Rec
   return { buffer: done.generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer, filled: out.filled };
 }
 
-/** Whether the header or footer holds a picture. */
-export function letterheadHasPicture(buffer: Buffer): boolean {
-  return new PizZip(buffer).file(LETTERHEAD_PART).some((f) => /<w:drawing[\s>]|<w:pict[\s>]/.test(f.asText()));
-}
-
-/** Which of header or footer holds a text. */
-export function letterheadPartOf(buffer: Buffer, text: string): "header" | "footer" | null {
-  const zip = new PizZip(buffer);
-  for (const f of zip.file(LETTERHEAD_PART)) {
-    if (xmlToText(f.asText()).indexOf(text) >= 0) return f.name.indexOf("footer") >= 0 ? "footer" : "header";
-  }
-  return null;
-}
-
 /** WordprocessingML to text. Tab stops in paragraph properties are where tabs land, not tabs, and are left out. */
 export function xmlToText(xml: string): string {
   return xml
@@ -525,7 +423,7 @@ export function xmlToText(xml: string): string {
 }
 
 /** What a fill did: the new file, which blanks took a value, which still stand, and which clauses were taken out. */
-export type FillResult = {
+type FillResult = {
   buffer: Buffer;
   filled: string[];
   unfilled: string[];
@@ -539,7 +437,7 @@ export type BlankNaming = { part?: string; everyPlace?: boolean;
   ofRecord?: boolean };
 
 /** Why a value did not go in: `inside` an ordinary word; `places` the text stands in more than one place; `part` the part is not once in its words; `absent` the form does not hold it. */
-export type NotTaken = { token: string; why: "inside" | "places" | "part" | "absent"; lines: string[];
+type NotTaken = { token: string; why: "inside" | "places" | "part" | "absent"; lines: string[];
   marks?: string[] };
 
 function placesIn(text: string, token: string): number[] {
@@ -553,33 +451,8 @@ function lineAround(text: string, at: number, length: number): string {
   return `${at > 60 ? "…" : ""}${text.slice(Math.max(0, at - 60), at + length + 60)}${at + length + 60 < text.length ? "…" : ""}`.replace(/\s+/g, " ").trim();
 }
 
-/** Places a form leaves for a value that no named blank covers: a short label alone on its line, a run of dashes standing as a word. */
-export function placesToName(buffer: Buffer, named: ReadonlyArray<{ token: string; field?: string | null; everyPlace?: boolean }>, optional: string,
-  written: readonly string[] = []): Array<{ mark: string; line: string; where?: "letterhead" }> {
-  const tokens = [...named.map((p) => p.token), ...written].filter(Boolean).sort((a, b) => b.length - a.length);
-  const masked = (line: string) => tokens.reduce((t, w) => t.split(w).join("\u0000".repeat(w.length)), line);
-  const out: Array<{ mark: string; line: string; where?: "letterhead" }> = [];
-  const letterhead = letterheadText(buffer).split("\n");
-  for (const raw of textOf(buffer).split("\n")) {
-    const line = masked(raw).trim();
-    if (!line) continue;
-    if (BARE_WORD.test(line) && line.endsWith(":") && line.split(" ").length <= 3) { out.push({ mark: line, line }); continue; }
-    if (BARE_WORD.test(line) && !line.includes(" ") && letterhead.some((l) => wholeWordAt(l, line).length)) { if (!out.some((o) => o.mark === line)) out.push({ mark: line, line }); continue; }
-    const dashes = line.split(/[\s\u0000]+/).filter((w) => /^[-\u2013\u2014]+$/.test(w));
-    const single = dashes.filter((d) => d.length === 1 && d !== "\u2014");
-    const marks = [...dashes.filter((d) => d.length >= 2), ...(single.length >= 2 ? single : [])];
-    if (marks.length) out.push({ mark: marks[0], line: lineAround(raw, Math.max(0, raw.indexOf(marks[0])), marks[0].length) });
-  }
-  for (const p of named) {
-    if (!p.field || p.field === optional || p.everyPlace !== undefined || (p.field.startsWith("$") && !(p as { part?: string }).part) || writtenAsBlank(p.token)) continue;
-    const at = letterhead.find((l) => wholeWordAt(l, p.token).length);
-    if (at) out.push({ mark: p.token, line: at.replace(/\s+/g, " ").trim(), where: "letterhead" });
-  }
-  return out;
-}
-
 /** Where a text stands in a line as whole words. */
-export function wholeWordAt(text: string, token: string): number[] {
+function wholeWordAt(text: string, token: string): number[] {
   const wordChar = (c: string | undefined) => !!c && /[A-Za-z0-9]/.test(c);
   return placesIn(text, token).filter((at) => !wordChar(text[at - 1]) && !wordChar(text[at + token.length]));
 }
@@ -720,7 +593,7 @@ export function fillDocx(
 }
 
 /** A new line in the form's own layout, added after the paragraph that holds `token`. */
-export function addLineAfter(xml: string, token: string, label: string, text: string): string {
+function addLineAfter(xml: string, token: string, label: string, text: string): string {
   const paras = Array.from(xml.matchAll(PARAGRAPH)).filter((m) => textsOf(m[0]).some((t) => t.includes(token)));
   const hit = paras[paras.length - 1];
   if (!hit || hit.index == null) return xml;
