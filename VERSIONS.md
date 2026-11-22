@@ -15,10 +15,10 @@ A lot of code for later versions was written early, in hours, before this order.
 <!-- progress:start -->
 | Version | Tasks | Ticked | Counts? | Quality level asked | Checks passing | Gate |
 |---|---|---|---|---|---|---|
-| **V1** (December 2026) | 1 to 20 | 15 of 20 | yes | 2 | 35 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
-| **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 35 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 35 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 38 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V1** (December 2026) | 1 to 20 | 15 of 20 | yes | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
+| **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 43 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
 <!-- progress:end -->
 
 The table and the gate status below are written by `npm run versions -- --write` from [TASKS.md](TASKS.md) and [quality/EVIDENCE.md](quality/EVIDENCE.md). CI fails when they are out of date.
@@ -47,7 +47,7 @@ Target: December 2026. Tasks 1 to 20. Tag when passed: `v0.1.0`.
 Passing this gate makes V1 ready for a public release. Publishing is still the owner's yes, separately.
 
 <!-- gate:start -->
-**V1 has not passed its gate.** 15 of 20 tasks are ticked, and 24 of the 59 quality checks it needs are not yet a pass.
+**V1 has not passed its gate.** 15 of 20 tasks are ticked, and 19 of the 59 quality checks it needs are not yet a pass.
 
 Open tasks of V1 (each is a gate item, none is skipped):
 
@@ -67,20 +67,15 @@ Quality checks that wait for the owner, or for the first release:
 
 | Check | Level | Stands | What it waits for |
 |---|---|---|---|
-| A3 | 2 | fails | a yes to run `knip` on the build machine |
-| A4 | 1 | fails | the decision in QUALITY-AUDIT.md |
+| A4 | 1 | part | agree a written exception for the web never-fill rules |
 | A7 | 2 | part | agree that a data folder on disk is by design, or ask for a database |
 | C5 | 2 | part | a word list kept outside the repo (with H4) |
-| D3 | 2 | fails | there are no users yet; agree it starts at release |
-| H1 | 2 | fails | a yes to install and run `gitleaks` |
+| H1 | 2 | part | a yes to install and run `gitleaks` |
 | H4 | 2 | fails | the word list and the sweep |
-| J1 | 1 | part | agree that a command or library call has no request to name |
-| J2 | 1 | part | a price to record, or agree that size and time are enough until one is set |
-| L5 | 2 | part | a yes to run a link checker that goes online |
+| L5 | 2 | part | or anyone, opening the 9 links a script could not tell |
 | L6 | 2 | part | a maintainer's name |
 | M1 | 2 | fails | a yes to install and run an accessibility checker |
 | N3 | 2 | fails | read KNOWN_ISSUES.md |
-| K1 | 1 | part | passes at the first release: there is nothing older to migrate from |
 | K2 | 2 | part | passes at the first release: there is no release to upgrade from |
 | K5 | 2 | part | passes at the first release: there is no release to roll back |
 

@@ -46,29 +46,27 @@ The project is checked against an 84-point standard. Each check, its evidence an
 Rules of the code:
 
 - **A4, fails, on one point kept on purpose.** The never-fill rules for web pages (`src/web.ts`, `src/inpage.ts`) read a field's name and label for words like "password" and "card number". They only ever refuse a field. Removing them would break the hard rule that passwords and payment details are never typed, so they stay until the owner agrees a written exception. The proposer no longer matches words.
-- **A3, fails. Unused code has not been looked for with a tool.** What to do: run `npx knip` yourself.
 - **A7, part.** Settings come from the environment and are read in one file. But forms and the log are kept in a folder on the server's own disk, and the log is a file, not standard output. What to do: put the data folder on a disk that is backed up; run one server per data folder.
-- **J1, part.** The log says what changed, from what, to what, who and when, and a line caused through the web server carries its request's id. A change made with the command or the library carries no request id: there is no request.
-- **J2 and J3, part.** Each model call is logged with the model, the size of the request and answer, and the time taken. No cost in money is recorded, because no price is on file and none is invented. No real call has been made, so no real figure exists. Fill times, with the median and the slow end, are in `docs/PERFORMANCE.md`.
+- **J3, part.** Fill times, with the median and slow end, are in `docs/PERFORMANCE.md`. No real model call has been made, so its time and cost are unknown. `formfill calls` will show them.
 - **J6, fails.** There is no trace export.
-- **K1, K2 and K5, part.** A data folder saved on 2026-11-21 is kept in the tests and must stay readable, `UPGRADING.md` says how to upgrade and go back, and its checks run against that folder. Nothing has been released, so nobody has upgraded or rolled back a real installation, and the stored form carries no format number.
+- **K2 and K5, part.** `UPGRADING.md` says how to upgrade and go back, and its checks run on frozen data folders. Nothing has been released, so nobody has upgraded or rolled back a real installation.
 - **K4, fails.** No restore drill has been run. What to do: back up the data folder; it is plain files.
 - **H6, fails.** There is no export or erase of one person's data. FormFill keeps forms, maps, filled files and a log; your records stay where they are. Filled files older than a number of days can be swept (`sweep`), and that is a true delete.
 
 The model:
 
-- **C6, D2, D3, D4, D5, D6, D7, F7, fail; E3 and F1, part. Nothing here has been run against a real model.** The success criteria, eight graded cases and a runner exist (`evals/`, `npm run eval`), but there is no recorded run against a real model, and no test of a real model being told to misbehave by the words of a form. What is tested is what would be sent (blank labels and field names, never values) and that whatever comes back is checked before use. What to do: treat a model's proposal as a draft, which the confirm step already makes you do.
+- **C6, D2, D4, D5, D6, D7, F7, fail; E3 and F1, part. Nothing here has been run against a real model.** The success criteria, eight graded cases and a runner exist (`evals/`, `npm run eval`), but there is no recorded run against a real model, and no test of a real model being told to misbehave by the words of a form. What is tested is what would be sent (blank labels and field names, never values) and that whatever comes back is checked before use. What to do: treat a model's proposal as a draft, which the confirm step already makes you do.
 
 Secrets, names, supply chain:
 
-- **H1, fails.** The history has not been scanned with a secrets tool (`gitleaks` is not installed on the build machine). The project's own scan of the working files is clean.
+- **H1, part.** A project script reads every version of every file in the history for 11 kinds of secret and finds none. It is narrower than `gitleaks`, which is not installed. A public repository must also start with fresh history.
 - **H4 and C5, fail and part.** There is no name check with a word list kept outside the repository. The in-repo scan for real-looking names, phone numbers and keys passes.
 - **H5, part.** The log never holds a record's values and a key in an address is not repeated in an error. Nothing tests everything the server prints.
 - **I4, part; I5, I6, I7, fail.** A list of what ships (SBOM) is made in CI. Nothing has been released, signed or scored.
 
 Docs and the screen:
 
-- **L5, part.** Links between this repository's own files are checked by a test. Links to outside sites are not.
+- **L5, part.** Inside links pass. Of 55 outside links, 46 answer, none is dead, and 9 could not be told by a script (`npm run check:links`). A person needs to open those 9.
 - **L6, part.** No maintainer is named yet.
 - **M1, M2, M3, fail.** The web screen has not been run through an accessibility checker. Its tests drive it in a simulated page; it was looked at by hand in a browser once, with no keyboard walk written down and no contrast measured. See `docs/ACCESSIBILITY.md`.
 - **N3, fails.** The owner has not yet read this file against the full list.

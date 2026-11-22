@@ -7,17 +7,38 @@ Updated: 2026-11-21. Private staging repo: `ajayjetty/formfill-staging`. Nothing
 <!-- versions:start -->
 | Version | Tasks | Ticked | Counts? | Quality level asked | Checks passing | Gate |
 |---|---|---|---|---|---|---|
-| **V1** (December 2026) | 1 to 20 | 15 of 20 | yes | 2 | 35 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
-| **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 35 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 35 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 38 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V1** (December 2026) | 1 to 20 | 15 of 20 | yes | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
+| **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 40 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 43 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
 
-Working on **V1** only. Its gate is not passed: 5 of its tasks are open (12, 13, 16, 19, 20; all need the owner or a key) and 24 quality checks are not yet a pass (0 the build session can move, 16 wait for the owner, 8 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
+Working on **V1** only. Its gate is not passed: 5 of its tasks are open (12, 13, 16, 19, 20; all need the owner or a key) and 19 quality checks are not yet a pass (0 the build session can move, 11 wait for the owner, 8 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
 <!-- versions:end -->
+
+## Owner list for V1
+
+Everything left in V1 that only the owner can do. The build session has nothing else open in V1.
+
+1. **Model key for this project** (a paid run, so it waits for him). Then `npm run eval` and task 12's live proposal. Unlocks tasks 12 and 13 and C6, D2, D4, D7, E3, F1, F7, J3.
+2. **Hand test** (task 19) with `MANUAL_TEST.md`, on a form of his own saved by Word and one saved by Google Docs. Then tag `v0.1.0` (task 20).
+3. **A4:** agree a written exception for the web never-fill rules (they only refuse a field).
+4. **Name sweep:** the word list kept outside the repo (H4, C5).
+5. **A yes to install and run** `gitleaks` (H1) and an accessibility checker (M1).
+6. **Agree** the ten checks set aside as not applying, and that a data folder on disk is by design (A7).
+7. **A maintainer's name and contact** (L6).
+8. **Read** `KNOWN_ISSUES.md` (N3) and the launch post (task 16). Open the 9 outside links a script could not check (L5; `npm run check:links` lists them).
+9. **Keep or change:** `sweep` truly deletes old filled files; a webhook goes out with no yes per message.
+10. **At the first release, which is his yes:** K2 and K5 can then pass.
+
+## Decisions taken without asking (owner's order, 2026-11-22)
+
+- **The no-key proposer now links exact names only.** QUALITY.md A4 forbids word matching. With no key, more blanks are left for a person to link. The old matcher is in `examples/word-matcher.ts`, outside the package, for the walk-throughs.
+- **The web never-fill word rules stay,** because the hard rule on passwords and payment details outranks A4. A4 stays open until he agrees.
+- **The app running on port 4321 was not restarted,** so it still has the older proposer until someone restarts it.
 
 ## Quality (the owner's order of 2026-11-21: quality outranks task count)
 
-Audited against the 84-check standard. **FormFill does not hold level 1 yet.** Of 84 checks: 38 pass, 14 part, 22 fail, 10 do not apply. Level 1: 14 of 19 pass; A4 fails (word matching decides meaning in three files, an owner decision); J1, J2 and K1 are part. The audit, what was fixed, and what waits for the owner: [QUALITY-AUDIT.md](QUALITY-AUDIT.md). One line of evidence per check: [quality/EVIDENCE.md](quality/EVIDENCE.md). Each README claim and its proof: [quality/CLAIMS.md](quality/CLAIMS.md).
+Audited against the 84-check standard. **FormFill does not hold level 1 yet.** Of 84 checks: 43 pass, 13 part, 18 fail, 10 do not apply. Level 1: 17 of 19 pass; A4 is part; M4 is set aside. The audit, what was fixed, and what waits for the owner: [QUALITY-AUDIT.md](QUALITY-AUDIT.md). One line of evidence per check: [quality/EVIDENCE.md](quality/EVIDENCE.md). Each README claim and its proof: [quality/CLAIMS.md](quality/CLAIMS.md).
 
 No new features are being added. Tasks 16, 72, 114 and 135 were unticked in the audit. Only V1's ticks count today (see the table above).
 

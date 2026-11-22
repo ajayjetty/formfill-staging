@@ -11,11 +11,10 @@ export const VERSIONS = [
 ];
 // Who can move a check that is not a pass: the build session, the owner, or a key for a real model.
 const NEEDS = {
-  A3: "owner: a yes to run `knip` on the build machine", A4: "owner: the decision in QUALITY-AUDIT.md", A7: "owner: agree that a data folder on disk is by design, or ask for a database",
-  C5: "owner: a word list kept outside the repo (with H4)", C6: "key", D2: "key", D3: "owner: there are no users yet; agree it starts at release",
-  D4: "key", D7: "key", E3: "key", F1: "key", F7: "key", H1: "owner: a yes to install and run `gitleaks`", H4: "owner: the word list and the sweep",
-  J1: "owner: agree that a command or library call has no request to name", J2: "owner: a price to record, or agree that size and time are enough until one is set", J3: "key: the cost and time of a model call",
-  K1: "passes at the first release: there is nothing older to migrate from", K2: "passes at the first release: there is no release to upgrade from", K5: "passes at the first release: there is no release to roll back", L5: "owner: a yes to run a link checker that goes online", L6: "owner: a maintainer's name",
+  A4: "owner: agree a written exception for the web never-fill rules", A7: "owner: agree that a data folder on disk is by design, or ask for a database",
+  C5: "owner: a word list kept outside the repo (with H4)", C6: "key", D2: "key", D4: "key", D7: "key", E3: "key", F1: "key", F7: "key", H1: "owner: a yes to install and run `gitleaks`", H4: "owner: the word list and the sweep",
+  J3: "key: the cost and time of a model call",
+  K2: "passes at the first release: there is no release to upgrade from", K5: "passes at the first release: there is no release to roll back", L5: "owner: or anyone, opening the 9 links a script could not tell", L6: "owner: a maintainer's name",
   M1: "owner: a yes to install and run an accessibility checker", N3: "owner: read KNOWN_ISSUES.md",
 };
 

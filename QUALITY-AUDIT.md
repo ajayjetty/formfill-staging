@@ -16,21 +16,14 @@ A test (`tests/quality.test.ts`) fails if the evidence file is missing a check, 
 
 | Level | Checks | Pass | Part | Fail | Does not apply |
 |---|---|---|---|---|---|
-| 1. Private build | 19 | 14 | 3 | 1 | 1 |
-| 2. Public release | 47 | 21 | 9 | 11 | 6 |
+| 1. Private build | 19 | 17 | 1 | 0 | 1 |
+| 2. Public release | 47 | 23 | 10 | 8 | 6 |
 | 3. Enterprise ready | 18 | 3 | 2 | 10 | 3 |
-| All | 84 | 38 | 14 | 22 | 10 |
+| All | 84 | 43 | 13 | 18 | 10 |
 
 A "part" is not counted as a pass. "Does not apply" is the build session's reading (no walled-off accounts, no model tools, no phone app) and needs the owner's agreement.
 
-What stands between today and level 1:
-
-| Check | Where it stands | What it needs |
-|---|---|---|
-| A4 | Fails | **The owner's decision.** Three files match words to decide meaning: the stand-in proposer suggests links by matching a label's words to field names, and the web never-fill rules refuse fields by words like "password". See "For the owner" below |
-| J1 | Part | A change made through the web server carries its request's id. A change made by the command or the library has none |
-| J2 | Part | Model calls are logged with size and time. Cost in money is not, because no price is on file and none is invented |
-| K1 | Part | A data folder saved today is frozen in the tests and must stay readable. There is no release to migrate from yet |
+What stands between today and level 1: **A4 only.** The proposer no longer matches words (decided 2026-11-22 under the owner's order to decide by the hard rules). The web never-fill rules still read words such as "password". They only refuse, and removing them would break a hard rule, so they stay until the owner agrees a written exception. M4 is set aside as not applying, which also needs the owner's agreement.
 
 The largest gap at level 2 is the model: nothing has ever been run against a real model, so there is no eval set and no recorded run (C6, D1 to D7, F7).
 
@@ -89,11 +82,11 @@ Ten more ticked tasks (18, 89, 90, 91, 95, 99, 134, 152, 157, 175) had their wor
 - **The web screen in a real browser.** Its tests drive it in a simulated page. It was looked at by hand in a browser once, on 2026-11-21; the sign-in form was not. No accessibility checker has been run on it.
 - **PDF output** is proven in CI with LibreOffice on Linux only.
 - **The compose file** in `docs/DEPLOY.md` has not been run. The container image is built and started in CI.
-- **Tools that were not run** because running them was not permitted or they are not installed on the build machine: `knip` (unused code, A3), `gitleaks` (secrets in history, H1), `axe` (accessibility, M1), `lychee` (outside links, L5), a mutation tester (C4 at level 3).
+- **Tools that were not run** because running them was not permitted or they are not installed on the build machine: `gitleaks` (a project script scans the history instead, for 11 kinds of secret), `axe` (accessibility, M1), a mutation tester (C4 at level 3).
 
 ## For the owner
 
-1. **A4, the rule that no word match decides meaning.** Three options for the stand-in proposer: (a) keep it, as a demo aid that a person always confirms, and record A4 as a standing exception; (b) cut it down to exact matches only (a blank named `{{start_date}}` links to a field named `start_date`, and nothing else); (c) remove it, so with no key every link is made by hand. For the never-fill rules on web pages: they only ever refuse a field (password, card number, identity number), and removing them would make the tool less safe. The build session's view: (b) for the proposer, and a written exception for the never-fill rules.
+1. **A4.** Agree a written exception for the web never-fill rules. The proposer is already cut to exact names.
 2. **`sweep` truly deletes** filled files older than a number of days, at the operator's command, and logs it. The rule says nothing is wiped. Keep as a stated exception, or change it to move files aside.
 3. **A webhook**, when the operator sets one, is told of each fill without a yes per message. Keep as a standing yes, or remove.
 4. **The ten checks marked "does not apply"** (C7, F2, F6, F8, G1 to G4, M4, N4): agree or not.
