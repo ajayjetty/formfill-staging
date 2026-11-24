@@ -29,7 +29,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 - **A real model has been run once**, on 2026-11-22, on eight small made-up forms: 30 of 31 blanks right. It left "borrower address" for a person where `street_address` was expected. Accuracy on real forms is unknown. If the model declines or fails you get a plain error and can link by hand.
 - **No form saved by Microsoft Word or Google Docs is tested yet.** The tests cover the three example forms built by this project's own code, and twelve made-up forms in `examples/corpus/` saved as `.docx` by a different writer (macOS `textutil`). That writer drops tables, so tables are tested only on this project's own files. The engine was used on real forms before it was lifted, but none is in this repository.
 - **Filled files were checked by reading their text back**, with the project's own reader and with macOS `textutil`. They were not opened in Microsoft Word on the build machine.
-- **Speed has been measured once**, on generated files: see `docs/PERFORMANCE.md`. A long form saved by Word, PDF forms, and files of millions of rows have not been measured. A CSV is read whole into memory.
+- **Speed has been measured once**, on generated files: see `docs/PERFORMANCE.md`. A long form saved by Word, PDF forms, and files of millions of rows have not been measured. A CSV is read whole into memory. A CSV row with more cells than the first row has columns is refused, not trimmed.
 
 ## The web screen and storage
 
@@ -74,4 +74,10 @@ Two things that pass with a stated exception:
 
 - **F4.** Every hand-off needs a person's yes for that file and that destination. A webhook, if the operator sets one up, is told of each fill without a yes per message. It carries the log line and never a record's values.
 - **K3.** Removing a form moves it aside and can be undone. `sweep` truly deletes filled files older than the number of days the operator gives, and logs that it did.
+
+## Row numbers in CSV files
+
+- **`--row N` and the row a report names are different numbers.** `--row 1` is the first record, which a report calls "row 2" (the header is row 1). A blank line or a cell spanning lines widens the gap. Pick by value with `--where field=value` when it matters.
+- **Saving typed values back to a CSV drops blank lines**, so the row numbers of later records can change after a save.
+- **Only the first row with too many cells is named** when a CSV is refused.
 

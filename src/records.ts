@@ -8,44 +8,72 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import type { RecordRow, RecordSet } from "./model.js";
 
-/** RFC 4180 CSV: quoted fields, doubled quotes, commas and line breaks inside quotes. */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
+/**
+ * RFC 4180 CSV: quoted fields, doubled quotes, commas and line breaks inside quotes. Each row carries
+ * its row number as a spreadsheet shows them.
+ *
+ * Reports used to say "row i + 2", which is only true when every row is one line and no line is blank.
+ * A blank line (dropped) or a quoted cell spanning two lines shifted every later number, so a report
+ * named the wrong row. Counting "\n" in the text afterwards would be wrong too (a break inside quotes
+ * is not a new row, and "\r\n" is one break), so the row is counted here, as the text is read.
+ *
+ * It then counted the file's lines, breaks inside quotes included. Excel and Numbers do not: a cell
+ * holding "Suite 200\nFloor 3" is one row on screen, so every later record came out one row too high
+ * and a report sent the person to a different record. Only a break outside quotes counts as a row;
+ * a blank line still counts, because a spreadsheet shows it as an empty row.
+ */
+export function parseCsvRows(text: string): { cells: string[]; line: number }[] {
+  const rows: { cells: string[]; line: number }[] = [];
   let row: string[] = [];
   let cell = "";
   let quoted = false;
-  const src = text.replace(/^﻿/, "");
+  let line = 1;
+  let start = 1;
+  const src = text.replace(/^\uFEFF/, "");
   for (let i = 0; i < src.length; i++) {
     const ch = src[i];
     if (quoted) {
       if (ch === '"' && src[i + 1] === '"') { cell += '"'; i++; }
       else if (ch === '"') quoted = false;
-      else cell += ch;
+      else {
+        cell += ch;
+      }
     } else if (ch === '"' && cell === "") quoted = true;
     else if (ch === ",") { row.push(cell); cell = ""; }
     else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && src[i + 1] === "\n") i++;
       row.push(cell); cell = "";
-      rows.push(row); row = [];
+      rows.push({ cells: row, line: start }); row = [];
+      line++; start = line;
     } else cell += ch;
   }
-  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((c) => c.trim() !== ""));
+  if (cell !== "" || row.length) { row.push(cell); rows.push({ cells: row, line: start }); }
+  return rows.filter((r) => r.cells.some((c) => c.trim() !== ""));
+}
+
+/** RFC 4180 CSV as plain rows of cells. Blank rows are dropped. */
+export function parseCsv(text: string): string[][] {
+  return parseCsvRows(text).map((r) => r.cells);
 }
 
 const fieldsOf = (records: RecordRow[]): string[] => Array.from(new Set(records.flatMap((r) => Object.keys(r))));
 
-/** Records from CSV text. The first row is the field names. Row numbers count as a spreadsheet shows them (the header is row 1). */
+/** Records from CSV text. The first row is the field names. Row numbers count rows as a spreadsheet shows them (the header is row 1): a blank row counts, and a cell spanning lines is still one row. A row with more cells than columns is refused. */
 export function fromCsvText(text: string, source = "CSV"): RecordSet {
-  const [header, ...body] = parseCsv(text);
+  const [first, ...body] = parseCsvRows(text);
+  const header = first?.cells;
   if (!header) throw new Error(`${source} has no rows.`);
   const names = header.map((h) => h.trim());
   const empty = names.findIndex((n) => !n);
   if (empty >= 0) throw new Error(`${source}: column ${empty + 1} has no name in the first row.`);
   const dup = names.find((n, i) => names.indexOf(n) !== i);
   if (dup) throw new Error(`${source}: the column name "${dup}" is used twice.`);
-  const records = body.map((r) => Object.fromEntries(names.map((n, i) => [n, (r[i] ?? "").trim()])));
-  return { source, fields: names, records, where: (i) => `row ${i + 2}` };
+  // A row with more cells than columns used to lose the extra cells without a word. There is no
+  // column to put them under, so the file is refused and the line is named, like a missing name.
+  const long = body.find((r) => r.cells.length > names.length && r.cells.slice(names.length).some((c) => c.trim() !== ""));
+  if (long) throw new Error(`${source}: row ${long.line} has ${long.cells.length} cells but the first row names only ${names.length} columns.`);
+  const records = body.map((r) => Object.fromEntries(names.map((n, i) => [n, (r.cells[i] ?? "").trim()])));
+  return { source, fields: names, records, where: (i) => `row ${body[i]?.line ?? i + 2}` };
 }
 
 /** Records from a CSV file. The first row is the field names. */

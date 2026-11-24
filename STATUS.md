@@ -29,6 +29,29 @@ Everything left in V1 that only the owner can do.
 8. **Keep or change:** `sweep` truly deletes old filled files; a webhook goes out with no yes per message.
 9. **At the first release, which is the owner's yes:** K2 and K5 can then pass.
 
+## Ship review of V1 (2026-11-24)
+
+The `ship` workflow reviewed V1 with seven independent reviewers. What it found and what happened:
+
+| Found | Fixed | Test |
+|---|---|---|
+| A CSV report named the wrong row after a blank line or a cell spanning lines | Rows now count as a spreadsheet shows them | `tests/records.test.ts` (2 tests) |
+| A CSV row with more cells than columns lost the extra cells without a word | The file is refused and the row is named | `tests/records.test.ts` |
+| A garbled model answer surfaced as a raw parse error | A plain error; nothing is changed | `tests/propose.test.ts` |
+| A blank answered twice by a model kept the second answer without a word | The first is kept and the person is told | `tests/propose.test.ts` |
+| The proposer's header comment still described the old word matcher | Rewritten | none needed |
+| The word-decision check had grown in 5 files without review | Each new match read: all format or fixed lists; counts raised | `npm run check:words` |
+
+Checked after the fixes: typecheck, 244 tests pass (1 skipped: no PDF engine on this laptop; CI runs it), scan clean, no unused code, 10 of 10 deliberate breaks caught. The workflow's builder ran the quickstart from a clean clone, and the `quickstart` CI job runs it on every push.
+
+Left as they are, with the reason:
+
+- A row with fewer cells than columns is still accepted, its missing cells empty. Common in real spreadsheets and not data loss.
+- Only the first bad row of a CSV is named. Fixing it needs a second run.
+- `--row N` picks the Nth record, while a report names the spreadsheet row. They already differed (record 1 is row 2); a blank line or a multi-line cell now widens the gap. Use `--where field=value` to pick by value.
+- Saving a typed value back to a CSV drops blank lines, so later row numbers can move.
+- Rows in Excel files are counted by their own reader and were not changed.
+
 ## Real model, measured (2026-11-22)
 
 One approved run on `claude-opus-5-5`, eight made-up forms: **30 of 31 blanks right, 3 of 4 whole maps right, 4 of 4 must-not-happen cases clean**, 8,180 tokens in and 2,103 out. The miss: "borrower address" was left for a person where `street_address` was expected. Details: [evals/README.md](evals/README.md).

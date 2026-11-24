@@ -91,3 +91,20 @@ test("a typed value can be saved back into the records: into empty cells only, n
   assert.deepEqual(json.value, { data: [{ name: "Ada", phone: "555-0199" }] });
   assert.deepEqual(json.kept, ["name"]);
 });
+
+test("row numbers are rows as a spreadsheet shows them: a blank row counts, a cell spanning lines is one row", () => {
+  const set = fromCsvText('name,town\r\nAda,X\r\n\r\nBo,Y\n"Cy\nwith two lines",Z\nDi,V\n', "t.csv");
+  assert.deepEqual(set.records.map((r) => r.name), ["Ada", "Bo", "Cy\nwith two lines", "Di"]);
+  assert.deepEqual(set.records.map((_, i) => set.where(i)), ["row 2", "row 4", "row 5", "row 6"]);
+});
+
+test("two records after a multi-line cell keep the rows a spreadsheet shows", () => {
+  const set = fromCsvText('name,town\nAda,X\n\nBo,"Suite 200\nFloor 3"\nDi,V\nEd,W\n', "r.csv");
+  assert.deepEqual(set.records.map((_, i) => set.where(i)), ["row 2", "row 4", "row 5", "row 6"]);
+});
+
+test("a row with more cells than columns is refused and its line is named", () => {
+  assert.throws(() => fromCsvText("name,town\nAda,X\n\nDi,V,extra\n", "t.csv"), /t\.csv: row 4 has 3 cells but the first row names only 2 columns\./);
+  // A trailing empty cell (a stray comma) holds nothing and is not refused.
+  assert.deepEqual(fromCsvText("name,town\nAda,X,\n").records, [{ name: "Ada", town: "X" }]);
+});

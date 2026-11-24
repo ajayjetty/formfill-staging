@@ -146,3 +146,34 @@ test("the recorded answer of a real model replays with no key: it passes the pro
   assert.equal(out.links.b3?.fill, "by_hand", "the one blank it left for a person on the day");
   assert.deepEqual(out.notes, [], "nothing in the answer had to be dropped");
 });
+
+test("a blank answered twice keeps the first answer and says so", () => {
+  const form = newForm(welcomeLetter(), "Welcome letter");
+  const p = readProposal({ links: [
+    { blank: "b2", fill: "record", field: "full_name" },
+    { blank: "b2", fill: "by_hand", field: "" },
+  ] }, form, FIELDS, "some-model");
+  assert.deepEqual(p.links.b2, { fill: "record", field: "full_name" });
+  assert.equal(p.notes.length, 1);
+  assert.match(p.notes[0]!, /answered this blank twice; the first answer was kept/);
+});
+
+test("a garbled model answer is a plain error, not a raw parse error, and changes nothing", { timeout: 30_000 }, async () => {
+  // A stand-in for the model's address on this machine: it answers with text that is not JSON.
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ id: "msg_test", type: "message", role: "assistant", model: "test-model", stop_reason: "end_turn", stop_sequence: null,
+        content: [{ type: "text", text: '{"links": [ {"blank": "b2"' }], usage: { input_tokens: 1, output_tokens: 1 } }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const baseURL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const form = newForm(welcomeLetter(), "Welcome letter");
+  try {
+    await assert.rejects(proposeWithAnthropic(form, ["full_name"], { apiKey: "test-key-not-real", model: "test-model", timeoutMs: 5000, baseURL }),
+      (e: Error) => !(e instanceof SyntaxError) && /The model's answer could not be read\. Nothing was changed\./.test(e.message));
+    assert.deepEqual(form.map, {});
+  } finally { server.close(); }
+});

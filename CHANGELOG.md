@@ -6,6 +6,12 @@ First cut of FormFill as a tool of its own.
 
 **To go back from this version:** there is no earlier release. Remove the package; your data folder is plain files and stays as it is. See `UPGRADING.md`.
 
+**Fixed (2026-11-24)**
+- A CSV report names the line each record starts on. A blank line or a quoted cell spanning lines no longer shifts the row numbers after it.
+- A CSV row with more cells than the first row has columns is refused, and its line is named. The extra cells used to be dropped without a word.
+- A model answer that is not readable JSON gives a plain error, not a raw parse error.
+- A model that answers the same blank twice: the first answer is kept and a note says so. The second used to replace the first silently.
+
 **Docs (2026-11-23)**
 - README rebuilt so anyone can start from it: who it is for, a screenshot, configuration, how it works, limits, roadmap. Issue form for feature ideas added.
 

@@ -17,3 +17,7 @@ No outside user has reported a bug yet, because nothing is released. These were 
 | 2026-11-21 | A model call had no time limit and was retried without saying | `tests/propose.test.ts`: "J5: a model call that hangs is stopped" |
 | 2026-11-21 | A control on the web screen had no name | `tests/page.test.ts`: "the page, used as a person uses it" |
 | 2026-11-21 | A password field was refused only by its words, untested by its type | `tests/web.test.ts`: "passwords, one-time codes, card details and identity numbers are never planned for" |
+| 2026-11-24 | A CSV report named the wrong row after a blank line or a cell spanning lines | `tests/records.test.ts`: "row numbers are rows as a spreadsheet shows them" |
+| 2026-11-24 | A CSV row with more cells than columns lost the extra cells without a word | `tests/records.test.ts`: "a row with more cells than columns is refused and its line is named" |
+| 2026-11-24 | A blank answered twice by a model kept the second answer without a word | `tests/propose.test.ts`: "a blank answered twice keeps the first answer and says so" |
+| 2026-11-24 | A garbled model answer surfaced as a raw parse error | `tests/propose.test.ts`: "a garbled model answer is a plain error, not a raw parse error, and changes nothing" |

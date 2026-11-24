@@ -6,8 +6,10 @@
  * map with no model call.
  *
  * Two proposers:
- *   stand-in   No key, no network. Compares the words beside each blank with the field names. Good
- *              enough to run the demo and the tests; it is a matcher, not a reader.
+ *   stand-in   No key, no network. Links a blank only when its label is a field name (apart from
+ *              case, spaces and punctuation); every other blank is left for a person. It used to
+ *              compare the words beside a blank with the field names, which made code judge
+ *              meaning; since 2026-11-22 it does not guess.
  *   anthropic  The builder's own key. Sends the form's blanks (their labels and the lines they stand
  *              on) and the FIELD NAMES of the records. It never sends a record's values.
  */
@@ -98,6 +100,9 @@ export function readProposal(answer: unknown, form: Pick<Form, "blanks">, fields
     const link = asLink(o.fill === "record" ? { fill: "record", field: o.field } : { fill: o.fill });
     if (!link) { notes.push(`"${blank.label}": the model gave no usable link; left unlinked.`); continue; }
     if (link.fill === "record" && !fields.includes(link.field)) { notes.push(`"${blank.label}": the model named a field the records do not have ("${link.field}"); left unlinked.`); continue; }
+    // A second answer for the same blank used to replace the first without a word. Neither is
+    // more trustworthy than the other, so the first is kept and the person confirming is told.
+    if (links[blank.id]) { notes.push(`"${blank.label}": the model answered this blank twice; the first answer was kept and the second ignored.`); continue; }
     links[blank.id] = link;
   }
   return { links, by, notes };
@@ -127,7 +132,10 @@ export async function proposeWithAnthropic(form: Pick<Form, "blanks" | "name">, 
   if (response.stop_reason === "refusal") throw new Error("The model declined to read this form. Link the blanks by hand, or use the stand-in proposer.");
   if (response.stop_reason === "max_tokens") throw new Error("The model's answer was cut off. This form has too many blanks for one proposal; link them by hand.");
   const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-  return { ...readProposal(JSON.parse(text), form, fields, opts.model), usage: { model: opts.model, inputTokens: response.usage?.input_tokens ?? null, outputTokens: response.usage?.output_tokens ?? null, ms: Date.now() - started } };
+  // A garbled answer used to surface as a raw SyntaxError. It is said plainly, like a refusal.
+  let answer: unknown;
+  try { answer = JSON.parse(text); } catch { throw new Error("The model's answer could not be read. Nothing was changed. Try again, or link the blanks by hand."); }
+  return { ...readProposal(answer, form, fields, opts.model), usage: { model: opts.model, inputTokens: response.usage?.input_tokens ?? null, outputTokens: response.usage?.output_tokens ?? null, ms: Date.now() - started } };
 }
 
 /**
