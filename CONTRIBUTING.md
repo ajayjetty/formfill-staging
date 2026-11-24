@@ -51,6 +51,10 @@ The scan looks for secrets, private details and a few banned patterns in tracked
 
 By contributing you agree that your work is released under the MIT licence of this repository.
 
+## Security problems and conduct
+
+Do not open a public issue for a security problem: see [SECURITY.md](SECURITY.md). Everyone here keeps to the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Maintainer
 
 Ajay, hello@openjetty.ai.

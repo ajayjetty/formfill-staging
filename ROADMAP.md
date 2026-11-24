@@ -1,6 +1,8 @@
 # Roadmap: December 2026 to November 2027
 
-**Every date here is a target, not a promise.** The owner changes this as he goes. The tasks behind each month are in [TASKS.md](TASKS.md) (200 of them). What exists today is in [STATUS.md](STATUS.md). What others do is in [docs/STATE-OF-THE-ART.md](docs/STATE-OF-THE-ART.md).
+**Every date here is a target, not a promise.** The owner changes this as the work goes on. The tasks behind each month are in [TASKS.md](TASKS.md) (200 of them). What exists today is in [STATUS.md](STATUS.md). What others do is in [docs/STATE-OF-THE-ART.md](docs/STATE-OF-THE-ART.md).
+
+**Order of work:** the months below are grouped into four versions with pass or fail gates in [VERSIONS.md](VERSIONS.md).
 
 ## The aim
 

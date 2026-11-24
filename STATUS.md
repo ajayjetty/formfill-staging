@@ -19,15 +19,15 @@ Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19,
 
 Everything left in V1 that only the owner can do.
 
-1. **Hand test** (task 19) with `MANUAL_TEST.md`, on a form of his own saved by Word and one saved by Google Docs. Then tag `v0.1.0` (task 20).
+1. **Hand test** (task 19) with `MANUAL_TEST.md`, on a form of their own saved by Word and one saved by Google Docs. Then tag `v0.1.0` (task 20).
 2. **A4:** agree a written exception for the web never-fill rules (they only refuse a field).
 3. **Name sweep:** the word list kept outside the repo (H4, C5).
 4. **A yes to install and run** `gitleaks` (H1) and an accessibility checker (M1).
 5. **Agree** the ten checks set aside as not applying and that a data folder on disk is by design (A7).
-6. **A price per token**, if he wants cost in money (J3). **One more approved paid run** that keeps the model's notes (D7).
+6. **A price per token**, if the owner wants cost in money (J3). **One more approved paid run** that keeps the model's notes (D7).
 7. **Read** `KNOWN_ISSUES.md` (N3) and the launch post (task 16). Open the 9 outside links a script could not check (L5; `npm run check:links` lists them).
 8. **Keep or change:** `sweep` truly deletes old filled files; a webhook goes out with no yes per message.
-9. **At the first release, which is his yes:** K2 and K5 can then pass.
+9. **At the first release, which is the owner's yes:** K2 and K5 can then pass.
 
 ## Real model, measured (2026-11-22)
 
@@ -36,7 +36,7 @@ One approved run on `claude-opus-5-5`, eight made-up forms: **30 of 31 blanks ri
 ## Decisions taken without asking (owner's order, 2026-11-22)
 
 - **The no-key proposer now links exact names only.** QUALITY.md A4 forbids word matching. With no key, more blanks are left for a person to link. The old matcher is in `examples/word-matcher.ts`, outside the package, for the walk-throughs.
-- **The web never-fill word rules stay,** because the hard rule on passwords and payment details outranks A4. A4 stays open until he agrees.
+- **The web never-fill word rules stay,** because the hard rule on passwords and payment details outranks A4. A4 stays open until the owner agrees.
 - **The app running on port 4321 was not restarted,** so it still has the older proposer until someone restarts it.
 
 ## Quality (the owner's order of 2026-11-21: quality outranks task count)
@@ -92,7 +92,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Open, and why
 
-- **Needs the owner:** a live model run with his own key (12, 13); his hand test with forms saved by Word and Google Docs (19, 20, 27); loading the browser extension in a browser (97, 104); a yes to install a browser engine for a driven browser (98); a two-account hand test (136); which packs ship (169); the 1.0 decisions (197, 199).
+- **Needs the owner:** a live model run with the owner's own key (12, 13); the owner's hand test with forms saved by Word and Google Docs (19, 20, 27); loading the browser extension in a browser (97, 104); a yes to install a browser engine for a driven browser (98); a two-account hand test (136); which packs ship (169); the 1.0 decisions (197, 199).
 - **Needs research on the web:** signing-service adapters (138, 140, 141); healthcare referrals and customer-service systems (155, 164).
 - **Not started:** a SQLite or Postgres store (128); PDF/A (146); automation recipes and client libraries (147 to 149); right-to-left and CJK forms (172, 173); translating the screen (174); a phone-width pass with pictures (176); streaming very large CSVs (178); the 1.0 items (186 to 200).
 

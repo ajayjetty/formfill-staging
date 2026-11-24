@@ -9,9 +9,26 @@ You upload a form you already use: a letter, a contract, an application, as a Wo
 - Use it as a library, a command, or a small web screen.
 - MIT licence. Runs on your machine. The demo needs no key.
 
-**How far to trust it today:** every statement on this page is checked by a test or a CI job, listed in [QUALITY-AUDIT.md](QUALITY-AUDIT.md). What has not been proven is listed there and in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) just as plainly: no form saved by Microsoft Word or Google Docs has been tested yet, a real model has been run only once, on eight made-up forms (30 of 31 blanks right), and nobody outside the build has used it.
+**How far to trust it today:** each bullet on this page is mapped to a test, a CI job or a file in [quality/CLAIMS.md](quality/CLAIMS.md). Not yet proven: no form saved by Microsoft Word or Google Docs has been tested, a real model has been run only once, on eight made-up forms (30 of 31 blanks right), and nobody outside the build has used it. FormFill is at 0.1.0, unreleased. See [Limits](#limits-and-known-issues).
 
 **Forms it fills today:** Word files (`.docx`), PDF forms that have fields, and PDFs with printed lines and no fields (where the lines are text). **Not yet:** a scanned form (unless you supply your own OCR), an old `.doc` file, or filling a form on a website in a real browser. A web form can be read, mapped and planned, and the code that types a plan into a page exists, but that code has only been run in a simulated page (see [ROADMAP.md](ROADMAP.md)). The full list of limits is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+![The FormFill web screen: a loan agreement's blanks linked to record fields, confirmed and filled, with a report of where each value came from](docs/img/web-screen.png)
+
+*The web screen with the made-up loan agreement. The late fee is still blank because that record has none, so the screen says "Not ready to send".*
+
+**Contents:** [Who it is for](#who-it-is-for) · [Quick start](#quick-start) · [Walk-through](#a-walk-through) · [Configuration](#configuration) · [How it works](#how-it-works) · [Use cases](#use-cases) · [Limits](#limits-and-known-issues) · [Roadmap](#roadmap) · [Contributing](#contributing-and-security)
+
+## Who it is for
+
+| You are | What FormFill gives you |
+|---|---|
+| Someone who fills the same forms again and again | Your own Word or PDF form, filled from a spreadsheet, with a report to check |
+| A developer | A TypeScript library, a command and a local server. [For builders](docs/FOR-BUILDERS.md) |
+| A startup adding "upload your own form" | No template designer: the customer's file is the template. [For startups](docs/FOR-STARTUPS.md) |
+| An engineering or security reviewer | Runs on your machines, with a log and a confirm step. Read [the audit](QUALITY-AUDIT.md) first: FormFill does not yet hold the project's own first quality level. [For enterprises](docs/FOR-ENTERPRISES.md) |
+
+It is not an e-signature service, a form designer or a hosted product. It never submits a web form.
 
 ## Quick start
 
@@ -30,6 +47,8 @@ npm run web
 ```
 
 It listens on `http://127.0.0.1:4173`, on this machine only.
+
+This quick start is run from a clean checkout with no key by the `quickstart` CI job on every push.
 
 ## A walk-through
 
@@ -119,6 +138,35 @@ The late fee clause is gone because that record has no late fee. The safety clau
 | power_tool_safety | In | Rule met: the item is powered |
 
 For the third record `item_powered` is empty. The rule cannot be decided, so the clause is kept in, flagged, and the report says "Not ready to send". An empty field is never quietly read as a no.
+
+## Configuration
+
+Nothing is required: the demo, the tests and filling all run with no settings. Copy `.env.example` to `.env` to change one. A test keeps this list and the code in step.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | none | Your key, for model proposals |
+| `FORMFILL_PROPOSER` | model if a key is set, else stand-in | `anthropic` or `standin` |
+| `FORMFILL_MODEL` | `claude-opus-5-5` | The model asked for a proposal |
+| `FORMFILL_DATA_DIR` | `formfill-data` | Where forms, maps, filled files and the log are kept |
+| `FORMFILL_PORT`, `FORMFILL_HOST` | `4173`, `127.0.0.1` | Where the web server listens |
+| `FORMFILL_ALLOWED_HOSTS` | none | Extra host names the server answers to |
+| `FORMFILL_TWO_PERSON` | off | `on`: whoever changed a map last cannot confirm it |
+| `FORMFILL_USER` | your user name | The name the command writes in the log |
+| `FORMFILL_NEW_PASSWORD` | none | Read once by `formfill user add`; never store one |
+| `FORMFILL_WEBHOOK_URL`, `FORMFILL_WEBHOOK_SECRET` | none | Tell another program of each fill or map change, signed |
+| `FORMFILL_PRICE_IN_PER_MTOK`, `FORMFILL_PRICE_OUT_PER_MTOK` | none | Your price per million tokens, for `formfill calls` |
+| `SOFFICE_PATH`, `GOTENBERG_URL` | none | The PDF converter |
+
+## How it works
+
+```text
+a form file --read--> blanks --propose--> a map --a person's yes--> confirmed map
+                                                                        |
+a record -------------------------------------------------------------> fill --> filled file + report
+```
+
+Only "propose" may ask a model, and it is sent blank labels and column names, never record values. Everything after the yes is plain code. Where requests enter, where data is kept and what may depend on what: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## How blanks are found
 
@@ -273,6 +321,27 @@ npm test
 
 No key and no outside service needed. See [MANUAL_TEST.md](MANUAL_TEST.md) for a hand test, and [QUALITY-AUDIT.md](QUALITY-AUDIT.md) for what each test proves.
 
+## Limits and known issues
+
+FormFill does not read scans without an OCR function you supply, old `.doc` files, XFA or locked PDFs, or blanks inside Word text boxes. Web-form typing has run only in a simulated page, and it never submits. Sign-in is basic and the server speaks plain HTTP, so put it behind your own TLS. One data folder is one organisation: there are no walls between accounts inside it. The full, plain list is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+## Roadmap
+
+FormFill moves one version at a time, and each must pass a written gate before the next starts ([VERSIONS.md](VERSIONS.md)). Dates are targets.
+
+| Version | Target | What it adds | State |
+|---|---|---|---|
+| V1 (`0.1.0`) | December 2026 | Real Word forms from one command, honest and safe | Gate not passed: waits on the owner's hand test and review |
+| V2 | January to March 2027 | Deeper Word, PDF forms, flat PDFs, proven on real-world files | Waits for V1 |
+| V3 | April to August 2027 | Website forms with a yes, batches, audit, hand-offs | Waits for V2 |
+| V4 (`1.0`) | September to November 2027 | Industry packs, scale, a stability promise | Waits for V3 |
+
+Some later code exists already. It does not count as done until it is re-verified at its version. Month by month: [ROADMAP.md](ROADMAP.md).
+
+## Contributing and security
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/GOOD-FIRST-ISSUES.md](docs/GOOD-FIRST-ISSUES.md). Report a security problem privately: [SECURITY.md](SECURITY.md). Everyone takes part under the [Code of Conduct](CODE_OF_CONDUCT.md). What changed: [CHANGELOG.md](CHANGELOG.md). Maintainer: Ajay, hello@openjetty.ai.
+
 ## Where this came from
 
 FormFill is the form-filling part of the OpenJetty engine, cut out to stand alone. The Word engine, the clause rules and the report were lifted from it; the data model, the record sources, the stand-in proposer, the command and the web screen were written for this tool.
@@ -281,4 +350,4 @@ FormFill is the form-filling part of the OpenJetty engine, cut out to stand alon
 
 MIT. See [LICENSE](LICENSE).
 
-Runtime dependencies and their licences, as listed by `npm sbom` on 2026-11-21 (20 packages): `pizzip` (MIT or GPL-3.0 at your choice; used here under MIT), `pdf-lib` (MIT), `pdfjs-dist` (Apache-2.0), `@anthropic-ai/sdk` (Apache-2.0), and what they bring in, under MIT, Apache-2.0, Zlib, 0BSD and the Unlicense. None is copyleft-only. CI keeps the full list with each run as a download named `sbom`.
+Runtime dependencies and their licences, as listed by `npm sbom` (18 packages): `pizzip` (MIT or GPL-3.0 at your choice; used here under MIT), `pdf-lib` (MIT), `pdfjs-dist` (Apache-2.0), `@anthropic-ai/sdk` (Apache-2.0), and what they bring in, under MIT, Apache-2.0, Zlib, 0BSD and the Unlicense. None is copyleft-only. CI keeps the full list with each run as a download named `sbom`.

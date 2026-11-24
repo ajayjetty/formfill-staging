@@ -1,6 +1,6 @@
 # Tasks
 
-Exactly 200 tasks to get to the roadmap in `ROADMAP.md`, grouped by month. Each has a proof. A task is ticked only when its proof exists. Tasks marked OWNER need the owner; everything else a build session can do. The owner changes this list as he goes; when he does, the count is kept at 200.
+Exactly 200 tasks to get to the roadmap in `ROADMAP.md`, grouped by month. Each has a proof. A task is ticked only when its proof exists. Tasks marked OWNER need the owner; everything else a build session can do. The owner changes this list as the work goes on; when he does, the count is kept at 200.
 
 Everything built before 21 November 2026 is the baseline and is listed in `STATUS.md`, not here.
 
@@ -163,7 +163,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **132.** Retention settings: delete filled files after a set time. *Proof:* test.
 - [x] **133.** Docker image and compose file (not run on the build laptop; proven in CI run 44944180556). *Proof:* CI job.
 - [x] **134.** Docs: `docs/DEPLOY.md` and `docs/AUDIT.md`. Every command in AUDIT.md runs in a test. In DEPLOY.md the image build is proven in CI; its compose file and its account commands have not been run by anyone. *Proof:* tests and the `docker` CI job, with the gap stated in the page.
-- [ ] **135.** OWNER: review the threat model in `SECURITY.md` for the server with several people (written, not reviewed by anyone). *Proof:* the owner, or someone he names, has reviewed it.
+- [ ] **135.** OWNER: review the threat model in `SECURITY.md` for the server with several people (written, not reviewed by anyone). *Proof:* the owner, or someone they name, has reviewed it.
 - [ ] **136.** OWNER: hand test of two accounts and the log. *Proof:* owner's yes.
 - [x] **137.** Blog draft: "Who filled this, and from what". *Proof:* file exists.
 

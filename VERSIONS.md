@@ -40,7 +40,7 @@ Target: December 2026. Tasks 1 to 20. Tag when passed: `v0.1.0`.
 
 **The gate. All of these, or it has not passed:**
 
-- Tasks 1 to 20 are ticked, each with its proof. That includes the owner's hand test on a form of his own saved by Word and one saved by Google Docs (19), one live run with a real model and its recorded replay (12, 13), and the owner's read of the launch post (16).
+- Tasks 1 to 20 are ticked, each with its proof. That includes the owner's hand test on a form of their own saved by Word and one saved by Google Docs (19), one live run with a real model and its recorded replay (12, 13), and the owner's read of the launch post (16).
 - Every level 1 and level 2 check of the quality standard is a pass in [quality/EVIDENCE.md](quality/EVIDENCE.md), or is set aside with the owner's agreement. Level 2 is "safe to publish under MIT: a stranger can clone it, run it, read it and believe the README".
 - CI is green on the tagged commit.
 
@@ -119,7 +119,7 @@ Target: April to August 2027. Tasks 72 to 153. Tag when passed: `v0.3.0`.
 
 **The gate:**
 
-- Tasks 72 to 153 are ticked, each re-verified at this version. That includes the owner's review of the web-form safety rules (72), his hand test of web filling in a real browser (104), his review of the threat model (135) and his hand test of two accounts and the log (136).
+- Tasks 72 to 153 are ticked, each re-verified at this version. That includes the owner's review of the web-form safety rules (72), the owner's hand test of web filling in a real browser (104), the owner's review of the threat model (135) and the owner's hand test of two accounts and the log (136).
 - Level 1 and level 2 of the quality standard still hold with these features counted in. The checks on anything that leaves the building (F4, F5) and on bad input at every route (B4) are re-run for every web and hand-off path.
 - No path submits a web form. A test and the owner's hand test both say so.
 - CI is green on the tagged commit.
@@ -138,6 +138,6 @@ Target: September to November 2027. Tasks 154 to 200. Tag when passed: `v1.0.0`.
 
 **The gate:**
 
-- Tasks 154 to 200 are ticked, each re-verified at this version, including the owner's final hand test (197) and his publish decision (199).
+- Tasks 154 to 200 are ticked, each re-verified at this version, including the owner's final hand test (197) and the owner's publish decision (199).
 - **All three levels** of the quality standard hold: all 84 checks pass or are set aside with the owner's agreement. Level 3 is "safe to put in front of a company's security and engineering review".
 - CI is green on the tagged commit.
