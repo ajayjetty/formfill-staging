@@ -15,6 +15,11 @@ Updated: 2026-11-22. Private staging repo: `ajayjetty/formfill-staging`. Nothing
 Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19, 20; all need the owner or a key) and 12 quality checks are not yet a pass (0 the build session can move, 11 wait for the owner, 1 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
 <!-- versions:end -->
 
+## Hand test and the broad model test (2026-11-27)
+
+- [HAND-TEST.md](HAND-TEST.md): five cases, about 15 minutes, each with its exact expected result as produced on this repository.
+- `npm run eval:broad`: the broadest real-model test, about 44 requests, for the desk to run with a key in `.env`. Checked with `--dry` (no key, no network); not yet run on a real model.
+
 ## Owner list for V1
 
 Everything left in V1 that only the owner can do.

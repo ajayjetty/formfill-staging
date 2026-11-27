@@ -55,6 +55,10 @@ This is one run of eight small made-up forms. It says the path works; it is not 
 
 No pass mark is set for S1 to S3: one run is too little to choose one from. N1 to N5 need none: any failure fails the run.
 
+## The broad test
+
+`npm run eval:broad` asks a real model for a map of all 20 pack forms, whose right maps are known, and asks each of the eight cases three times to see whether answers hold. About 44 requests. Run it with `--dry` to check the script with no key. It has not been run against a real model yet.
+
 ## Not built
 
 - No history compared release to release (there is no release, and no real run).

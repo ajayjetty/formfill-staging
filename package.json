@@ -42,6 +42,7 @@
     "scan:history": "node scripts/scan-history.mjs",
     "check:links": "node scripts/check-links.mjs",
     "eval": "tsx evals/run.ts",
+    "eval:broad": "tsx evals/broad.ts",
     "check:words": "node scripts/check-no-word-decisions.mjs",
     "notices": "node scripts/notices.mjs",
     "packs": "tsx examples/packs.ts",
