@@ -6,6 +6,7 @@ import { decideClauses } from "../src/clauses.js";
 import { textOf, xmlToText } from "../src/docx.js";
 import { confirmMap, fillForm, newForm, setLinks } from "../src/form.js";
 import { formatValue, readNumber } from "../src/format.js";
+import { csvWithValues, fromCsvText } from "../src/records.js";
 import { expandRepeats } from "../src/repeat.js";
 import { withChangesAccepted } from "../src/tracked.js";
 import { docx, p } from "../examples/make-forms.js";
@@ -65,4 +66,12 @@ test("a blank in a text box is found once and filled, and its surroundings stay 
   assert.match(xml, /<w:txbxContent>(?:(?!<\/w:txbxContent>)[\s\S])*V3(?:(?!<\/w:txbxContent>)[\s\S])*V4/, "the box's values are inside the box");
   const text = textOf(out.docx);
   for (const want of ["Outside: V0", "After box: V1", "Last: V2", "Ref: V3", "Second: V4", "Before box."]) assert.ok(text.includes(want), `${want} in ${text}`);
+});
+
+test("saving a typed value back to a CSV keeps its blank rows, so every record keeps its row number", () => {
+  const csv = 'id,name\n1,"A\nB"\n\n2,\n\n\n3,Cy\n';
+  const saved = csvWithValues(csv, 1, { name: "Bo" }).text;
+  const rows = (text: string) => { const s = fromCsvText(text, "x"); return s.records.map((_, i) => s.where(i)); };
+  assert.deepEqual(rows(saved), rows(csv));
+  assert.equal(fromCsvText(saved, "x").records[1]!.name, "Bo");
 });

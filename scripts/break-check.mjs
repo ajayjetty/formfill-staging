@@ -16,6 +16,14 @@ const BREAKS = [
   { what: "a save from a stale copy overwrites someone else's change", file: "src/store.ts", find: "if (before && (before.rev ?? 0) !== (form.rev ?? 0)) throw new StaleForm(form.name);", put: "", test: "tests/audit.test.ts" },
   { what: "a hand-off goes ahead on a yes that was given for a different file", file: "src/handoff.ts", find: "if (input.approval.fileHash !== fileHash) throw", put: "if (false) throw", test: "tests/quality.test.ts" },
   { what: "an editor is allowed to confirm a map", file: "src/server.ts", find: '      need("confirmer");\n', put: "", test: "tests/auth.test.ts" },
+  { what: "money is written without reading the whole value as one number", file: "src/format.ts", find: "if (!m) return null;\n  const [, sign1", put: "if (!m) return Number(t.replace(/[^0-9.]/g, \"\"));\n  const [, sign1", test: "tests/v2.test.ts" },
+  { what: "a date that does not exist is rolled on to the next month", file: "src/format.ts", find: "return d.getUTCMonth() === m - 1 && d.getUTCDate() === day ? d : null;", put: "return d;", test: "tests/v2.test.ts" },
+  { what: "words deleted in tracked changes are printed", file: "src/tracked.ts", find: ".replace(/<w:(del|moveFrom)\\b[^>]*>[\\s\\S]*?<\\/w:\\1>/g, \"\")", put: "", test: "tests/form.test.ts" },
+  { what: "an empty list leaves its row on the form", file: "src/repeat.ts", find: "const copies = items.map((item) => copyFor(p.xml, p.kind, item, missing)).join(\"\");", put: "const copies = items.map((item) => copyFor(p.xml, p.kind, item, missing)).join(\"\") || p.xml;", test: "tests/form.test.ts" },
+  { what: "a repeated part that never closes is accepted", file: "src/repeat.ts", find: "  if (open) throw new Error", put: "  if (false && open) throw new Error", test: "tests/form.test.ts" },
+  { what: "a new version of a form takes a link although two blanks share the name", file: "src/versions.ts", find: "oldCount.get(k) === 1 && newCount.get(k) === 1 ?", put: "true ?", test: "tests/pdfform.test.ts" },
+  { what: "a new version of a form keeps the old yes", file: "src/versions.ts", find: "confirmedAt: null, createdAt", put: "confirmedAt: old.confirmedAt, createdAt", test: "tests/pdfform.test.ts" },
+  { what: "a text box is read twice", file: "src/textbox.ts", find: "const out = xml.replace(FALLBACK, \"$1\");", put: "const out = xml;", test: "tests/v2.test.ts" },
 ];
 
 let failures = 0;
