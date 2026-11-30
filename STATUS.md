@@ -30,13 +30,13 @@ Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19,
 - V4 code re-checked: five more defects fixed (`tests/v4.test.ts`): lost letters from other encodings, semicolon CSVs, Excel dates and shifted texts, values that made a Word file unopenable. All five are in `main` too and are **not** on `main-fixes`.
 - Branch `main-fixes` (off `main`, not merged, waits for the owner) holds the first 16. All 16 were proven to be on `main`: each test was run on its code and was red for its own reason. Hand-test cases 1 to 3 were walked on it and match `HAND-TEST.md`; cases 4 and 5 need the owner's own files.
 
-**Proposed next items** (each needs a yes, except the last):
+**Proposed next items** (each needs a yes or a choice):
 
 1. Merge `main-fixes` to `main`, and add the five V4 fixes to it.
 2. Make `--row N` mean the row number a report names.
 3. With a yes to download: public-domain Word, Google Docs and PDF forms, which V2's gate needs.
 4. A yes to install `gitleaks` and an accessibility checker.
-5. No yes needed: full-width underscores in Japanese and Chinese forms (task 173), and the made-up legal notice whose date is always 14 days on although its record names the number of days.
+5. Full-width underscores in Japanese and Chinese forms (task 173). A design choice first: the Word engine looks for plain underscores in many places, and turning full-width ones into plain ones would change how an unfilled blank prints.
 
 ## Hand test and the broad model test (2026-11-27)
 
