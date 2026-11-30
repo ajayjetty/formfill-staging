@@ -30,6 +30,12 @@ const BREAKS = [
   { what: "an XFA form is opened and its data silently lost", file: "src/pdfform.ts", find: "if (acro instanceof PDFDict && acro.has(PDFName.of(\"XFA\"))) throw", put: "if (false) throw", test: "tests/pdfform.test.ts" },
   { what: "a value too long for a flat line runs off the line", file: "src/pdfform.ts", find: "if (flatFont.widthOfTextAtSize(shapedF.value, size) > b.pos.width - 2) { refuse(", put: "if (false) { refuse(", test: "tests/pdfform.test.ts" },
   { what: "a filled PDF does not draw its values", file: "src/pdfform.ts", find: "await doc.save({ updateFieldAppearances: true })", put: "await doc.save({ updateFieldAppearances: false })", test: "tests/pdfform.test.ts" },
+  { what: "one damaged form hides every form", file: "src/store.ts", find: "return null; })));", put: "throw e; })));", test: "tests/v3.test.ts" },
+  { what: "a new version of a form resets the count of saves", file: "src/store.ts", find: "result.form = { ...result.form, rev: (old.rev ?? 0) + 1 };", put: "", test: "tests/v3.test.ts" },
+  { what: "one record a PDF cannot print stops the whole batch", file: "src/batch.ts", find: "      failed++;\n", put: "      throw e;\n", test: "tests/v3.test.ts" },
+  { what: "two records share one file name in a batch", file: "src/batch.ts", find: "for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base}-${n}`;", put: "", test: "tests/v3.test.ts" },
+  { what: "a web reader misses a password written as userPassword", file: "src/web.ts", find: ".replace(/([a-z])([A-Z])/g, \"$1 $2\")", put: "", test: "tests/v3.test.ts" },
+  { what: "the code that types misses a password written as userPassword", file: "src/inpage.ts", find: ".replace(/([a-z])([A-Z])/g, \"$1 $2\")", put: "", test: "tests/v3.test.ts" },
 ];
 
 let failures = 0;

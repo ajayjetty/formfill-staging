@@ -24,11 +24,14 @@ Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19,
 - Task 27 (text boxes) is written and tested on made-up markup. It stays unticked until a Word-saved file proves it.
 - The page tests wait for requests to finish instead of a fixed time, so a busy machine no longer fails them.
 
+- V3 code re-checked the same way: six more defects fixed (`tests/v3.test.ts`). **All six are also in `main`**, among them a text box named like `userPassword` not being refused, and replacing a form writing over the old file. 30 deliberate breaks in all, all caught.
+- 16 defects in all are fixed only on `v2`.
+
 **Proposed next items** (for the desk or the owner to choose):
 
-1. Merge the money, date and clause-number fixes to `main` after the hand test. They change what goes into a form.
+1. Merge `v2` to `main` after the hand test, or sooner if wanted: it holds fixes to what goes into a form and to what is refused.
 2. Make `--row N` mean the row number a report names. It changes a command, so it needs a yes.
-3. Re-check V3 code the same way: web plans, batches, log, hand-offs.
+3. Re-check V4 code the same way: packs, languages, scale.
 4. With a yes to download: public-domain Word, Google Docs and PDF forms, which V2's gate needs.
 
 ## Hand test and the broad model test (2026-11-27)

@@ -6,6 +6,7 @@ import PizZip from "pizzip";
 import { fill } from "./any.js";
 import { evaluateCondition, type ClauseCondition } from "./clauses.js";
 import type { FillInput } from "./form.js";
+import { fileHashOf } from "./hash.js";
 import type { Form, RecordSet } from "./model.js";
 import { reportMarkdown, type FillReport } from "./report.js";
 
@@ -35,14 +36,32 @@ export async function fillBatch(input: Omit<FillInput, "record" | "recordFrom"> 
   const items: BatchItem[] = [];
   const reasons = new Map<string, number>();
   const held: BatchSummary["held"] = [];
-  let filteredOut = 0, alreadyDone = 0;
+  let filteredOut = 0, alreadyDone = 0, failed = 0;
+  // Every record's own file name, worked out for all of them first so a filtered or resumed run names them the same.
+  const taken = new Set<string>();
+  const names = set.records.map((_, i) => {
+    const base = `${form.id}-${set.where(i).replace(/[^\w]+/g, "-")}`;
+    let name = base;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base}-${n}`;
+    taken.add(name.toLowerCase());
+    return name;
+  });
   for (let i = 0; i < set.records.length; i++) {
     const record = set.records[i];
     // A record is in only when every condition plainly holds. One that cannot be decided is left out and counted, never guessed in.
     if (input.only?.length && !input.only.every((c) => evaluateCondition(c, record).verdict === true)) { filteredOut++; continue; }
-    const name = `${form.id}-${set.where(i).replace(/[^\w]+/g, "-")}`;
+    const name = names[i]!;
     if (input.alreadyDone?.(name, i)) { alreadyDone++; continue; }
-    const out = await fill({ ...input, record, recordFrom: `${set.source}, ${set.where(i)}` });
+    let out;
+    try { out = await fill({ ...input, record, recordFrom: `${set.source}, ${set.where(i)}` }); } catch (e) {
+      // A form that may not be filled at all fails the same way for every record: that stops the batch. One record's trouble does not.
+      if ((!form.confirmedAt && !input.preview) || fileHashOf(input.file) !== form.fileHash) throw e;
+      failed++;
+      const why = [`not filled: ${e instanceof Error ? e.message : String(e)}`];
+      held.push({ where: set.where(i), why });
+      reasons.set(why[0]!, (reasons.get(why[0]!) ?? 0) + 1);
+      continue;
+    }
     items.push({ index: i, where: set.where(i), name, ext: out.ext, file: out.file, report: out.report });
     if (out.report.problems) {
       const why = [
@@ -57,7 +76,7 @@ export async function fillBatch(input: Omit<FillInput, "record" | "recordFrom"> 
   }
   return {
     items,
-    summary: { form: form.name, source: set.source, total: set.records.length, filteredOut, alreadyDone, filled: items.length, ready: items.length - held.length, needALook: held.length,
+    summary: { form: form.name, source: set.source, total: set.records.length, filteredOut, alreadyDone, filled: items.length, ready: items.length + failed - held.length, needALook: held.length,
       reasons: Array.from(reasons, ([why, records]) => ({ why, records })).sort((a, b) => b.records - a.records || a.why.localeCompare(b.why)), held },
   };
 }

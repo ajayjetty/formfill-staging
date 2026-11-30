@@ -266,6 +266,7 @@ async function main(): Promise<void> {
   }
   if (cmd === "forms") {
     const forms = await store.list();
+    for (const u of await store.unreadable()) { console.log(`CANNOT BE READ  ${u.id}: ${u.why}`); process.exitCode = 2; }
     console.log(forms.length ? forms.map((f) => `${f.id.padEnd(30)} ${f.blanks.length} blanks  ${f.confirmedAt ? "confirmed" : "not confirmed"}  ${f.name}`).join("\n") : "No forms on file yet. Add one: formfill add <form.docx>");
     return;
   }

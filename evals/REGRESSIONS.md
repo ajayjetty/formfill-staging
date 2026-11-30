@@ -31,3 +31,9 @@ No outside user has reported a bug yet, because nothing is released. These were 
 | 2026-11-29 | A named content control around a part of a form replaced its words with one blank | `tests/v2.test.ts`: "a named content control around several paragraphs or a table keeps its words" |
 | 2026-11-29 | A tick value that was neither yes nor no was silently left unticked | `tests/v2.test.ts`: "a box is ticked or left only on a yes or a no" |
 | 2026-11-29 | A value was written level over blanks printed sideways on a flat PDF | `tests/v2.test.ts`: "a flat PDF with blanks printed sideways is refused in words" |
+| 2026-11-29 | One damaged form hid every form | `tests/v3.test.ts`: "one damaged form does not hide the others" |
+| 2026-11-29 | Replacing a form wrote over the old file and reset the save count | `tests/v3.test.ts`: "a new version of a form keeps the old file and map" |
+| 2026-11-29 | One record a PDF could not print stopped a whole batch | `tests/v3.test.ts`: "one record a PDF cannot print does not stop the batch" |
+| 2026-11-29 | Two records could share one file name in a batch | `tests/v3.test.ts`: "records whose names collide get files of their own" |
+| 2026-11-29 | A text box named userPassword could be filled, and the reader and the typing code disagreed on identity numbers | `tests/v3.test.ts`: "never-fill: the reader and the code that types agree" |
+| 2026-11-29 | A date box linked to today could get tomorrow's date | `tests/v3.test.ts`: "a date box linked to today gets the day it is here" |

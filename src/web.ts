@@ -77,7 +77,7 @@ const hiddenByStyle = (a: Record<string, string>): boolean =>
 
 /** Why a field is never filled, read from its own markup. Null when it may be. */
 export function neverFill(f: Pick<WebField, "tag" | "type" | "name" | "id" | "label" | "autocomplete">, hidden: boolean): string | null {
-  const hay = `${f.name} ${f.id} ${f.label}`.toLowerCase().replace(/[_-]+/g, " ");
+  const hay = `${f.name} ${f.id} ${f.label}`.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/[_-]+/g, " ");
   const ac = f.autocomplete.toLowerCase();
   if (f.type === "password" || /\b(?:current|new)-password\b/.test(ac) || /\bpass ?word\b|\bpasscode\b|\bpwd\b/.test(hay)) return "a password is never filled";
   if (ac.includes("one-time-code") || /\botp\b|one ?time (?:code|pass)|verification code|\b2fa\b|authenticat\w* code|security code sent/.test(hay)) return "a one-time code is never filled";
@@ -261,7 +261,7 @@ export function planWebFill(input: { form: Form; page: WebPage; record: RecordRo
     const got = valueOf(link, record, { recordFrom: input.recordFrom, today: new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(today), locale, typed: input.typed, typedBy: input.typedBy, typedAt: input.today });
     const from = got.from;
     // A date box on a page takes a date as year-month-day, whatever style a person reads.
-    const raw = (link.fill === "today" && field.type === "date" ? today.toISOString().slice(0, 10) : got.raw).trim();
+    const raw = (link.fill === "today" && field.type === "date" ? `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}` : got.raw).trim();
 
     if (b.kind === "checkbox") {
       if (!raw) { put({ state: "missing", value: null, source: `${from} is empty, so the box could not be decided.${needed}`, problem: true }); continue; }

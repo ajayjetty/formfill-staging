@@ -77,12 +77,12 @@ export function applyPlanInPage(plan: InPagePlan): InPageResult {
   const never = (el: Element): string | null => {
     const input = el as HTMLInputElement;
     const type = (el.getAttribute("type") ?? el.tagName).toLowerCase();
-    const hay = `${el.getAttribute("name") ?? ""} ${el.getAttribute("id") ?? ""} ${el.getAttribute("aria-label") ?? ""} ${el.getAttribute("placeholder") ?? ""} ${(input.labels && Array.from(input.labels).map((l) => l.textContent).join(" ")) || ""}`.toLowerCase().replace(/[_-]+/g, " ");
+    const hay = `${el.getAttribute("name") ?? ""} ${el.getAttribute("id") ?? ""} ${el.getAttribute("aria-label") ?? ""} ${el.getAttribute("placeholder") ?? ""} ${(input.labels && Array.from(input.labels).map((l) => l.textContent).join(" ")) || ""}`.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/[_-]+/g, " ");
     const ac = (el.getAttribute("autocomplete") ?? "").toLowerCase();
     if (type === "password" || /\b(?:current|new)-password\b/.test(ac) || /\bpass ?word\b|\bpasscode\b|\bpwd\b/.test(hay)) return "a password is never filled";
-    if (ac.includes("one-time-code") || /\botp\b|one ?time (?:code|pass)|verification code|\b2fa\b/.test(hay)) return "a one-time code is never filled";
+    if (ac.includes("one-time-code") || /\botp\b|one ?time (?:code|pass)|verification code|\b2fa\b|authenticat\w* code|security code sent/.test(hay)) return "a one-time code is never filled";
     if (/\bcc-/.test(ac) || /card ?(?:number|no\b|holder|name)|\bcvv\b|\bcvc\b|\bcsc\b|security code|expir\w*|\biban\b|routing|sort ?code|account ?(?:number|no\b)|\bswift\b|\bbic\b/.test(hay)) return "payment and bank details are never filled";
-    if (/\bssn\b|social security|national insurance|passport|driving licen[cs]e|tax ?(?:id|number)|national id/.test(hay)) return "an identity number is never filled";
+    if (/\bssn\b|social security|national insurance|\bnino\b|passport|driving licen[cs]e|driver'?s? licen[cs]e|tax ?(?:id|number|file)|\btin\b|\bsin\b|national id/.test(hay)) return "an identity number is never filled";
     if (type === "hidden") return "a field a person cannot see is never filled";
     if (type === "file") return "a file is never uploaded";
     for (let at: Element | null = el; at; at = at.parentElement) {
