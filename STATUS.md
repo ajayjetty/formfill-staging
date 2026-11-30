@@ -12,17 +12,21 @@ Updated: 2026-11-22. Private staging repo: `ajayjetty/formfill-staging`. Nothing
 | **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
 | **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 50 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
 
-Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19, 20; all need the owner or a key) and 12 quality checks are not yet a pass (0 the build session can move, 11 wait for the owner, 1 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
+Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19, 20; all need the owner or a key) and 12 quality checks are not yet a pass (0 the build session can move, 12 wait for the owner, 0 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
 <!-- versions:end -->
 
 ## Hand test and the broad model test (2026-11-27)
 
 - [HAND-TEST.md](HAND-TEST.md): five cases, about 15 minutes, each with its exact expected result as produced on this repository.
-- `npm run eval:broad`: the broadest real-model test, about 44 requests, for the desk to run with a key in `.env`. Checked with `--dry` (no key, no network); not yet run on a real model.
+- `npm run eval:broad`: the broadest real-model test, about 44 requests, for the desk to run with a key in `.env`. Checked with `--dry` (no key, no network); run on a real model on 2026-11-30.
 
 ## Newer work on branch `v2` (2026-11-29)
 
 `main` is kept as the hand-test build. Branch `v2` holds 16 fixed defects found by re-checking the early V2 and V3 code (wrong money and date reading, a `userPassword` box not refused, a replaced form writing over the old file, and more). Read `STATUS.md` on that branch. It is not merged; that is a choice for the desk or the owner.
+
+## The broad real-model run (2026-11-30)
+
+One run on `claude-opus-5-5` on branch `main-fixes`: **127 of 131 blanks, 16 of 20 forms, 8 of 8 cases right and the same three times, no made-up field, no rule broken**; 46,385 tokens in, 13,553 out. Of the four misses: one was our pack's error (fixed), one is the model's own ("Date filed" as today), two are fair readings. Two faults fixed, each with a test that was red first. Details: [evals/README.md](evals/README.md). The run kept the model's notes, which is what check D7 waited for; D7 is not marked passed, because a person has not reviewed them.
 
 ## Owner list for V1
 
@@ -33,7 +37,7 @@ Everything left in V1 that only the owner can do.
 3. **Name sweep:** the word list kept outside the repo (H4, C5).
 4. **A yes to install and run** `gitleaks` (H1) and an accessibility checker (M1).
 5. **Agree** the ten checks set aside as not applying and that a data folder on disk is by design (A7).
-6. **A price per token**, if the owner wants cost in money (J3). **One more approved paid run** that keeps the model's notes (D7).
+6. **A price per token**, if the owner wants cost in money (J3). **Read the model's notes** in the broad run (D7).
 7. **Read** `KNOWN_ISSUES.md` (N3) and the launch post (task 16). Open the 9 outside links a script could not check (L5; `npm run check:links` lists them).
 8. **Keep or change:** `sweep` truly deletes old filled files; a webhook goes out with no yes per message.
 9. **At the first release, which is the owner's yes:** K2 and K5 can then pass.

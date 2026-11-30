@@ -68,6 +68,7 @@ Quality checks that wait for the owner, or for the first release:
 | A4 | 1 | part | agree a written exception for the web never-fill rules |
 | A7 | 2 | part | agree that a data folder on disk is by design, or ask for a database |
 | C5 | 2 | part | a word list kept outside the repo (with H4) |
+| D7 | 2 | part | read the model's notes in the broad run |
 | H1 | 2 | part | a yes to install and run `gitleaks` |
 | H4 | 2 | fails | the word list and the sweep |
 | J3 | 2 | part | a price to record |
@@ -81,7 +82,7 @@ Quality checks that wait for a key to a real model (task 12):
 
 | Check | Level | Stands | What it waits for |
 |---|---|---|---|
-| D7 | 2 | part | a further approved run that keeps the model's notes |
+| none | | | |
 <!-- gate:end -->
 
 ## V2: the forms people are actually sent

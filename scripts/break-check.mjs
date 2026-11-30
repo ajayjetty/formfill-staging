@@ -36,6 +36,7 @@ const BREAKS = [
   { what: "two records share one file name in a batch", file: "src/batch.ts", find: "for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base}-${n}`;", put: "", test: "tests/v3.test.ts" },
   { what: "a web reader misses a password written as userPassword", file: "src/web.ts", find: ".replace(/([a-z])([A-Z])/g, \"$1 $2\")", put: "", test: "tests/v3.test.ts" },
   { what: "the code that types misses a password written as userPassword", file: "src/inpage.ts", find: ".replace(/([a-z])([A-Z])/g, \"$1 $2\")", put: "", test: "tests/v3.test.ts" },
+  { what: "a Word tick box linked to a plain field prints no in the box", file: "src/form.ts", find: "const yes = tickBox ? ticked(link, raw) : null;", put: "const yes: boolean | null = null;", test: "tests/broad.test.ts" },
 ];
 
 let failures = 0;

@@ -437,7 +437,7 @@ Filled from the pack's record:
 
 ```text
 Dear Ada Example,
-We have changed the email address on your account to ada@example.com, as you asked on January 4, 2027.
+We have changed the email address on your account to ada@example.com, as you asked on December 29, 2026.
 If you did not ask for this, tell us at once, quoting C-10042.
 ```
 

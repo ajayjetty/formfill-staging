@@ -12,7 +12,7 @@ export const VERSIONS = [
 // Who can move a check that is not a pass: the build session, the owner, or a key for a real model.
 const NEEDS = {
   A4: "owner: agree a written exception for the web never-fill rules", A7: "owner: agree that a data folder on disk is by design, or ask for a database",
-  C5: "owner: a word list kept outside the repo (with H4)", D7: "key: a further approved run that keeps the model's notes", H1: "owner: a yes to install and run `gitleaks`", H4: "owner: the word list and the sweep",
+  C5: "owner: a word list kept outside the repo (with H4)", D7: "owner: read the model's notes in the broad run", H1: "owner: a yes to install and run `gitleaks`", H4: "owner: the word list and the sweep",
   J3: "owner: a price to record",
   K2: "passes at the first release: there is no release to upgrade from", K5: "passes at the first release: there is no release to roll back", L5: "owner: or anyone, opening the 9 links a script could not tell", M1: "owner: a yes to install and run an accessibility checker", N3: "owner: read KNOWN_ISSUES.md",
 };

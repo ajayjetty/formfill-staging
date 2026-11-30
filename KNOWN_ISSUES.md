@@ -85,3 +85,5 @@ Two things that pass with a stated exception:
 - **Numbers are read only as 1234.5 or 1,234.50**, with a sign, brackets or a currency mark. A number written another way (1.234,56) goes in as the record has it and is flagged.
 - **A flat PDF with any blank printed sideways is refused whole.**
 - **A tick box in a PDF or on a page with a value that is neither yes nor no is flagged**, where it used to be left unticked.
+- **A model can take a date for today's.** In the broad run it linked "Date filed" to the date of the fill. Nothing in code catches that; read every date when you confirm.
+- **A model proposes no formats.** A date or an amount it links prints as the record has it until you set a format.

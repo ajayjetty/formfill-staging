@@ -16,7 +16,7 @@ const REVIEWED = {
   "textbox.ts": [FORMAT, 5, "Word's text-box markup."],
   "tracked.ts": [FORMAT, 10, "Word's tracked-change markup."],
   "repeat.ts": [FORMAT, 16, "The [[each:...]] markers and {name} placeholders a form's author typed."],
-  "form.ts": [FORMAT, 45, "Clause markers, file signatures, the shape of a blank, and the shape of a choice line (word / word). A value is compared with what the form prints beside its own blank, letter for letter."],
+  "form.ts": [FORMAT, 46, "Clause markers, file signatures, the shape of a blank, and the shape of a choice line (word / word). A value is compared with what the form prints beside its own blank, letter for letter."],
   "format.ts": [FORMAT, 10, "The shape of a date, a number, a currency code."],
   "values.ts": [FORMAT, 5, "The shape of a number."],
   "records.ts": [FORMAT, 29, "CSV, JSON, spreadsheet and FHIR structure; file extensions."],

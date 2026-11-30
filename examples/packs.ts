@@ -102,7 +102,7 @@ export const PACKS: Pack[] = [
     who: "A support team answering from a case record.",
     enterprise: "Replies that carry money or a decision should use approved wording and the case's own facts. A filled letter with a report lets a reviewer approve a batch from one page.",
     consumer: "A sole trader sending the same polite refund letter with the right order number.",
-    record: { customer_name: "Ada Example", case_number: "C-10042", order_number: "ORD-7781", item: "Cordless drill", issue: "arrived with a cracked casing", refund_amount: "89.99", refund_method: "the card you paid with", goodwill: "yes", goodwill_amount: "10", agent_name: "Ben Sample", new_email: "ada@example.com" },
+    record: { customer_name: "Ada Example", case_number: "C-10042", order_number: "ORD-7781", item: "Cordless drill", issue: "arrived with a cracked casing", refund_amount: "89.99", refund_method: "the card you paid with", goodwill: "yes", goodwill_amount: "10", agent_name: "Ben Sample", requested_on: "2026-12-29", new_email: "ada@example.com" },
     forms: [
       { name: "Complaint reply", lines: ["Date: ____", "Dear {customer_name},", "Thank you for telling us that your {item} {issue}. We are sorry.", "Your case number is {case_number}.", "[[clause:goodwill]]As an apology we have added a credit of {goodwill_amount} to your account.[[/clause]]", "Yours sincerely,", "{agent_name}"],
         links: { Date: { fill: "today" }, "goodwill amount": { fill: "record", field: "goodwill_amount", format: { kind: "money", currency: "USD" } } },
@@ -110,7 +110,7 @@ export const PACKS: Pack[] = [
       { name: "Refund confirmation", lines: ["Dear {customer_name},", "We have refunded {refund_amount} for order {order_number} to {refund_method}.", "It can take up to five working days to show.", "{agent_name}"],
         links: { "refund amount": { fill: "record", field: "refund_amount", format: { kind: "money", currency: "USD" } } } },
       { name: "Account change letter", lines: ["Dear {customer_name},", "We have changed the email address on your account to {new_email}, as you asked on ____.", "If you did not ask for this, tell us at once, quoting {case_number}."],
-        links: { "as you asked on": { fill: "today" } } },
+        links: { "as you asked on": { fill: "record", field: "requested_on", format: { kind: "date", style: "long" } } } },
     ],
   },
   {

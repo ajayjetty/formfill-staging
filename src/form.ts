@@ -455,6 +455,18 @@ export function fillForm(input: FillInput): Filled {
     const raw = got.raw;
     const source = got.from;
     if (!raw.trim()) return { ...base, state: "missing", value: null, source: `${source} is empty.`, problem: true };
+    // A one-space box beside words is a tick box when the record says a plain yes or no, whichever way it was linked. A wide box, or any other value, takes the words.
+    const tickBox = link.fill === "record" && !link.format && /^\[[ \u00a0]\]$/.test(b.part);
+    const yes = tickBox ? ticked(link, raw) : null;
+    if (yes === false) return { ...base, state: "left", value: null, source: `${source} is "${raw.trim()}". Left unticked.`, problem: false };
+    if (tickBox && yes) {
+      const mark = "[x]";
+      const row: ReportRow = { ...base, state: "filled", value: mark, source: `${source} is "${raw.trim()}"`, problem: false };
+      if (b.where) for (const part of b.where) ((partValues[part] ??= {})[b.token] = mark);
+      else { values[b.token] = mark; naming[b.token] = { part: b.part }; }
+      pending.set(b.id, row);
+      return row;
+    }
     const shaped = link.fill === "record" && link.format ? formatValue(raw, link.format, locale) : { value: raw };
     const fit = fitValue(shaped.value, b);
     const said = [link.fill === "record" && link.format && !shaped.failed ? `written ${formatSaid(link.format)}; the record has "${raw.trim()}"` : "", shaped.failed ?? "", fit.note ?? ""].filter(Boolean).join("; ");
