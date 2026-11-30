@@ -37,3 +37,8 @@ No outside user has reported a bug yet, because nothing is released. These were 
 | 2026-11-29 | Two records could share one file name in a batch | `tests/v3.test.ts`: "records whose names collide get files of their own" |
 | 2026-11-29 | A text box named userPassword could be filled, and the reader and the typing code disagreed on identity numbers | `tests/v3.test.ts`: "never-fill: the reader and the code that types agree" |
 | 2026-11-29 | A date box linked to today could get tomorrow's date | `tests/v3.test.ts`: "a date box linked to today gets the day it is here" |
+| 2026-11-29 | A CSV in another encoding printed lost letters | `tests/v4.test.ts`: "a CSV in another encoding is refused in words" |
+| 2026-11-29 | A CSV split by semicolons read as one column; an unclosed quote swallowed rows | `tests/v4.test.ts`: "a CSV split by semicolons or tabs" |
+| 2026-11-29 | An Excel date went in as a day count such as 46402, and reports named the wrong row | `tests/v4.test.ts`: "Excel: a date cell is a day, not a count" |
+| 2026-11-29 | An empty Excel shared text shifted every later text to the wrong cell | `tests/v4.test.ts`: "Excel: an empty shared text does not shift the others" |
+| 2026-11-29 | A control character in a value made a Word file that cannot open | `tests/v4.test.ts`: "a value Word cannot hold is not written and is flagged" |

@@ -21,6 +21,9 @@ export function xmlForms(token: string): string[] {
   return Array.from(new Set([escapeXml(token), three, token]));
 }
 
+/** Characters a Word file may not hold at all (line breaks and tabs are fine). */
+export const UNPRINTABLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 /** Text made safe for XML, so an ampersand in a value cannot corrupt the file. */
 export function escapeXml(s: string): string {
   return String(s ?? "")

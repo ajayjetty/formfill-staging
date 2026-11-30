@@ -9,7 +9,7 @@ import { mapHashOf } from "./audit.js";
 import { fileHashOf } from "./hash.js";
 import PizZip from "pizzip";
 import { decideClauses, type ClauseRule } from "./clauses.js";
-import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, sideParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
+import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, sideParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming, UNPRINTABLE } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { asFormat, formatSaid, formatValue } from "./format.js";
 import { fieldsOfLink, valueOf, ticked } from "./values.js";
@@ -456,6 +456,7 @@ export function fillForm(input: FillInput): Filled {
     const source = got.from;
     if (!raw.trim()) return { ...base, state: "missing", value: null, source: `${source} is empty.`, problem: true };
     const shaped = link.fill === "record" && link.format ? formatValue(raw, link.format, locale) : { value: raw };
+    if (UNPRINTABLE.test(shaped.value)) return { ...base, state: "not_placed", value: null, source, note: "Not written: the value holds a control character or half a letter, which would make a file Word cannot open.", problem: true };
     const fit = fitValue(shaped.value, b);
     const said = [link.fill === "record" && link.format && !shaped.failed ? `written ${formatSaid(link.format)}; the record has "${raw.trim()}"` : "", shaped.failed ?? "", fit.note ?? ""].filter(Boolean).join("; ");
     const row: ReportRow = { ...base, state: "filled", value: fit.value, source, ...(said ? { note: said } : {}), problem: !!shaped.failed };

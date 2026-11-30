@@ -36,6 +36,10 @@ const BREAKS = [
   { what: "two records share one file name in a batch", file: "src/batch.ts", find: "for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base}-${n}`;", put: "", test: "tests/v3.test.ts" },
   { what: "a web reader misses a password written as userPassword", file: "src/web.ts", find: ".replace(/([a-z])([A-Z])/g, \"$1 $2\")", put: "", test: "tests/v3.test.ts" },
   { what: "the code that types misses a password written as userPassword", file: "src/inpage.ts", find: ".replace(/([a-z])([A-Z])/g, \"$1 $2\")", put: "", test: "tests/v3.test.ts" },
+  { what: "a CSV with lost letters is filled on", file: "src/records.ts", find: "if (/[\\uFFFD\\u0000]/.test(src)) throw", put: "if (false) throw", test: "tests/v4.test.ts" },
+  { what: "an Excel date is written as a day count", file: "src/records.ts", find: "if (dateStyle[style] &&", put: "if (false &&", test: "tests/v4.test.ts" },
+  { what: "an Excel report names the wrong row", file: "src/records.ts", find: "`row ${filled[i + 1]?.line ?? i + 2}`", put: "`row ${i + 2}`", test: "tests/v4.test.ts" },
+  { what: "a value that makes a file Word cannot open is written", file: "src/form.ts", find: "if (UNPRINTABLE.test(shaped.value)) return", put: "if (false) return", test: "tests/v4.test.ts" },
 ];
 
 let failures = 0;

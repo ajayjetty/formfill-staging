@@ -27,12 +27,16 @@ Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19,
 - V3 code re-checked the same way: six more defects fixed (`tests/v3.test.ts`). **All six are also in `main`**, among them a text box named like `userPassword` not being refused, and replacing a form writing over the old file. 30 deliberate breaks in all, all caught.
 - 16 defects in all are fixed only on `v2`.
 
-**Proposed next items** (for the desk or the owner to choose):
+- V4 code re-checked: five more defects fixed (`tests/v4.test.ts`): lost letters from other encodings, semicolon CSVs, Excel dates and shifted texts, values that made a Word file unopenable. All five are in `main` too and are **not** on `main-fixes`.
+- Branch `main-fixes` (off `main`, not merged, waits for the owner) holds the first 16. All 16 were proven to be on `main`: each test was run on its code and was red for its own reason. Hand-test cases 1 to 3 were walked on it and match `HAND-TEST.md`; cases 4 and 5 need the owner's own files.
 
-1. Merge `v2` to `main` after the hand test, or sooner if wanted: it holds fixes to what goes into a form and to what is refused.
-2. Make `--row N` mean the row number a report names. It changes a command, so it needs a yes.
-3. Re-check V4 code the same way: packs, languages, scale.
-4. With a yes to download: public-domain Word, Google Docs and PDF forms, which V2's gate needs.
+**Proposed next items** (each needs a yes, except the last):
+
+1. Merge `main-fixes` to `main`, and add the five V4 fixes to it.
+2. Make `--row N` mean the row number a report names.
+3. With a yes to download: public-domain Word, Google Docs and PDF forms, which V2's gate needs.
+4. A yes to install `gitleaks` and an accessibility checker.
+5. No yes needed: full-width underscores in Japanese and Chinese forms (task 173), and the made-up legal notice whose date is always 14 days on although its record names the number of days.
 
 ## Hand test and the broad model test (2026-11-27)
 

@@ -30,6 +30,8 @@ export function parseCsvRows(text: string): { cells: string[]; line: number }[] 
   let line = 1;
   let start = 1;
   const src = text.replace(/^\uFEFF/, "");
+  // Text that was saved in another encoding arrives with lost letters in it. Filled on, they would be printed on a form.
+  if (/[\uFFFD\u0000]/.test(src)) throw new Error("This CSV is not saved as UTF-8, so some of its letters are lost. In Excel, save it as \"CSV UTF-8\".");
   for (let i = 0; i < src.length; i++) {
     const ch = src[i];
     if (quoted) {
@@ -47,6 +49,8 @@ export function parseCsvRows(text: string): { cells: string[]; line: number }[] 
       line++; start = line;
     } else cell += ch;
   }
+  // A quote that never closes swallows every row after it into one cell.
+  if (quoted) throw new Error(`Row ${start} of this CSV opens a quote (") that never closes, so the rows after it cannot be told apart.`);
   if (cell !== "" || row.length) { row.push(cell); rows.push({ cells: row, line: start }); }
   return rows.filter((r) => r.cells.some((c) => c.trim() !== ""));
 }
@@ -64,6 +68,7 @@ export function fromCsvText(text: string, source = "CSV"): RecordSet {
   const header = first?.cells;
   if (!header) throw new Error(`${source} has no rows.`);
   const names = header.map((h) => h.trim());
+  if (names.length === 1 && /[;\t]/.test(names[0]!)) throw new Error(`${source}: the columns are separated by ${names[0]!.includes("\t") ? "tabs" : "semicolons"}. Save the file with commas between columns.`);
   const empty = names.findIndex((n) => !n);
   if (empty >= 0) throw new Error(`${source}: column ${empty + 1} has no name in the first row.`);
   const dup = names.find((n, i) => names.indexOf(n) !== i);
@@ -78,7 +83,10 @@ export function fromCsvText(text: string, source = "CSV"): RecordSet {
 
 /** Records from a CSV file. The first row is the field names. */
 export async function fromCsvFile(path: string): Promise<RecordSet> {
-  return fromCsvText(await readFile(path, "utf8"), basename(path));
+  const bytes = await readFile(path);
+  // Excel's "Unicode text" is UTF-16 and says so in its first two bytes.
+  const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null;
+  return fromCsvText(utf16 ? new TextDecoder(utf16).decode(bytes) : bytes.toString("utf8"), basename(path));
 }
 
 /** Follow "data.items" into a value. An empty path is the value itself. */
@@ -244,15 +252,15 @@ export function joinRecordSets(a: RecordSet, b: RecordSet, key: string): RecordS
 
 /**
  * Records from an Excel workbook (.xlsx): the first sheet, or the one named. The first row is the
- * field names. Cells are read as Excel stores them: text as text, numbers as numbers. A cell that
- * Excel SHOWS as a date is stored as a day count, and is read as that number; keep dates as text in
- * the sheet, or use a CSV, when a form needs them.
+ * field names. Text is read as text, numbers as numbers (to the fifteen digits Excel keeps). A cell
+ * Excel shows as a date is read as a day, 2027-01-15. A time of day, and how a number is shown (its
+ * currency, its leading zeros), are not read. A cell holding an error is read as empty.
  */
 export async function fromXlsxFile(path: string, opts: { sheet?: string } = {}): Promise<RecordSet> {
   const { default: PizZip } = await import("pizzip");
   const zip = new PizZip(await readFile(path));
   const text = (name: string): string => zip.file(name)?.asText() ?? "";
-  const un = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  const un = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (m, h: string, d: string) => { const n = h ? parseInt(h, 16) : Number(d); return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m; }).replace(/&amp;/g, "&");
   const book = text("xl/workbook.xml");
   if (!book) throw new Error(`${basename(path)} is not an Excel .xlsx workbook.`);
   const sheets = Array.from(book.matchAll(/<sheet\b[^>]*\bname="([^"]*)"[^>]*\br:id="([^"]*)"/g), (m) => ({ name: un(m[1]), rid: m[2] }));
@@ -260,27 +268,41 @@ export async function fromXlsxFile(path: string, opts: { sheet?: string } = {}):
   if (!want) throw new Error(opts.sheet ? `${basename(path)} has no sheet "${opts.sheet}". It has: ${sheets.map((s) => s.name).join(", ")}.` : `${basename(path)} has no sheets.`);
   const target = new RegExp(`<Relationship\\b[^>]*\\bId="${want.rid}"[^>]*\\bTarget="([^"]*)"|<Relationship\\b[^>]*\\bTarget="([^"]*)"[^>]*\\bId="${want.rid}"`).exec(text("xl/_rels/workbook.xml.rels"));
   const sheetXml = text(`xl/${(target?.[1] ?? target?.[2] ?? "worksheets/sheet1.xml").replace(/^\/?xl\//, "").replace(/^\//, "")}`);
-  const shared = Array.from(text("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g), (m) => un(Array.from(m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g), (t) => t[1]).join("")));
+  const shared = Array.from(text("xl/sharedStrings.xml").matchAll(/<si\s*\/>|<si\b[^>]*>([\s\S]*?)<\/si>/g), (m) => un(Array.from((m[1] ?? "").replace(/<rPh\b[\s\S]*?<\/rPh>/g, "").matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g), (t) => t[1]).join("")));
   const col = (ref: string): number => ref.replace(/\d+/g, "").split("").reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
-  const rows: string[][] = [];
-  for (const r of sheetXml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  // Which cell styles show a date: Excel's own date formats, and custom ones that name a day or a year.
+  const styles = text("xl/styles.xml");
+  const custom = new Map(Array.from(styles.matchAll(/<numFmt\b[^>]*\bnumFmtId="(\d+)"[^>]*\bformatCode="([^"]*)"/g), (m) => [Number(m[1]), un(m[2]!)]));
+  const isDate = (id: number): boolean => (id >= 14 && id <= 17) || id === 22 || (id >= 27 && id <= 36) || (id >= 50 && id <= 58) || /[dy]/i.test((custom.get(id) ?? "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, ""));
+  const dateStyle = Array.from((/<cellXfs\b[\s\S]*?<\/cellXfs>/.exec(styles)?.[0] ?? "").matchAll(/<xf\b[^>]*?\bnumFmtId="(\d+)"/g), (m) => isDate(Number(m[1])));
+  const from1904 = /<workbookPr\b[^>]*\bdate1904="(?:1|true)"/.test(book);
+  const number = (v: string, style: number): string => {
+    const n = Number(v);
+    if (!v.trim() || !Number.isFinite(n)) return v;
+    // Excel counts a 29 February 1900 that never was, so days before March 1900 are one off and are left as numbers.
+    if (dateStyle[style] && n >= (from1904 ? 1 : 61) && n < 2958466) return new Date(Date.UTC(from1904 ? 1904 : 1899, from1904 ? 0 : 11, from1904 ? 1 : 30) + Math.floor(n) * 86_400_000).toISOString().slice(0, 10);
+    const plain = Number(n.toPrecision(15));
+    return Math.abs(plain) >= 1e21 || (plain !== 0 && Math.abs(plain) < 1e-6) ? plain.toFixed(Math.abs(plain) < 1 ? 15 : 0).replace(/(\.\d*?)0+$/, "$1") : String(plain);
+  };
+  const rows: Array<{ cells: string[]; line: number }> = [];
+  for (const r of sheetXml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const row: string[] = [];
-    for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    for (const c of (r[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const ref = /\br="([A-Z]+)\d+"/.exec(c[1])?.[1];
       const type = /\bt="([^"]*)"/.exec(c[1])?.[1];
       const v = /<v>([\s\S]*?)<\/v>/.exec(c[2] ?? "")?.[1] ?? "";
-      const value = type === "s" ? shared[Number(v)] ?? "" : type === "inlineStr" ? un(Array.from((c[2] ?? "").matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g), (t) => t[1]).join("")) : type === "b" ? (v === "1" ? "yes" : "no") : un(v);
+      const value = type === "s" ? shared[Number(v)] ?? "" : type === "inlineStr" ? un(Array.from((c[2] ?? "").matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g), (t) => t[1]).join("")) : type === "b" ? (v === "1" ? "yes" : "no") : type === "e" ? "" : type === "str" || type === "d" ? un(v) : number(un(v), Number(/\bs="(\d+)"/.exec(c[1]!)?.[1] ?? -1));
       row[ref ? col(ref) : row.length] = value;
     }
-    rows.push(Array.from(row, (x) => x ?? ""));
+    rows.push({ cells: Array.from(row, (x) => x ?? ""), line: Number(/\br="(\d+)"/.exec(r[1]!)?.[1]) || (rows.at(-1)?.line ?? 0) + 1 });
   }
-  const filled = rows.filter((r) => r.some((x) => x.trim()));
+  const filled = rows.filter((r) => r.cells.some((x) => x.trim()));
   if (!filled.length) throw new Error(`The sheet "${want.name}" of ${basename(path)} is empty.`);
-  const names = filled[0].map((h) => h.trim());
+  const names = filled[0]!.cells.map((h) => h.trim());
   const dup = names.find((n, i) => n && names.indexOf(n) !== i);
   if (dup) throw new Error(`${basename(path)}: the column name "${dup}" is used twice.`);
-  const records = filled.slice(1).map((r) => Object.fromEntries(names.map((n, i) => [n, (r[i] ?? "").trim()]).filter(([n]) => n)));
-  return { source: `${basename(path)}, sheet ${want.name}`, fields: names.filter(Boolean), records, where: (i) => `row ${i + 2}` };
+  const records = filled.slice(1).map((r) => Object.fromEntries(names.map((n, i) => [n, (r.cells[i] ?? "").trim()]).filter(([n]) => n)));
+  return { source: `${basename(path)}, sheet ${want.name}`, fields: names.filter(Boolean), records, where: (i) => `row ${filled[i + 1]?.line ?? i + 2}` };
 }
 
 /**
