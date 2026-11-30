@@ -94,7 +94,7 @@ export const PACKS: Pack[] = [
       { name: "Court-style cover sheet", lines: ["# IN THE {court_name}", "Case number: {case_number}", "Between {client_name} (Claimant) and {respondent} (Respondent)", "Filed by: {responsible_lawyer}", "Date filed: ____"],
         links: { "Date filed": { fill: "by_hand" }, "court name": { fill: "record", field: "court_name", format: { kind: "upper" } } } },
       { name: "Notice before action", lines: ["{respondent}", "Date: {notice_date}", "We act for {client_name} in the matter of: {matter}.", "Unless we hear from you within 14 days, that is by ____, our client will start proceedings without further notice.", "{responsible_lawyer}"],
-        links: { "notice date": { fill: "record", field: "notice_date", format: { kind: "date", style: "long" } }, "days, that is by": { fill: "dateplus", field: "notice_date", days: 14 } } },
+        links: { "notice date": { fill: "record", field: "notice_date", format: { kind: "date", style: "long" } }, "Unless we hear from you": { fill: "dateplus", field: "notice_date", days: 14 } } },
     ],
   },
   {

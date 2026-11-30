@@ -353,7 +353,7 @@ As typed in Word:
 {respondent}
 Date: {notice_date}
 We act for {client_name} in the matter of: {matter}.
-Unless we hear from you within {deadline_days} days, that is by ____, our client will start proceedings without further notice.
+Unless we hear from you within 14 days, that is by ____, our client will start proceedings without further notice.
 {responsible_lawyer}
 ```
 
