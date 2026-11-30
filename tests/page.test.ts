@@ -21,15 +21,22 @@ async function openPage(port: number) {
   const base = `http://127.0.0.1:${port}`;
   const jar = { cookie: "" };
   const said: string[] = [];
+  // Done when the page has had no request under way for a while: never a fixed time, which a busy machine outlasts.
+  let busy = 0, last = Date.now();
+  const settle = async () => { const until = Date.now() + 20_000; last = Date.now(); while (Date.now() < until && (busy > 0 || Date.now() - last < 250)) await wait(25); };
   const dom = new JSDOM(await (await fetch(`${base}/`)).text(), {
     url: `${base}/`, runScripts: "dangerously", pretendToBeVisual: true,
     beforeParse(window) {
       // The page's requests go to the real server, with the session cookie a browser would keep.
       window.fetch = (async (path: string, init: RequestInit = {}) => {
-        const res = await fetch(new URL(path, base), { ...init, headers: { ...(init.headers as Record<string, string>), ...(jar.cookie ? { cookie: jar.cookie } : {}) } });
+        busy++;
+        try {
+          const res = await fetch(new URL(path, base), { ...init, headers: { ...(init.headers as Record<string, string>), ...(jar.cookie ? { cookie: jar.cookie } : {}) } });
         const set = res.headers.get("set-cookie");
         if (set) jar.cookie = set.split(";")[0];
+        const text = await res.clone().arrayBuffer(); void text;
         return res;
+        } finally { busy--; last = Date.now(); }
       }) as typeof window.fetch;
       window.alert = (m?: unknown) => { said.push(String(m)); };
       window.confirm = () => true;
@@ -42,15 +49,15 @@ async function openPage(port: number) {
     const input = $(inputId) as HTMLInputElement;
     Object.defineProperty(input, "files", { configurable: true, value: [new dom.window.File([typeof bytes === "string" ? bytes : new Uint8Array(bytes)], name)] });
     input.dispatchEvent(new dom.window.Event("change"));
-    await wait(700);
+    await settle();
   };
-  const press = async (el: Element | null | undefined) => { assert.ok(el, "the button is on the page"); (el as HTMLElement).click(); await wait(700); };
+  const press = async (el: Element | null | undefined) => { assert.ok(el, "the button is on the page"); (el as HTMLElement).click(); await settle(); };
   const visible = (el: Element): boolean => { for (let at: Element | null = el; at; at = at.parentElement) if ((at as HTMLElement).hidden || at.classList.contains("off")) return false; return true; };
   /** Every select and text box a person can reach, with the name a screen reader would read for it. */
   const controls = () => Array.from(doc.querySelectorAll("select, input")).filter((el) => visible(el) && !["file", "checkbox", "hidden"].includes((el as HTMLInputElement).type))
     .map((el) => ({ el, name: el.getAttribute("aria-label") || el.getAttribute("placeholder") || (el as HTMLInputElement).labels?.[0]?.textContent?.trim() || "" }));
-  await wait(600);
-  return { dom, doc, $, choose, press, controls, visible, said };
+  await settle();
+  return { dom, doc, $, choose, press, controls, visible, said, settle };
 }
 
 test("the page, used as a person uses it: upload, records, propose, confirm, fill, type in what is missing, fill again", { timeout: 90_000 }, async () => {
@@ -75,7 +82,7 @@ test("the page, used as a person uses it: upload, records, propose, confirm, fil
       const sel = page.doc.querySelector(`select[aria-label='Where "${label}" is filled from']`) as HTMLSelectElement;
       sel.value = value!;
       sel.dispatchEvent(new page.dom.window.Event("change"));
-      await wait(500);
+      await page.settle();
     }
     assert.equal((page.$("confirmBtn") as HTMLButtonElement).disabled, false);
     assert.equal((page.$("fillBtn") as HTMLButtonElement).disabled, true, "no fill before the yes");
@@ -110,7 +117,7 @@ test("the page, used as a person uses it: upload, records, propose, confirm, fil
     const anySelect = page.doc.querySelector("#mapTable tbody select") as HTMLSelectElement;
     anySelect.value = "by_hand";
     anySelect.dispatchEvent(new page.dom.window.Event("change"));
-    await wait(700);
+    await page.settle();
     assert.match(page.$("mapState").textContent!, /Not confirmed yet/);
     assert.equal((page.$("fillBtn") as HTMLButtonElement).disabled, true);
   } finally { server.close(); }
@@ -155,7 +162,7 @@ test("the page view of a PDF: each blank is outlined, can be reached and chosen 
     assert.match(page.$("pageView").textContent!, /EXAMPLE CERTIFICATE OF COVER 2026/, "the page's own words are drawn");
     const before = Number(rects()[0].getAttribute("x"));
     rects()[0].dispatchEvent(new page.dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    await wait(200);
+    await page.settle();
     assert.ok(page.doc.querySelector("#pageView rect.blank.sel"), "Enter chooses a blank");
     await page.press(Array.from(page.$("pageView").querySelectorAll("button")).find((b) => b.textContent === "Right"));
     assert.equal(Number(rects()[0].getAttribute("x")), before + 3);

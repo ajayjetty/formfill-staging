@@ -21,3 +21,19 @@ No outside user has reported a bug yet, because nothing is released. These were 
 | 2026-11-24 | A CSV row with more cells than columns lost the extra cells without a word | `tests/records.test.ts`: "a row with more cells than columns is refused and its line is named" |
 | 2026-11-24 | A blank answered twice by a model kept the second answer without a word | `tests/propose.test.ts`: "a blank answered twice keeps the first answer and says so" |
 | 2026-11-24 | A garbled model answer surfaced as a raw parse error | `tests/propose.test.ts`: "a garbled model answer is a plain error, not a raw parse error, and changes nothing" |
+| 2026-11-29 | A value such as "1.234,56" or "Apt 4 $30" was read as a different amount of money | `tests/v2.test.ts`: "a number is read only when the whole value is one number" |
+| 2026-11-29 | A sum or a clause rule read digits out of words and mixed currencies | `tests/v2.test.ts`: "a sum and a clause rule read numbers the same strict way" |
+| 2026-11-29 | "February 31" was rolled on to March | `tests/v2.test.ts`: "a date is read only when it is a whole, real date" |
+| 2026-11-29 | A repeated item's value holding {price} was replaced again | `tests/v2.test.ts`: "a repeated item's value is never read as a placeholder" |
+| 2026-11-29 | A table row struck in tracked changes stayed | `tests/v2.test.ts`: "a table row struck in tracked changes goes whole" |
+| 2026-11-29 | A blank in a text box was found twice | `tests/v2.test.ts`: "a blank in a text box is found once and filled" |
+| 2026-11-29 | Saving a typed value to a CSV dropped blank rows | `tests/v2.test.ts`: "saving a typed value back to a CSV keeps its blank rows" |
+| 2026-11-29 | A named content control around a part of a form replaced its words with one blank | `tests/v2.test.ts`: "a named content control around several paragraphs or a table keeps its words" |
+| 2026-11-29 | A tick value that was neither yes nor no was silently left unticked | `tests/v2.test.ts`: "a box is ticked or left only on a yes or a no" |
+| 2026-11-29 | A value was written level over blanks printed sideways on a flat PDF | `tests/v2.test.ts`: "a flat PDF with blanks printed sideways is refused in words" |
+| 2026-11-29 | One damaged form hid every form | `tests/v3.test.ts`: "one damaged form does not hide the others" |
+| 2026-11-29 | Replacing a form wrote over the old file and reset the save count | `tests/v3.test.ts`: "a new version of a form keeps the old file and map" |
+| 2026-11-29 | One record a PDF could not print stopped a whole batch | `tests/v3.test.ts`: "one record a PDF cannot print does not stop the batch" |
+| 2026-11-29 | Two records could share one file name in a batch | `tests/v3.test.ts`: "records whose names collide get files of their own" |
+| 2026-11-29 | A text box named userPassword could be filled, and the reader and the typing code disagreed on identity numbers | `tests/v3.test.ts`: "never-fill: the reader and the code that types agree" |
+| 2026-11-29 | A date box linked to today could get tomorrow's date | `tests/v3.test.ts`: "a date box linked to today gets the day it is here" |

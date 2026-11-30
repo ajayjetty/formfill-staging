@@ -138,7 +138,15 @@ export class Store {
     const fresh = await readForm(file, old.name, fileName ?? old.fileName);
     if ((fresh.kind ?? "docx") !== (old.kind ?? "docx")) throw new Error("The new version is a different kind of file (Word or PDF) from the old one. Add it as a new form.");
     const result = carryOver(old, fresh);
-    await writeFile(join(this.dir(id), old.kind === "pdf" ? "form.pdf" : "form.docx"), file);
+    // The old file and its map are kept beside the form: a new version never writes over the old one.
+    const ext = old.kind === "pdf" ? "pdf" : "docx";
+    const kept = join(this.dir(id), "versions", `${new Date().toISOString().replace(/[:.]/g, "-")}-${old.fileHash.slice(0, 12)}`);
+    await mkdir(kept, { recursive: true });
+    await writeFile(join(kept, `form.${ext}`), await this.file(id));
+    await writeFile(join(kept, "form.json"), `${JSON.stringify(old, null, 2)}\n`);
+    // The count of saves goes on from the old version's, so a save from a copy read before the swap is refused.
+    result.form = { ...result.form, rev: (old.rev ?? 0) + 1 };
+    await writeFile(join(this.dir(id), `form.${ext}`), file);
     await this.write(result.form);
     await this.note("form.replaced", result.form, `was ${old.fileHash.slice(0, 12)}; ${result.carried.length} links carried, ${result.toLink.length} to link`);
     return result;
@@ -182,7 +190,18 @@ export class Store {
     const root = join(this.dataDir, "forms");
     if (!existsSync(root)) return [];
     const ids = (await readdir(root, { withFileTypes: true })).filter((d) => d.isDirectory() && SAFE_ID.test(d.name)).map((d) => d.name);
-    return Promise.all(ids.sort().map((id) => this.get(id)));
+    // One damaged form must not hide the others. It is said on standard error and by `unreadable`; asking for it by name still fails in words.
+    const read = await Promise.all(ids.sort().map((id) => this.get(id).catch((e: unknown) => { console.error(`[forms] ${e instanceof Error ? e.message : String(e)}`); return null; })));
+    return read.filter((f): f is Form => f !== null);
+  }
+
+  /** Forms on disk that cannot be read, each with why. */
+  async unreadable(): Promise<Array<{ id: string; why: string }>> {
+    const root = join(this.dataDir, "forms");
+    if (!existsSync(root)) return [];
+    const out: Array<{ id: string; why: string }> = [];
+    for (const d of await readdir(root, { withFileTypes: true })) if (d.isDirectory() && SAFE_ID.test(d.name)) await this.get(d.name).catch((e: unknown) => out.push({ id: d.name, why: e instanceof Error ? e.message : String(e) }));
+    return out;
   }
 
   /**

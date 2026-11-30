@@ -12,9 +12,10 @@ import { decideClauses, type ClauseRule } from "./clauses.js";
 import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, sideParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { asFormat, formatSaid, formatValue } from "./format.js";
-import { fieldsOfLink, valueOf } from "./values.js";
+import { fieldsOfLink, valueOf, ticked } from "./values.js";
 import { pictureFromDataUri, placePictures, readPicture, type Picture } from "./image.js";
 import { withWordFieldsAsBlanks } from "./wordfields.js";
+import { boxesBack, boxesOut, withOneCopyOfTextBoxes } from "./textbox.js";
 import { withChangesAccepted } from "./tracked.js";
 import { expandRepeats, findRepeats, withoutRepeats, type Repeat } from "./repeat.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
@@ -54,7 +55,11 @@ function withBodyXml(file: Buffer, xml: string): Buffer {
 }
 
 /** The form as it is read and filled: Word's own fields written as printed blanks, and empty value cells given a line. */
-const prepared = (file: Buffer): Buffer => formBytes(withWordFieldsAsBlanks(withChangesAccepted(file).file));
+const prepared = (file: Buffer): Buffer => {
+  const ready = formBytes(withWordFieldsAsBlanks(withOneCopyOfTextBoxes(withChangesAccepted(file).file)));
+  const body = bodyXml(ready), out = boxesOut(body);
+  return out === body ? ready : withBodyXml(ready, out);
+};
 
 /** The blanks of one text (the body, or one header or footer), without ids. */
 function blanksOfText(text: string, clausesAt: (pos: number) => string[]): Array<Omit<Blank, "id">> {
@@ -427,16 +432,17 @@ export function fillForm(input: FillInput): Filled {
       return row;
     }
     if (link.fill === "tick") {
-      const has = String(record[link.field] ?? "").trim();
-      const from = `${input.recordFrom}, field "${link.field}"`;
+      const got = valueOf(link, record, { recordFrom: input.recordFrom, today, locale, typed: input.typed, typedBy: input.typedBy, typedAt: input.today });
+      const has = got.raw.trim(), from = got.from;
       const box = /^([\[(])[ _\u00a0]+([\])])$/.exec(b.part);
       if (!box) return { ...base, state: "not_placed", value: null, source: from, note: "Not written: this blank is not a tick box.", problem: true };
       if (!has) return { ...base, state: "missing", value: null, source: `${from} is empty, so the box could not be decided.`, problem: true };
-      const yes = link.equals ? has.toLowerCase() === link.equals.toLowerCase() : ["yes", "y", "true", "x", "1"].includes(has.toLowerCase());
+      const yes = ticked(link, has);
+      if (yes === null) return { ...base, state: "not_placed", value: null, source: from, note: `Not written: "${has}" is not a yes or a no. Link the box with a tick rule that names the value.`, problem: true };
       if (!yes) return { ...base, state: "left", value: null, source: `${from} is "${has}"; the box is ticked ${link.equals ? `when it is "${link.equals}"` : "when it says yes"}. Left unticked.`, problem: false };
-      const ticked = `${box[1]}x${box[2]}`;
-      const row: ReportRow = { ...base, state: "filled", value: ticked, source: `${from} is "${has}"`, problem: false };
-      values[b.token] = ticked; naming[b.token] = { part: b.part };
+      const mark = `${box[1]}x${box[2]}`;
+      const row: ReportRow = { ...base, state: "filled", value: mark, source: `${from} is "${has}"`, problem: false };
+      values[b.token] = mark; naming[b.token] = { part: b.part };
       pending.set(b.id, row);
       return row;
     }
@@ -464,6 +470,7 @@ export function fillForm(input: FillInput): Filled {
   const result = fillDocx(expanded ? withBodyXml(ready, expanded.xml) : ready, values, include, form.blanks.filter((b) => !b.where).map((b) => b.token), undefined, naming);
   let filledFile = cleared.size ? withoutClearedMarks(result.buffer) : result.buffer;
   if (Object.keys(pictureMarks).length) filledFile = placePictures(filledFile, pictureMarks).buffer;
+  if (bodyXml(filledFile).includes("<!--ffbox")) filledFile = withBodyXml(filledFile, boxesBack(bodyXml(filledFile)));
   const filledIn: Record<string, string[]> = {};
   for (const [part, vals] of Object.entries(partValues)) {
     const partNaming = Object.fromEntries(form.blanks.filter((b) => b.where?.includes(part) && vals[b.token] !== undefined).map((b) => [b.token, { part: b.part }]));

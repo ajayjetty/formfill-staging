@@ -6,6 +6,7 @@
  * in, and it says which rules it could not decide because a field was empty, instead of treating
  * an empty field as a no.
  */
+import { readNumber } from "./format.js";
 
 /** One test of a rule against a record field. */
 export type ClauseCondition = {
@@ -38,10 +39,7 @@ const present = (v: unknown): boolean =>
 
 const asNumber = (v: unknown): number | null => {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  const cleaned = String(v ?? "").replace(/[^0-9.-]/g, "");
-  if (!cleaned) return null;
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? n : null;
+  return readNumber(String(v ?? ""));
 };
 
 export type ConditionResult = { verdict: boolean | "unknown"; missing?: string };

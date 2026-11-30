@@ -18,7 +18,7 @@ import type { Blank, Form, RecordRow } from "./model.js";
 import { buildReport, type FillReport, type ReportRow } from "./report.js";
 import { pageText, readFlatBlanks, type Ocr } from "./flatpdf.js";
 import { pictureFromDataUri, readPicture } from "./image.js";
-import { valueOf } from "./values.js";
+import { valueOf, ticked } from "./values.js";
 
 const lib = () => import("pdf-lib");
 
@@ -106,9 +106,6 @@ export async function newPdfForm(file: Buffer, name: string, fileName = "form.pd
   return { id, name, fileName, fileHash: fileHashOf(file), kind: "pdf", ...(flat ? { flatPdf: true } : {}), ...(ocrPages.length ? { ocrPages } : {}), blanks, clauses: [], ...(signed ? { signedPdf: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
-const YES = ["yes", "y", "true", "x", "1", "on"];
-const NO = ["no", "n", "false", "0", "off"];
-
 /** What a PDF fill needs: the form, its file, one record, and where that record came from. */
 export type PdfFillInput = {
   form: Form;
@@ -176,8 +173,7 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
       if (!rawF) { put({ state: "missing", value: null, source: `${fromF} is empty${kind === "flatbox" ? ", so the box could not be decided" : ""}.`, problem: true }); continue; }
       try {
         if (kind === "flatbox") {
-          const low = rawF.toLowerCase();
-          const yes = link.fill === "tick" && link.equals ? low === link.equals.toLowerCase() : YES.includes(low) ? true : NO.includes(low) || link.fill === "tick" ? false : null;
+          const yes = ticked(link, rawF);
           if (yes === null) { refuse(fromF, `"${rawF}" is not a yes or a no. Link the box with a tick rule that names the value.`); continue; }
           if (!yes) { put({ state: "left", value: null, source: `${fromF} is "${rawF}". Left unticked.`, problem: false }); continue; }
           const size = b.pos.size;
@@ -188,12 +184,13 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
         if (link.fill === "tick") { refuse(fromF, "a tick rule goes on a box, and this is a line."); continue; }
         if (kind === "flatcomb") {
           // One letter to a box, from the left. Spaces in the value take a box too; a value with more letters than boxes is refused.
-          const letters = Array.from(link.fill === "record" && link.format ? formatValue(rawF, link.format, locale).value : rawF);
+          const shapedC: { value: string; failed?: string } = link.fill === "record" && link.format ? formatValue(rawF, link.format, locale) : { value: rawF };
+          const letters = Array.from(shapedC.value);
           const boxes = b.maxLength ?? 0;
           if (letters.length > boxes) { refuse(fromF, `"${rawF}" has ${letters.length} letters and there are ${boxes} boxes.`); continue; }
           const cell = b.pos.width / boxes;
           letters.forEach((ch, i) => { if (ch.trim()) page.drawText(ch, { x: b.pos!.x + cell * i + (cell - flatFont.widthOfTextAtSize(ch, b.pos!.size)) / 2, y: b.pos!.y, size: b.pos!.size, font: flatFont }); });
-          put({ state: "filled", value: letters.join(""), source: fromF, note: `written one letter to a box (${letters.length} of ${boxes})`, problem: false });
+          put({ state: "filled", value: letters.join(""), source: fromF, note: `written one letter to a box (${letters.length} of ${boxes})${shapedC.failed ? `; ${shapedC.failed}` : ""}`, problem: !!shapedC.failed });
           continue;
         }
         const shapedF = link.fill === "record" && link.format ? formatValue(rawF, link.format, locale) : { value: rawF };
@@ -219,8 +216,7 @@ export async function fillPdfForm(input: PdfFillInput): Promise<{ pdf: Buffer; r
       if (kind === "checkbox") {
         const box = pdf.getCheckBox(b.token);
         if (!raw) { put({ state: "missing", value: null, source: `${from} is empty, so the box could not be decided.`, problem: true }); continue; }
-        const low = raw.toLowerCase();
-        const yes = link.fill === "tick" && link.equals ? low === link.equals.toLowerCase() : YES.includes(low) ? true : NO.includes(low) || link.fill === "tick" ? false : null;
+        const yes = ticked(link, raw);
         if (yes === null) { refuse(from, `"${raw}" is not a yes or a no. Link the box with a tick rule that names the value.`); continue; }
         if (yes) { box.check(); put({ state: "filled", value: "ticked", source: `${from} is "${raw}"`, problem: false }); }
         else { box.uncheck(); put({ state: "left", value: null, source: `${from} is "${raw}". Left unticked.`, problem: false }); }

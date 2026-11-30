@@ -224,7 +224,8 @@ test("formats: dates, money, numbers and case are written as asked, and the repo
   assert.equal(f("1 March 1990", { kind: "date", style: "iso" }).value, "1990-03-01");
   assert.equal(f("March 1, 1990", { kind: "date", style: "short" }).value, "3/1/90");
   assert.equal(f("1234.5", { kind: "money", currency: "USD" }).value, "$1,234.50");
-  assert.equal(f("$1,234.5", { kind: "money", currency: "EUR" }, "de-DE").value.replace(/\s/g, " "), "1.234,50 €");
+  assert.equal(f("1,234.5", { kind: "money", currency: "EUR" }, "de-DE").value.replace(/\s/g, " "), "1.234,50 €");
+  assert.ok(f("$1,234.5", { kind: "money", currency: "EUR" }).failed, "a value marked as dollars is never printed as euros");
   assert.equal(f("(250)", { kind: "number", decimals: 0 }).value, "-250");
   assert.equal(f("1234567.891", { kind: "number", decimals: 2 }).value, "1,234,567.89");
   assert.equal(f("ada example", { kind: "upper" }).value, "ADA EXAMPLE");

@@ -17,6 +17,8 @@ const hasTrackedChanges = (xml: string): boolean => HAS.test(xml);
 function acceptTrackedChanges(xml: string): string {
   if (!HAS.test(xml)) return xml;
   return xml
+    // A struck table row goes whole. Its own properties come straight after it opens.
+    .replace(/<w:tr\b(?:[^>]*[^/>])?>(?:<w:tblPrEx>(?:(?!<\/w:tblPrEx>)[\s\S])*<\/w:tblPrEx>)?<w:trPr>(?:(?!<\/w:trPr>)[\s\S])*<w:del\b(?:(?!<\/w:trPr>)[\s\S])*<\/w:trPr>(?:(?!<w:tr\b)[\s\S])*?<\/w:tr>/g, "")
     // Struck or moved-away content goes, with its wrapper.
     .replace(/<w:(del|moveFrom)\b[^>]*\/>/g, "")
     .replace(/<w:(del|moveFrom)\b[^>]*>[\s\S]*?<\/w:\1>/g, "")

@@ -186,7 +186,8 @@ const csvCell = (v: string): string => (/[",\n\r]/.test(v) || v !== v.trim() ? `
  * has no column for is refused. `index` counts records from 0 (the header is not a record).
  */
 export function csvWithValues(text: string, index: number, values: Record<string, string>): { text: string; written: string[]; kept: string[] } {
-  const rows = parseCsv(text);
+  const read = parseCsvRows(text);
+  const rows = read.map((r) => r.cells);
   const header = rows[0]?.map((h) => h.trim()) ?? [];
   const row = rows[index + 1];
   if (!row) throw new Error(`There is no record ${index + 1} in this CSV.`);
@@ -199,7 +200,10 @@ export function csvWithValues(text: string, index: number, values: Record<string
     row[col] = value;
     written.push(field);
   }
-  return { text: `${rows.map((r) => r.map(csvCell).join(",")).join("\n")}\n`, written, kept };
+  // Blank rows are written back where they were, so every record keeps the row number its earlier reports name.
+  const lines: string[] = [];
+  for (const r of read) { while (lines.length < r.line - 1) lines.push(""); lines.push(r.cells.map(csvCell).join(",")); }
+  return { text: `${lines.join("\n")}\n`, written, kept };
 }
 
 /** The same for a JSON list of records (at `path` when the list sits inside an object). Only empty or absent fields are written. */

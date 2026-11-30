@@ -34,8 +34,10 @@ export async function pageText(file: Buffer, ocr?: Ocr): Promise<Array<{ page: n
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const content = await page.getTextContent();
-      const items = (content.items as Array<{ str?: string; transform?: number[]; width?: number; height?: number }>)
-        .filter((i) => typeof i.str === "string" && i.str.trim() && i.transform)
+      const all = (content.items as Array<{ str?: string; transform?: number[]; width?: number; height?: number }>).filter((i) => typeof i.str === "string" && i.str.trim() && i.transform);
+      // Words printed sideways or on a slant: a value written level on them would land in the wrong place. Refused, never misplaced.
+      if (all.some((i) => Math.abs(i.transform![1]!) > 0.01 && /(?:\[ \]){3,}|_{3,}|\.{5,}|\[ +\]/.test(i.str!))) throw new Error(`Page ${n} of this PDF has blanks printed sideways or on a slant, which FormFill cannot fill yet. Turn the page upright and save it again.`);
+      const items = all
         .map((i) => ({ str: i.str!, x: i.transform![4], y: i.transform![5], width: i.width ?? 0, size: i.height || Math.abs(i.transform![3]) || 10 }));
       let pictureOnly = false;
       if (!items.length) {

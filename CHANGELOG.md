@@ -12,6 +12,13 @@ First cut of FormFill as a tool of its own.
 - A model answer that is not readable JSON gives a plain error, not a raw parse error.
 - A model that answers the same blank twice: the first answer is kept and a note says so. The second used to replace the first silently.
 
+**Fixed (2026-11-29, branch `main-fixes`)**
+- Numbers and dates are read only when the whole value is one; sums and clause rules read them the same way.
+- A tick box is ticked or left only on a yes or a no. A named content control around a part of a form keeps its words. A struck table row goes. A text box is read once. A repeated item's value is never read as a placeholder.
+- A flat PDF with blanks printed sideways is refused. One bad record no longer stops a batch, and colliding names get files of their own.
+- Replacing a form keeps the old file. One damaged form no longer hides the others. Blank rows survive a save to CSV.
+- Never-fill rules see `userPassword` and agree between the reader and the typing code. A date box linked to today gets the local day.
+
 **Docs (2026-11-23)**
 - README rebuilt so anyone can start from it: who it is for, a screenshot, configuration, how it works, limits, roadmap. Issue form for feature ideas added.
 
