@@ -141,4 +141,6 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Rules for whoever continues
 
+**No GitHub Actions, ever (owner, 2026-11-30, permanent).** Trigger no workflow, add no workflow file, never turn Actions back on, never wait for or cite CI. Run the same checks on the laptop (one heavy job at a time, 3 cores, `nice -n 19`, 4 GB) and report the command and its result: `npm run typecheck`, `npm test`, `sh scripts/scan.sh`, `npm run break-check`, `npm run evidence`, `npm run versions`, `npm run check:unused`, `npm audit --omit=dev`. CI results written in this repo are from before that day and are history; a check that needs CI (C2 among them) needs a fresh laptop run. The PDF, Windows and container checks ran only in CI and cannot be renewed on this laptop as it stands. Pass this rule to any lane you start.
+
 Commit and push to the private repo after every step, so no work is ever lost (owner, 2026-11-27). Nothing goes public without the owner's yes. Private repo only. Made-up data only. No real names. No em dashes. One job at a time on the laptop. Website form filling (planned) never submits without the user's yes, never solves CAPTCHAs, never types passwords or payment details. Update this file, commit and push after every finished task.
