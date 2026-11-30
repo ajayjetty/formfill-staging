@@ -38,24 +38,52 @@ export function parseFormat(text: string): Format | null {
 export const formatSaid = (f: Format): string =>
   f.kind === "date" ? `as a ${f.style} date` : f.kind === "money" ? `as money in ${f.currency}` : f.kind === "number" ? `as a number with ${f.decimals} decimal${f.decimals === 1 ? "" : "s"}` : f.kind === "upper" ? "in capitals" : "in lower case";
 
-/** A date read from a record: an ISO day (2027-01-15, with or without a time), or a date written out with a four-digit year. */
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTH = "(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\.?";
+const DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
+const DAY_FIRST = new RegExp(`^${DAY} ${MONTH},? (\\d{4})$`, "i");
+const MONTH_FIRST = new RegExp(`^${MONTH} ${DAY},? (\\d{4})$`, "i");
+
+/**
+ * A date read from a record: an ISO day (2027-01-15, with or without a time), or a whole date written
+ * out ("1 March 1990", "March 1st, 1990"). The whole value must be the date, and the day must exist:
+ * "February 31" is not rolled on to March, and words around a date are not read past. A bare
+ * "03/04/2027" is not read: it could be either order.
+ */
 function readDate(raw: string): Date | null {
-  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(raw.trim());
-  if (iso) {
-    const d = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), 12));
-    return d.getUTCMonth() === Number(iso[2]) - 1 && d.getUTCDate() === Number(iso[3]) ? d : null;
-  }
-  // Written out ("1 March 1990", "March 1, 1990"). A bare "03/04/2027" is not read: it could be either order.
-  if (!/[A-Za-z]{3,}/.test(raw) || !/\b\d{4}\b/.test(raw)) return null;
-  const t = Date.parse(`${raw.trim()} 12:00 UTC`);
-  return Number.isNaN(t) ? null : new Date(t);
+  const t = raw.trim().replace(/\s+/g, " ");
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(t), df = DAY_FIRST.exec(t), mf = MONTH_FIRST.exec(t);
+  const ymd = iso ? [iso[1], iso[2], iso[3]] : df ? [df[3], MONTHS.indexOf(df[2]!.slice(0, 3).toLowerCase()) + 1, df[1]] : mf ? [mf[3], MONTHS.indexOf(mf[1]!.slice(0, 3).toLowerCase()) + 1, mf[2]] : null;
+  if (!ymd) return null;
+  const [y, m, day] = ymd.map(Number) as [number, number, number];
+  const d = new Date(Date.UTC(y, m - 1, day, 12));
+  return d.getUTCMonth() === m - 1 && d.getUTCDate() === day ? d : null;
 }
 
-function readNumber(raw: string): number | null {
-  const cleaned = raw.replace(/[^0-9.,()-]/g, "").replace(/,/g, "");
-  if (!/^\(?-?\d+(\.\d+)?\)?$/.test(cleaned)) return null;
-  const n = Number(cleaned.replace(/[()]/g, ""));
-  return Number.isFinite(n) ? (cleaned.startsWith("(") ? -n : n) : null;
+const SIGNS: Record<string, string[]> = { "€": ["EUR"], "£": ["GBP"], "¥": ["JPY", "CNY"], "₹": ["INR"] };
+
+/**
+ * The one way a number is read from a record, for formats, sums and clause rules. The whole value must
+ * be one number in the form 1234.5 or 1,234.50, with at most a sign, a currency mark or brackets
+ * around it. Anything else is not read: "Apt 4 $30" is not 430, "12 to 15" is not 1215, "1.234,56"
+ * and "1,2" are written another country's way and are not guessed at. With `currency`, a value marked
+ * as another currency, or one like "1.234" that could be either way of writing, is not read.
+ */
+export function readNumber(raw: string, currency?: string): number | null {
+  const t = raw.trim();
+  const inBrackets = /^\((.*)\)$/.exec(t);
+  const m = /^([-+])?\s*(?:([A-Z]{3})\s*)?([$€£¥₹])?\s*([-+])?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*([€£¥₹])?\s*([A-Z]{3})?$/.exec(inBrackets ? inBrackets[1]!.trim() : t);
+  if (!m) return null;
+  const [, sign1, code1, mark1, sign2, whole, part, mark2, code2] = m;
+  if ((sign1 && sign2) || (code1 && code2) || (mark1 && mark2) || (inBrackets && (sign1 || sign2))) return null;
+  if (currency) {
+    const code = code1 ?? code2, mark = mark1 ?? mark2;
+    if (code && code !== currency) return null;
+    if (mark === "$" ? !/D$|^MXN$/.test(currency) : mark && !SIGNS[mark]!.includes(currency)) return null;
+    if (part && part.length === 4 && whole!.length <= 3 && whole !== "0") return null;
+  }
+  const n = Number(whole!.replace(/,/g, "") + (part ?? ""));
+  return inBrackets || sign1 === "-" || sign2 === "-" ? -n : n;
 }
 
 /** The value as the format asks, or the value untouched with `failed` saying why. */
@@ -69,7 +97,7 @@ export function formatValue(raw: string, format: Format, locale = "en-US"): { va
     if (format.style === "iso") return { value: d.toISOString().slice(0, 10) };
     return { value: new Intl.DateTimeFormat(locale, { dateStyle: format.style, timeZone: "UTC" }).format(d) };
   }
-  const n = readNumber(v);
+  const n = readNumber(v, format.kind === "money" ? format.currency : undefined);
   if (n === null) return { value: v, failed: `"${v}" could not be read as a number, so it went in as the record has it` };
   if (format.kind === "money") return { value: new Intl.NumberFormat(locale, { style: "currency", currency: format.currency }).format(n) };
   return { value: new Intl.NumberFormat(locale, { minimumFractionDigits: format.decimals, maximumFractionDigits: format.decimals }).format(n) };

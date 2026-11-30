@@ -79,10 +79,16 @@ function copyFor(partXml: string, kind: Part["kind"], item: unknown, missing: Se
   // A marker alone in its paragraph takes the paragraph with it; inside a row or a longer line only the marker goes.
   if (kind === "block") xml = xml.replace(PARA, (para) => (marks.includes(xmlToText(para).trim()) ? "" : para));
   for (const mark of marks) xml = xml.split(mark).join("");
+  // All placeholders are replaced in one pass, so a value that itself holds "{price}" is never read as a placeholder.
+  const puts = new Map<string, string>();
   for (const { token, field } of tokens) {
     const value = field === "item" && (item === null || typeof item !== "object") ? item : item && typeof item === "object" ? (item as Record<string, unknown>)[field] : undefined;
     if (value === undefined || value === null || String(value).trim() === "") { missing.add(field); continue; }
-    for (const held of xmlForms(token)) xml = xml.split(held).join(escapeXml(String(value)));
+    for (const held of xmlForms(token)) puts.set(held, escapeXml(String(value)));
+  }
+  if (puts.size) {
+    const any = [...puts.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    xml = xml.replace(new RegExp(any, "g"), (held) => puts.get(held)!);
   }
   return xml;
 }

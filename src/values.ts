@@ -6,7 +6,7 @@
  * of days, and a value a person typed in because the record had nothing. A typed value never hides
  * that the record was empty: the report says who typed it and when.
  */
-import { formatValue } from "./format.js";
+import { formatValue, readNumber } from "./format.js";
 import type { Link, RecordRow } from "./model.js";
 
 export type ValueContext = {
@@ -30,7 +30,6 @@ export function fieldsOfLink(link: Link): string[] {
 }
 
 const has = (v: unknown): string => String(v ?? "").trim();
-const num = (v: string): number | null => { const c = v.replace(/[^0-9.()-]/g, ""); if (!/^\(?-?\d+(\.\d+)?\)?$/.test(c)) return null; const n = Number(c.replace(/[()]/g, "")); return c.startsWith("(") ? -n : n; };
 
 /** One field of the record, or what a person typed for it when the record has nothing. */
 function field(name: string, record: RecordRow, ctx: ValueContext): Got {
@@ -60,9 +59,9 @@ export function valueOf(link: Link, record: RecordRow, ctx: ValueContext): Got {
       const named = link.fields.map((f) => `"${f}"`).join(" + ");
       const empty = parts.filter((p) => !p.raw);
       if (empty.length) return { raw: "", from: `${ctx.recordFrom}, the sum of ${named}: ${empty.map((p) => `"${p.f}"`).join(", ")}` };
-      const bad = parts.find((p) => num(p.raw) === null);
+      const bad = parts.find((p) => readNumber(p.raw, link.currency) === null);
       if (bad) return { raw: "", from: `${ctx.recordFrom}, the sum of ${named} could not be worked out ("${bad.f}" holds "${bad.raw}", which is not a number), so it` };
-      const total = Math.round(parts.reduce((n, p) => n + num(p.raw)!, 0) * 100) / 100;
+      const total = Math.round(parts.reduce((n, p) => n + readNumber(p.raw, link.currency)!, 0) * 100) / 100;
       const shown = link.currency ? new Intl.NumberFormat(ctx.locale, { style: "currency", currency: link.currency }).format(total) : String(total);
       return { raw: shown, from: `${ctx.recordFrom}, worked out: ${parts.map((p) => `${p.f} ${p.raw}`).join(" + ")} = ${total}` };
     }

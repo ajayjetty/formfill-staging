@@ -15,6 +15,7 @@ import { asFormat, formatSaid, formatValue } from "./format.js";
 import { fieldsOfLink, valueOf } from "./values.js";
 import { pictureFromDataUri, placePictures, readPicture, type Picture } from "./image.js";
 import { withWordFieldsAsBlanks } from "./wordfields.js";
+import { boxesBack, boxesOut, withOneCopyOfTextBoxes } from "./textbox.js";
 import { withChangesAccepted } from "./tracked.js";
 import { expandRepeats, findRepeats, withoutRepeats, type Repeat } from "./repeat.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
@@ -54,7 +55,11 @@ function withBodyXml(file: Buffer, xml: string): Buffer {
 }
 
 /** The form as it is read and filled: Word's own fields written as printed blanks, and empty value cells given a line. */
-const prepared = (file: Buffer): Buffer => formBytes(withWordFieldsAsBlanks(withChangesAccepted(file).file));
+const prepared = (file: Buffer): Buffer => {
+  const ready = formBytes(withWordFieldsAsBlanks(withOneCopyOfTextBoxes(withChangesAccepted(file).file)));
+  const body = bodyXml(ready), out = boxesOut(body);
+  return out === body ? ready : withBodyXml(ready, out);
+};
 
 /** The blanks of one text (the body, or one header or footer), without ids. */
 function blanksOfText(text: string, clausesAt: (pos: number) => string[]): Array<Omit<Blank, "id">> {
@@ -464,6 +469,7 @@ export function fillForm(input: FillInput): Filled {
   const result = fillDocx(expanded ? withBodyXml(ready, expanded.xml) : ready, values, include, form.blanks.filter((b) => !b.where).map((b) => b.token), undefined, naming);
   let filledFile = cleared.size ? withoutClearedMarks(result.buffer) : result.buffer;
   if (Object.keys(pictureMarks).length) filledFile = placePictures(filledFile, pictureMarks).buffer;
+  if (bodyXml(filledFile).includes("<!--ffbox")) filledFile = withBodyXml(filledFile, boxesBack(bodyXml(filledFile)));
   const filledIn: Record<string, string[]> = {};
   for (const [part, vals] of Object.entries(partValues)) {
     const partNaming = Object.fromEntries(form.blanks.filter((b) => b.where?.includes(part) && vals[b.token] !== undefined).map((b) => [b.token, { part: b.part }]));
