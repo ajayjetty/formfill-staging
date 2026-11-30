@@ -1,5 +1,7 @@
 /** V2 re-verification, 2026-11-29: defects found by reading the early code again. Each test was red before its fix. */
 import PizZip from "pizzip";
+import { PDFDocument, degrees } from "pdf-lib";
+import { newPdfForm } from "../src/pdfform.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decideClauses } from "../src/clauses.js";
@@ -94,4 +96,10 @@ test("a box is ticked or left only on a yes or a no; any other value is flagged,
   assert.equal(row({ ok: "ask mother" }).problem, true);
   assert.match(row({ ok: "ask mother" }).note!, /not a yes or a no/);
   assert.equal(row({ ok: "" }, { ok: "yes" }).value, "[x]");
+});
+
+test("a flat PDF with blanks printed sideways is refused in words, never filled in the wrong place", async () => {
+  const make = async (angle: number) => { const d = await PDFDocument.create(); d.addPage([400, 400]).drawText("Name: ________", { x: 100, y: 100, size: 12, rotate: degrees(angle) }); return Buffer.from(await d.save()); };
+  await assert.rejects(async () => newPdfForm(await make(90), "x"), /Page 1 of this PDF has blanks printed sideways/);
+  assert.equal((await newPdfForm(await make(0), "x")).blanks.length, 1);
 });

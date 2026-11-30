@@ -6,7 +6,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 
 - **Word `.docx` forms and PDF forms with fields.** Flat PDFs (no fields) are filled only where their blanks are printed as text: see `docs/FLAT-PDFS.md`. No scans, no XFA forms, no old `.doc` files, no Google Docs (export to `.docx` first). Forms on websites can be read, mapped and planned; the code that types a plan into a page has run only in a simulated page, and the browser extension has never been loaded in a browser. See `docs/WEB-FORMS.md` (static HTML only from the command, tested on a made-up site only). FormFill never submits a page. PDF limits are listed in `docs/PDF-FORMS.md`: field names rather than printed labels, Western European letters only, no clauses, repeats or pictures, and no PDF made by another program tested yet.
 - **A blank is found only if it is printed as one**: underscores, `[ ]`, `( )` holding spaces, a name in `< >` or `{ }`, or an empty table cell beside a label. A bare label with nothing after it ("Use:"), or a name in round brackets ("(Start Date)"), is not found. Retype it as a line of underscores or a `{name}`.
-- **Body, headers, footers, footnotes and endnotes.** Blanks in text boxes, shapes and comments are not found or filled. Optional clauses work in the body only.
+- **Body, headers, footers, footnotes and endnotes.** Blanks in text boxes are found on made-up markup (no Word-saved file tested); those in other shapes and comments are not found or filled. Optional clauses work in the body only.
 - **Values go in as the record has them unless the link asks for a format** (a long, short or ISO date; money in a currency; a number with set decimals; capitals or lower case). A date like "03/04/2027" is not read, because it could be either order: it goes in as written and is flagged. A value that repeats what the form prints around the blank ("$" before it, "days" after it) drops the repeat, and the report says so.
 - **Clause rules are plain.** A rule holds when all its conditions hold, or, set to "any", when one does (the "any" setting is in the library and the form file; the command and the screen write "all" rules, and two rules for one clause act as "either"). `includes` tests a list field for a whole item; there is no search inside words. A clause may sit inside another and goes when the outer one goes.
 - **Clause markers are typed into the Word file by you.** Nothing guesses which paragraphs are optional.
@@ -78,6 +78,10 @@ Two things that pass with a stated exception:
 ## Row numbers in CSV files
 
 - **`--row N` and the row a report names are different numbers.** `--row 1` is the first record, which a report calls "row 2" (the header is row 1). A blank line or a cell spanning lines widens the gap. Pick by value with `--where field=value` when it matters.
-- **Saving typed values back to a CSV drops blank lines**, so the row numbers of later records can change after a save.
 - **Only the first row with too many cells is named** when a CSV is refused.
 
+## Found while re-checking V2
+
+- **Numbers are read only as 1234.5 or 1,234.50**, with a sign, brackets or a currency mark. A number written another way (1.234,56) goes in as the record has it and is flagged.
+- **A flat PDF with any blank printed sideways is refused whole.**
+- **A tick box in a PDF or on a page with a value that is neither yes nor no is flagged**, where it used to be left unticked.

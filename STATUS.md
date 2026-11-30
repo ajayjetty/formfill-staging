@@ -15,6 +15,22 @@ Updated: 2026-11-22. Private staging repo: `ajayjetty/formfill-staging`. Nothing
 Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19, 20; all need the owner or a key) and 12 quality checks are not yet a pass (0 the build session can move, 11 wait for the owner, 1 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
 <!-- versions:end -->
 
+## V2 re-check, on branch `v2` (2026-11-29)
+
+`main` is the hand-test build and is kept as it is. This work is on branch `v2` and is not merged. V1's gate is still the first thing: nothing here counts until V1 passes.
+
+- Ten defects found by reading the early V2 code again, each fixed with a test in `tests/v2.test.ts`; listed in `evals/REGRESSIONS.md`. **The first three (money, sums and clause rules, dates) are also in `main`**, so the hand-test build still has them.
+- 14 more deliberate breaks for V2 code (24 in all), all caught.
+- Task 27 (text boxes) is written and tested on made-up markup. It stays unticked until a Word-saved file proves it.
+- The page tests wait for requests to finish instead of a fixed time, so a busy machine no longer fails them.
+
+**Proposed next items** (for the desk or the owner to choose):
+
+1. Merge the money, date and clause-number fixes to `main` after the hand test. They change what goes into a form.
+2. Make `--row N` mean the row number a report names. It changes a command, so it needs a yes.
+3. Re-check V3 code the same way: web plans, batches, log, hand-offs.
+4. With a yes to download: public-domain Word, Google Docs and PDF forms, which V2's gate needs.
+
 ## Hand test and the broad model test (2026-11-27)
 
 - [HAND-TEST.md](HAND-TEST.md): five cases, about 15 minutes, each with its exact expected result as produced on this repository.

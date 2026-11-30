@@ -117,7 +117,7 @@ test("the page, used as a person uses it: upload, records, propose, confirm, fil
     const anySelect = page.doc.querySelector("#mapTable tbody select") as HTMLSelectElement;
     anySelect.value = "by_hand";
     anySelect.dispatchEvent(new page.dom.window.Event("change"));
-    await settle();
+    await page.settle();
     assert.match(page.$("mapState").textContent!, /Not confirmed yet/);
     assert.equal((page.$("fillBtn") as HTMLButtonElement).disabled, true);
   } finally { server.close(); }
