@@ -13,7 +13,7 @@
 import { mapHashOf } from "./audit.js";
 import { createHash } from "node:crypto";
 import { formatSaid, formatValue } from "./format.js";
-import { valueOf } from "./values.js";
+import { valueOf, ticked } from "./values.js";
 import type { Blank, Form, RecordRow } from "./model.js";
 import { buildReport, type FillReport, type ReportRow } from "./report.js";
 
@@ -232,9 +232,6 @@ export type WebPlan = {
   page: { url: string; formIndex: number; fieldKeys: string[] };
 };
 
-const YES = ["yes", "y", "true", "x", "1", "on"];
-const NO = ["no", "n", "false", "0", "off"];
-
 /**
  * A dry run: what would go into each field of a web form for one record, with the report. The page
  * as it is now must be passed in, and must be the page the map was confirmed on.
@@ -268,8 +265,7 @@ export function planWebFill(input: { form: Form; page: WebPage; record: RecordRo
 
     if (b.kind === "checkbox") {
       if (!raw) { put({ state: "missing", value: null, source: `${from} is empty, so the box could not be decided.${needed}`, problem: true }); continue; }
-      const low = raw.toLowerCase();
-      const yes = link.fill === "tick" && link.equals ? low === link.equals.toLowerCase() : YES.includes(low) ? true : NO.includes(low) || link.fill === "tick" ? false : null;
+      const yes = ticked(link, raw);
       if (yes === null) { refuse(from, `"${raw}" is not a yes or a no. Link the box with a tick rule that names the value.`); continue; }
       actions.push({ do: yes ? "tick" : "untick", field: b.token });
       put(yes ? { state: "filled", value: "ticked", source: `${from} is "${raw}"`, problem: false } : { state: "left", value: null, source: `${from} is "${raw}". Left unticked.`, problem: false });

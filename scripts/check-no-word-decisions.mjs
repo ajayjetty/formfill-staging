@@ -12,11 +12,12 @@ const MEANING = "DECIDES MEANING";
 // file: [class, the most matches reviewed, why]
 const REVIEWED = {
   "docx.ts": [FORMAT, 175, "Word's XML markup, and the marks a form prints as a blank (underscores, brackets, braces). The words of a form are never read."],
-  "wordfields.ts": [FORMAT, 26, "Word's own field and content-control markup; a merge field's name is taken as written."],
-  "tracked.ts": [FORMAT, 9, "Word's tracked-change markup."],
-  "repeat.ts": [FORMAT, 14, "The [[each:...]] markers and {name} placeholders a form's author typed."],
+  "wordfields.ts": [FORMAT, 30, "Word's own field and content-control markup; a merge field's name is taken as written."],
+  "textbox.ts": [FORMAT, 5, "Word's text-box markup."],
+  "tracked.ts": [FORMAT, 10, "Word's tracked-change markup."],
+  "repeat.ts": [FORMAT, 16, "The [[each:...]] markers and {name} placeholders a form's author typed."],
   "form.ts": [FORMAT, 45, "Clause markers, file signatures, the shape of a blank, and the shape of a choice line (word / word). A value is compared with what the form prints beside its own blank, letter for letter."],
-  "format.ts": [FORMAT, 9, "The shape of a date, a number, a currency code."],
+  "format.ts": [FORMAT, 10, "The shape of a date, a number, a currency code."],
   "values.ts": [FORMAT, 5, "The shape of a number."],
   "records.ts": [FORMAT, 29, "CSV, JSON, spreadsheet and FHIR structure; file extensions."],
   "clauses.ts": [FORMAT, 3, "A rule compares a field with a value the rule's author wrote: equal, greater, present. `includes` compares whole list items. Nothing searches the words of a value."],

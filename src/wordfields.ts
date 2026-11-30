@@ -77,6 +77,8 @@ function wordFieldsAsBlanks(xml: string): string {
       if (/<w:dropDownList|<w:comboBox|<w14:checkbox|<w:picture|<w:docPartObj|<w:docPartList/.test(pr)) return `\u0001${all.slice(1)}`; // marked as seen, left as it is
       const name = blankName(/<w:alias w:val="([^"]*)"/.exec(pr)?.[1] || /<w:tag w:val="([^"]*)"/.exec(pr)?.[1] || "");
       if (!name) return unwrapped;
+      // A control around several paragraphs, a table or other blanks is a part of the form, not one blank: its words stay.
+      if ((content.match(/<w:p[\s>]/g) ?? []).length > 1 || /<w:tbl[\s>]/.test(content) || /\{[^{}<>]+\}|_{3,}/.test(content.replace(/<[^>]*>/g, ""))) return unwrapped;
       const first = /<w:r\b(?:(?!<w:r\b)[\s\S])*?<w:t[\s>][\s\S]*?<\/w:r>/.exec(content)?.[0];
       const run = asRun(name, rPrOf(first ?? ""));
       // A control that holds whole paragraphs keeps its first paragraph's own properties around the one run.

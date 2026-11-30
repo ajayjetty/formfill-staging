@@ -24,6 +24,12 @@ const BREAKS = [
   { what: "a new version of a form takes a link although two blanks share the name", file: "src/versions.ts", find: "oldCount.get(k) === 1 && newCount.get(k) === 1 ?", put: "true ?", test: "tests/pdfform.test.ts" },
   { what: "a new version of a form keeps the old yes", file: "src/versions.ts", find: "confirmedAt: null, createdAt", put: "confirmedAt: old.confirmedAt, createdAt", test: "tests/pdfform.test.ts" },
   { what: "a text box is read twice", file: "src/textbox.ts", find: "const out = xml.replace(FALLBACK, \"$1\");", put: "const out = xml;", test: "tests/v2.test.ts" },
+  { what: "a PDF list takes a value that is not one of its options", file: "src/pdfform.ts", find: "if (!option) { refuse(", put: "if (false) { refuse(", test: "tests/pdfform.test.ts" },
+  { what: "a PDF field takes a value longer than it allows", file: "src/pdfform.ts", find: "if (b.maxLength && shaped.value.length > b.maxLength) {", put: "if (false) {", test: "tests/pdfform.test.ts" },
+  { what: "flattening leaves the fields editable", file: "src/pdfform.ts", find: "if (input.flatten) pdf.flatten();", put: "", test: "tests/pdfform.test.ts" },
+  { what: "an XFA form is opened and its data silently lost", file: "src/pdfform.ts", find: "if (acro instanceof PDFDict && acro.has(PDFName.of(\"XFA\"))) throw", put: "if (false) throw", test: "tests/pdfform.test.ts" },
+  { what: "a value too long for a flat line runs off the line", file: "src/pdfform.ts", find: "if (flatFont.widthOfTextAtSize(shapedF.value, size) > b.pos.width - 2) { refuse(", put: "if (false) { refuse(", test: "tests/pdfform.test.ts" },
+  { what: "a filled PDF does not draw its values", file: "src/pdfform.ts", find: "await doc.save({ updateFieldAppearances: true })", put: "await doc.save({ updateFieldAppearances: false })", test: "tests/pdfform.test.ts" },
 ];
 
 let failures = 0;

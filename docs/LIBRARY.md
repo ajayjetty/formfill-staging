@@ -66,7 +66,7 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 | `fromXlsxFile` | function | Records from an Excel workbook (.xlsx). |
 | `fromFhirBundle` | function | One record from a FHIR R4 Bundle that holds a Patient and, optionally, a Coverage. |
 | `pickRecord` | function | The one record a fill is for. |
-| `parseCsv` | function | RFC 4180 CSV. |
+| `parseCsv` | function | RFC 4180 CSV as plain rows of cells. |
 | `ApiSource` | type | An API call that answers with JSON. |
 
 ## src/clauses.ts

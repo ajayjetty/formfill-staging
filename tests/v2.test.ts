@@ -75,3 +75,23 @@ test("saving a typed value back to a CSV keeps its blank rows, so every record k
   assert.deepEqual(rows(saved), rows(csv));
   assert.equal(fromCsvText(saved, "x").records[1]!.name, "Bo");
 });
+
+test("a named content control around several paragraphs or a table keeps its words; one around a single line is a blank", () => {
+  const sdt = (inner: string) => `<w:sdt><w:sdtPr><w:alias w:val="Section A"/></w:sdtPr><w:sdtContent>${inner}</w:sdtContent></w:sdt>`;
+  const form = newForm(docx(sdt(p("Terms that must stay.") + p("Name: ____")) + sdt(`<w:tbl><w:tr><w:tc>${p("Cell words")}</w:tc></w:tr></w:tbl>`)), "x");
+  assert.deepEqual(form.blanks.map((b) => b.label), ["Name"]);
+  const done = fillForm({ form: confirmMap(setLinks(form, { b1: { fill: "fixed", value: "Ada" } }).form), file: docx(sdt(p("Terms that must stay.") + p("Name: ____")) + sdt(`<w:tbl><w:tr><w:tc>${p("Cell words")}</w:tc></w:tr></w:tbl>`)), record: {}, recordFrom: "r" });
+  assert.match(textOf(done.docx), /Terms that must stay\.[\s\S]*Name: Ada[\s\S]*Cell words/);
+  assert.deepEqual(newForm(docx(p("Hello") + sdt(p("Click here"))), "x").blanks.map((b) => b.label), ["Section A"]);
+});
+
+test("a box is ticked or left only on a yes or a no; any other value is flagged, the same on Word, and a typed yes counts", () => {
+  const file = docx(p("[ ] Photographs allowed"));
+  const form = confirmMap(setLinks(newForm(file, "x"), { b1: { fill: "tick", field: "ok" } }).form);
+  const row = (record: Record<string, string>, typed?: Record<string, string>) => fillForm({ form, file, record, recordFrom: "r", ...(typed ? { typed, typedBy: "Ben" } : {}) }).report.rows[0]!;
+  assert.equal(row({ ok: "on" }).value, "[x]");
+  assert.deepEqual([row({ ok: "no" }).state, row({ ok: "no" }).problem], ["left", false]);
+  assert.equal(row({ ok: "ask mother" }).problem, true);
+  assert.match(row({ ok: "ask mother" }).note!, /not a yes or a no/);
+  assert.equal(row({ ok: "" }, { ok: "yes" }).value, "[x]");
+});

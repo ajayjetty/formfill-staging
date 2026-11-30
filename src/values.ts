@@ -22,6 +22,19 @@ export type ValueContext = {
 
 export type Got = { raw: string; from: string; typed?: boolean };
 
+const YES = ["yes", "y", "true", "x", "1", "on"];
+const NO = ["no", "n", "false", "0", "off"];
+
+/**
+ * Whether a box is ticked, for every kind of form. With a value named in the rule: when the record has
+ * that value. With none: on a plain yes or no only. Null means neither, and the box is left for a person.
+ */
+export function ticked(link: Link, raw: string): boolean | null {
+  const low = raw.trim().toLowerCase();
+  if (link.fill === "tick" && link.equals) return low === link.equals.toLowerCase();
+  return YES.includes(low) ? true : NO.includes(low) ? false : null;
+}
+
 /** The record fields a link reads, for checking them against the records. */
 export function fieldsOfLink(link: Link): string[] {
   if (link.fill === "record" || link.fill === "tick" || link.fill === "image" || link.fill === "dateplus") return [link.field];
