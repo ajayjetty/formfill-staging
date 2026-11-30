@@ -20,6 +20,10 @@ Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19,
 - [HAND-TEST.md](HAND-TEST.md): five cases, about 15 minutes, each with its exact expected result as produced on this repository.
 - `npm run eval:broad`: the broadest real-model test, about 44 requests, for the desk to run with a key in `.env`. Checked with `--dry` (no key, no network); not yet run on a real model.
 
+## Newer work on branch `v2` (2026-11-29)
+
+`main` is kept as the hand-test build. Branch `v2` holds 16 fixed defects found by re-checking the early V2 and V3 code (wrong money and date reading, a `userPassword` box not refused, a replaced form writing over the old file, and more). Read `STATUS.md` on that branch. It is not merged; that is a choice for the desk or the owner.
+
 ## Owner list for V1
 
 Everything left in V1 that only the owner can do.
