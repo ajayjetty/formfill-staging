@@ -20,12 +20,42 @@ Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19,
 - [HAND-TEST.md](HAND-TEST.md): five cases, about 15 minutes, each with its exact expected result as produced on this repository.
 - `npm run eval:broad`: the broadest real-model test, about 44 requests, for the desk to run with a key in `.env`. Checked with `--dry` (no key, no network); not yet run on a real model.
 
-## Branches waiting (2026-11-29)
+## Resume here (2026-12-03, saved for an account switch)
 
-`main` is kept as the hand-test build. Nothing below is merged.
+Everything is committed and pushed to the private repo `ajayjetty/formfill-staging`. Nothing is running. No branch is merged into `main`; that waits for the owner.
 
-- **`main-fixes`** (`5f490cc`, CI green): 16 defects proven to be on `main`, fixed, with tests. Hand-test cases 1 to 3 walked on it and match `HAND-TEST.md`; 4 and 5 need the owner's own files. The desk is asking the owner about the merge.
-- **`v2`** (`461f3a7`, CI green): the same 16, and five more found in the V4 re-check (other encodings, Excel dates, values Word cannot hold), which are also on `main`. Read `STATUS.md` on that branch for proposed next items.
+| Branch | Commit | What it holds | Proven on the laptop |
+|---|---|---|---|
+| `main` | this commit | The hand-test build, unchanged since 2026-11-27 apart from `STATUS.md` | 239 tests pass, 1 skipped (2026-11-27) |
+| `main-fixes` | `2b4820a` | 18 fixed defects, each red on `main`'s code before its fix; the broad real-model run recorded (127 of 131 blanks) with its misses traced | 263 tests pass, 1 skipped; 31 of 31 breaks |
+| `quote` | `e79c065` | Build 16: Quote, on `main-fixes`. `docs/QUOTE.md` | 268 pass, 1 skipped; 33 of 33 breaks |
+| `devtool` | `d733687` | Build 18: the form filler tool for developers, on `quote`. `docs/DEVELOPERS.md` | 274 pass, 1 skipped; 34 of 34 breaks |
+| `v2` | `461f3a7` | The same first 16 fixes plus 5 from the V4 re-check (encodings, Excel dates, values Word cannot hold) not yet on the others | 265 pass, 1 skipped; 34 of 34 breaks |
+| `status-wip` | `a749e97` | A backup of a `STATUS.md` change; can be deleted | |
+
+The one skipped test needs LibreOffice for PDF output.
+
+**Done and proven:** V1's build work and quality pass (see below and `QUALITY-AUDIT.md`); two real-model runs (8 cases, then the broad 44-request run); a ship review; re-checks of the V2, V3 and V4 code; builds 16 and 18.
+
+**Open:** V1's gate (the owner list below); the merges; moving `v2`'s five extra fixes onto `main-fixes`.
+
+**Next, proposed:** merge `main-fixes`, then `quote`, then `devtool`, and bring over `v2`'s five fixes; let a model suggest rate codes for a quote (prices stay code, needs a paid run); publish the developer tool once FormFill is public.
+
+**To resume on another account:**
+
+```bash
+git clone git@github.com:ajayjetty/formfill-staging.git formfill && cd formfill
+```
+
+```bash
+git checkout devtool && sh setup.sh
+```
+
+```bash
+nice -n 19 npm run typecheck && nice -n 19 npm test && sh scripts/scan.sh && nice -n 19 npm run break-check
+```
+
+Then read this file, `VERSIONS.md`, `QUALITY-AUDIT.md`, `KNOWN_ISSUES.md` and `HAND-TEST.md`. The same table is on every branch's `STATUS.md` only from here on; older branches' copies are as they were.
 
 ## Owner list for V1
 
