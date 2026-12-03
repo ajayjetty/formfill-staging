@@ -44,7 +44,7 @@ The one skipped test needs LibreOffice for PDF output.
 **To resume on another account:**
 
 ```bash
-git clone git@github.com:ajayjetty/formfill-staging.git formfill && cd formfill
+git clone https://github.com/ajayjetty/formfill-staging.git formfill && cd formfill
 ```
 
 ```bash
