@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { priceQuote, quoteRecord, type QuoteLineAsked } from "./quote.js";
+import { answerJson } from "./tool.js";
 /** FormFill as a command. Run `formfill help`. */
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
@@ -59,6 +60,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill sweep --days N                       Remove filled files and reports older than N days (forms and the log stay)
   formfill key add <name> --roles filler | key list | key remove <name>
                                                 Keys for programs that call the web server (see docs/API.md)
+  formfill json < request.json                  For programs in any language: inspect or fill, JSON in and out (docs/DEVELOPERS.md)
   formfill quote <job.json> --rates <rates.csv> [--save quote.json] [--form <form id>]
                                                 Price a job from your own rate card, and fill a quote form with it
   formfill calls [--last N]                     Each model call: size, time, and cost when a price is set
@@ -245,6 +247,17 @@ async function main(): Promise<void> {
     const entries = await store.log.read();
     for (const e of entries.slice(-(Number(str(a.flags.last)) || 50))) console.log(`${e.at.slice(0, 16).replace("T", " ")}  ${e.who.padEnd(14)} ${e.what.padEnd(14)} ${e.form}${e.detail ? `  (${e.detail})` : ""}`);
     if (!check.ok) { console.log(`\nThe log is BROKEN at line ${check.brokenAt}: ${check.why}.`); process.exitCode = 2; }
+    return;
+  }
+  if (cmd === "json") {
+    // One JSON request on standard input, one JSON answer on standard output. Nothing else is printed.
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+    let request: unknown;
+    try { request = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { request = null; }
+    const answer = request === null ? { ok: false, code: "bad_request", error: "Standard input is not one JSON object.", details: [] } : await answerJson(request);
+    process.stdout.write(`${JSON.stringify(answer)}\n`);
+    if (answer.ok !== true) process.exitCode = 2;
     return;
   }
   if (cmd === "quote") {

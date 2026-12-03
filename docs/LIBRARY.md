@@ -288,3 +288,15 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 | `QuoteLine` | type | One priced line. |
 | `QuoteLineAsked` | type | One line asked for. |
 
+## src/tool.ts
+
+| Name | Kind | What it is |
+|---|---|---|
+| `inspect` | function | Read a form (Word .docx or a PDF) and say what it holds. |
+| `fillWith` | function | Fill a form from one record with your map. |
+| `answerJson` | function | The JSON protocol behind `formfill json`. |
+| `FormFillError` | class | A refusal with a code a program can act on, and words a person can read. |
+| `FormFillErrorCode` | type | Why a call was refused. |
+| `Inspected` | type | What a form holds, for showing to a person or for building a map in code. |
+| `FillRequest` | type | What a fill needs. |
+

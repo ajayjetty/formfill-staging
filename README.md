@@ -276,7 +276,7 @@ Priced quotes from your own rate card, every price traced to its row: [docs/QUOT
 
 ## For builders
 
-More, with a runnable example: [docs/FOR-BUILDERS.md](docs/FOR-BUILDERS.md).
+More, with a runnable example: [docs/FOR-BUILDERS.md](docs/FOR-BUILDERS.md). Just the two calls a program needs, with coded refusals and a JSON command for any language: [docs/DEVELOPERS.md](docs/DEVELOPERS.md).
 
 
 - A TypeScript library with four runtime dependencies: one for Word files, two for PDFs, and the model SDK, which is loaded only if you ask a model for a proposal.

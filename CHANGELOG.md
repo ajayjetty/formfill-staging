@@ -12,6 +12,9 @@ First cut of FormFill as a tool of its own.
 - A model answer that is not readable JSON gives a plain error, not a raw parse error.
 - A model that answers the same blank twice: the first answer is kept and a note says so. The second used to replace the first silently.
 
+**Added (2026-12-03, branch `devtool`)**
+- The form filler tool for developers: `inspect` and `fillWith`, refusals with stable codes, and `formfill json` for any language. See `docs/DEVELOPERS.md`.
+
 **Added (2026-12-03, branch `quote`)**
 - Quote: `formfill quote` and `priceQuote` price a job from your own rate card, in whole cents, and fill a quote form with it. Every price names its rate card row; anything that cannot be priced stops the quote. See `docs/QUOTE.md`.
 

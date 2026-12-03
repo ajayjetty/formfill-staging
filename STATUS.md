@@ -144,6 +144,16 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 Built off `main-fixes`, not merged. `formfill quote` and `priceQuote` price a job from the business's own rate card and fill a quote form with it; see `docs/QUOTE.md`. Laptop checks on this branch: `npm run typecheck` clean, `npm test` 268 pass and 1 skipped, `sh scripts/scan.sh` clean, `npm run break-check` 33 of 33 caught, `npm run check:unused` 0 unused.
 
+## Branch `devtool` (2026-12-03): roadmap build 18
+
+Built on `quote`, not merged. The form filler tool for developers: `inspect` and `fillWith`, refusals with stable codes (`FormFillError`), and `formfill json` for any language, with a Python example the tests run. See `docs/DEVELOPERS.md`. Laptop checks on this branch: `npm run typecheck` clean, `npm test` 274 pass and 1 skipped, `sh scripts/scan.sh` clean, `npm run break-check` 34 of 34, `npm run check:unused` 0 unused, `npm run build` writes `dist/tool.js`. `scripts/pack-check.sh` was not run: it installs from the network.
+
+**Proposed next items** (for the desk):
+
+1. Merge order when the owner says: `main-fixes`, then `quote`, then `devtool` (each builds on the one before). `v2` holds five more fixes to bring over.
+2. Quote: let a model suggest which rate codes a job needs from a plain description, with the person confirming; prices stay code. Needs a paid run to prove.
+3. Developer tool: publish as its own npm package entry once FormFill is public (owner's yes).
+
 ## Rules for whoever continues
 
 Commit and push to the private repo after every step, so no work is ever lost (owner, 2026-11-27). Nothing goes public without the owner's yes. Private repo only. Made-up data only. No real names. No em dashes. One job at a time on the laptop. Website form filling (planned) never submits without the user's yes, never solves CAPTCHAs, never types passwords or payment details. Update this file, commit and push after every finished task.

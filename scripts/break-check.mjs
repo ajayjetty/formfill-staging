@@ -39,6 +39,7 @@ const BREAKS = [
   { what: "a Word tick box linked to a plain field prints no in the box", file: "src/form.ts", find: "const yes = tickBox ? ticked(link, raw) : null;", put: "const yes: boolean | null = null;", test: "tests/broad.test.ts" },
   { what: "a quote line is priced although its code has no rate", file: "src/quote.ts", find: "if (!hits.length) { problems.push(", put: "if (false) { problems.push(", test: "tests/quote.test.ts" },
   { what: "tax is charged before the discount", file: "src/quote.ts", find: "const taxableAfter = taxableSubtotal - mulDiv(taxableSubtotal, discount!, 10000);", put: "const taxableAfter = taxableSubtotal;", test: "tests/quote.test.ts" },
+  { what: "the tool fills from a map that names a blank the form does not have", file: "src/tool.ts", find: "if (unknown.length) throw", put: "if (false) throw", test: "tests/tool.test.ts" },
 ];
 
 let failures = 0;

@@ -29,3 +29,4 @@ export { Accounts, ApiKeys, may, ROLES, type Role, type Account } from "./auth.j
 export { sendForSignature, sendByEmail, saveToFolder, saveWith, mergePdfs, signersOf, approve, destination, memoryLedger, NotApproved, AlreadySent, type Approval, type Ledger, type SigningService, type Signer, type SignatureRequest, type SignatureAnswer, type Sent, type Mail } from "./handoff.js";
 export { fileHashOf } from "./hash.js";
 export { priceQuote, quoteRecord, type Quote, type QuoteLine, type QuoteLineAsked } from "./quote.js";
+export { inspect, fillWith, answerJson, FormFillError, type FormFillErrorCode, type Inspected, type FillRequest } from "./tool.js";
