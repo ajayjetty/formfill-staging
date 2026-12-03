@@ -12,6 +12,9 @@ First cut of FormFill as a tool of its own.
 - A model answer that is not readable JSON gives a plain error, not a raw parse error.
 - A model that answers the same blank twice: the first answer is kept and a note says so. The second used to replace the first silently.
 
+**Added (2026-12-03, branch `quote`)**
+- Quote: `formfill quote` and `priceQuote` price a job from your own rate card, in whole cents, and fill a quote form with it. Every price names its rate card row; anything that cannot be priced stops the quote. See `docs/QUOTE.md`.
+
 **Fixed (2026-11-29, branch `main-fixes`)**
 - Numbers and dates are read only when the whole value is one; sums and clause rules read them the same way.
 - A tick box is ticked or left only on a yes or a no. A named content control around a part of a form keeps its words. A struck table row goes. A text box is read once. A repeated item's value is never read as a placeholder.

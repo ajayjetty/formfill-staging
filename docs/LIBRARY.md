@@ -278,3 +278,13 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 |---|---|---|
 | `fileHashOf` | function | SHA-256 of a form file's bytes. |
 
+## src/quote.ts
+
+| Name | Kind | What it is |
+|---|---|---|
+| `priceQuote` | function | Price the lines of a job from a rate card. |
+| `quoteRecord` | function | A priced quote as one record to fill a quote form from. |
+| `Quote` | type | A priced quote. |
+| `QuoteLine` | type | One priced line. |
+| `QuoteLineAsked` | type | One line asked for. |
+

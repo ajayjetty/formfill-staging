@@ -1,0 +1,6 @@
+code,description,unit,price,taxable
+CALL,Call-out charge,visit,45.00,yes
+LAB,Labour,hour,65.00,yes
+TAP,Kitchen tap (chrome),each,89.50,yes
+VALVE,Isolation valve,each,12.75,yes
+DISP,Waste disposal,load,30.00,no

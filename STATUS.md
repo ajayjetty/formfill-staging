@@ -140,6 +140,10 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 - Waiting on the owner (or blocked behind an owner task) before this point: 16, 19, 20, 27, 72, 97, 98, 104.
 - Next task for a build session: none in V1. Tasks of V2 and later wait for V1's gate (see `VERSIONS.md`); their early ticks do not count yet.
 
+## Branch `quote` (2026-12-03): roadmap build 16
+
+Built off `main-fixes`, not merged. `formfill quote` and `priceQuote` price a job from the business's own rate card and fill a quote form with it; see `docs/QUOTE.md`. Laptop checks on this branch: `npm run typecheck` clean, `npm test` 268 pass and 1 skipped, `sh scripts/scan.sh` clean, `npm run break-check` 33 of 33 caught, `npm run check:unused` 0 unused.
+
 ## Rules for whoever continues
 
 Commit and push to the private repo after every step, so no work is ever lost (owner, 2026-11-27). Nothing goes public without the owner's yes. Private repo only. Made-up data only. No real names. No em dashes. One job at a time on the laptop. Website form filling (planned) never submits without the user's yes, never solves CAPTCHAs, never types passwords or payment details. Update this file, commit and push after every finished task.

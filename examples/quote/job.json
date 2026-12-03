@@ -1,0 +1,16 @@
+{
+  "quote_number": "Q-0042",
+  "customer": "Ada Example",
+  "site_address": "17 Specimen Close, Anytown",
+  "job": "Replace the kitchen tap and both isolation valves",
+  "currency": "USD",
+  "tax_percent": "8.25",
+  "discount_percent": "0",
+  "lines": [
+    { "code": "CALL", "quantity": "1" },
+    { "code": "LAB", "quantity": "1.5" },
+    { "code": "TAP", "quantity": "1" },
+    { "code": "VALVE", "quantity": "2" },
+    { "code": "DISP", "quantity": "1" }
+  ]
+}

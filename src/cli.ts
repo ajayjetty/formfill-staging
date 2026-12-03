@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { priceQuote, quoteRecord, type QuoteLineAsked } from "./quote.js";
 /** FormFill as a command. Run `formfill help`. */
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { actingUser, config, newPasswordSetting, serverSettings, modelPrices } from "./config.js";
 import { checkFile, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
@@ -58,6 +59,8 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill sweep --days N                       Remove filled files and reports older than N days (forms and the log stay)
   formfill key add <name> --roles filler | key list | key remove <name>
                                                 Keys for programs that call the web server (see docs/API.md)
+  formfill quote <job.json> --rates <rates.csv> [--save quote.json] [--form <form id>]
+                                                Price a job from your own rate card, and fill a quote form with it
   formfill calls [--last N]                     Each model call: size, time, and cost when a price is set
   formfill log [--last N] [--verify]            What was done, by whom and when; --verify checks no line was changed
   formfill verify <filled file> <report.json> [--form <form>]
@@ -74,7 +77,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Add --by "Name" to any command to say who is acting (default: your user name). Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["proposer", "name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["rates", "save", "proposer", "name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -242,6 +245,34 @@ async function main(): Promise<void> {
     const entries = await store.log.read();
     for (const e of entries.slice(-(Number(str(a.flags.last)) || 50))) console.log(`${e.at.slice(0, 16).replace("T", " ")}  ${e.who.padEnd(14)} ${e.what.padEnd(14)} ${e.form}${e.detail ? `  (${e.detail})` : ""}`);
     if (!check.ok) { console.log(`\nThe log is BROKEN at line ${check.brokenAt}: ${check.why}.`); process.exitCode = 2; }
+    return;
+  }
+  if (cmd === "quote") {
+    const jobPath = a._[0], ratesPath = str(a.flags.rates);
+    if (!jobPath || !ratesPath) throw new Error("formfill quote <job.json> --rates <rates.csv> [--save quote.json] [--form <form id>] [--out dir]");
+    const job = JSON.parse(await readFile(resolve(jobPath), "utf8")) as Record<string, unknown>;
+    if (!Array.isArray(job.lines)) throw new Error(`${basename(jobPath)} has no "lines": a list of { "code", "quantity" }.`);
+    const rates = await loadRecords(ratesPath, {});
+    const q = priceQuote({ lines: job.lines as QuoteLineAsked[], rates, currency: String(job.currency ?? "USD"), taxPercent: job.tax_percent === undefined ? undefined : String(job.tax_percent), discountPercent: job.discount_percent === undefined ? undefined : String(job.discount_percent) });
+    if (q.problems.length) { console.log(`Not priced. Nothing was filled.\n- ${q.problems.join("\n- ")}`); process.exitCode = 2; return; }
+    for (const l of q.lines) console.log(`${l.code.padEnd(8)} ${l.quantity.padStart(6)} x ${(l.unitCents / 100).toFixed(2).padStart(9)} = ${(l.amountCents / 100).toFixed(2).padStart(10)}   ${l.description}  (${l.from})`);
+    console.log(q.working);
+    const { lines: _asked, ...facts } = job;
+    const record = quoteRecord(q, Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)])));
+    const save = str(a.flags.save);
+    if (save) { await mkdir(dirname(resolve(save)), { recursive: true }); await writeFile(resolve(save), `${JSON.stringify([record], null, 2)}\n`); console.log(`\nThe priced quote is saved as a record in ${save}: propose and confirm a quote form's map against it.`); }
+    const formId = str(a.flags.form);
+    if (!formId) { console.log("\nPriced. To fill a quote form with it: --form <form id> (a form on file, its map confirmed)."); return; }
+    const form = await store.get(formId);
+    const out = await fill({ form, file: await store.file(formId), record, recordFrom: `${basename(jobPath)} priced from ${rates.source}`, ...(str(a.flags["date-locale"]) ? { dateLocale: str(a.flags["date-locale"])! } : {}) });
+    const name = `${form.id}-${String(job.quote_number ?? "quote").replace(/[^\w-]+/g, "-")}`;
+    const dir = resolve(str(a.flags.out) ?? join(c.dataDir, "forms", form.id, "out"));
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, `${name}.${out.ext}`), out.file);
+    await writeFile(join(dir, `${name}.report.md`), `${reportMarkdown(out.report)}\n## How the total was worked out\n\n${q.lines.map((l) => `- ${l.code}: ${l.quantity} x ${(l.unitCents / 100).toFixed(2)} = ${(l.amountCents / 100).toFixed(2)} (${l.from})`).join("\n")}\n- ${q.working}\n`);
+    await store.filled(form, `${basename(jobPath)} priced from ${rates.source}`, out.report);
+    console.log(`\n${out.report.headline}\nWritten: ${join(dir, `${name}.${out.ext}`)} and its report.`);
+    if (out.report.problems) process.exitCode = 2;
     return;
   }
   if (cmd === "calls") {
