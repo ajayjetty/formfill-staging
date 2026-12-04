@@ -23,6 +23,7 @@ A runnable example: [examples/dev/fill.ts](../examples/dev/fill.ts) (`npx tsx ex
 | `{ "fill": "fixed", "value": "text" }` | the same text every time |
 | `{ "fill": "join", "fields": ["first", "last"] }` | several fields, joined |
 | `{ "fill": "sum", "fields": ["a", "b"], "currency": "USD" }` | a sum, with its working in the report |
+| `{ "fill": "part", "field": "full_name", "take": "first", "count": 1, "of": "words" }` | part of a field; `"last"` and `"letters"` work too |
 | `{ "fill": "dateplus", "field": "start", "days": 30 }` | a date some days after a field's date |
 | `{ "fill": "tick", "field": "agreed" }` | a tick in a `[ ]` box on a yes |
 | `{ "fill": "signing" }`, `{ "fill": "by_hand" }`, `{ "fill": "ignore" }` | nothing: left for a signature, for a person, or as the form has it |

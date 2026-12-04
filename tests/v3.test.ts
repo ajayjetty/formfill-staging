@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { JSDOM } from "jsdom";
 import { fillBatch } from "../src/batch.js";
-import { confirmMap, newForm, setLinks } from "../src/form.js";
+import { confirmMap, fillForm, newForm, setLinks } from "../src/form.js";
+import { textOf } from "../src/docx.js";
 import { applyPlanInPage } from "../src/inpage.js";
 import { consentForm } from "../src/pdfexamples.js";
 import { newPdfForm } from "../src/pdfform.js";
@@ -90,4 +91,23 @@ test("a date box linked to today gets the day it is here, not the day it is in L
   const lateEvening = new Date(2027, 0, 15, 23, 30), earlyMorning = new Date(2027, 0, 15, 0, 30);
   for (const today of [lateEvening, earlyMorning]) assert.deepEqual(planWebFill({ form, page, record: {}, recordFrom: "r", today }).actions, [{ do: "type", field: "d", value: "2027-01-15" }]);
 
+});
+
+test("part of a field: the first word of a name, the last letters of a reference, and nothing guessed when the value is too short", () => {
+  const file = docx(p("First name: ____") + p("Surname: ____") + p("Card ends: ____"));
+  const set = setLinks(newForm(file, "Parts"), {
+    b1: { fill: "part", field: "name", take: "first", of: "words" },
+    b2: { fill: "part", field: "name", take: "last", count: 1, of: "words" },
+    b3: { fill: "part", field: "ref", take: "last", count: 4, of: "letters" },
+  }, ["name", "ref"]);
+  assert.deepEqual(set.refused, []);
+  const form = confirmMap(set.form);
+  const good = fillForm({ form, file, record: { name: "Ada  Example", ref: "REF-00ü9" }, recordFrom: "x" });
+  assert.equal(textOf(good.docx).trim(), "First name: Ada\nSurname: Example\nCard ends: 00ü9");
+  assert.equal(good.report.problems, 0);
+  assert.match(good.report.rows[2]!.source, /field "ref", the last 4 letters/);
+  const short = fillForm({ form, file, record: { name: "Ada", ref: "12" }, recordFrom: "x" });
+  assert.deepEqual(short.report.rows.map((r) => r.state), ["missing", "missing", "missing"], "a one-word name is neither a first name nor a surname for certain");
+  assert.match(short.report.rows[0]!.source, /holds "Ada", which is too short to take the first word from/);
+  for (const bad of [{ take: "middle", of: "words" }, { take: "first", of: "lines" }, { take: "first", of: "words", count: 0 }]) assert.equal(setLinks(form, { b1: { fill: "part", field: "name", ...bad } }).refused.length, 1);
 });

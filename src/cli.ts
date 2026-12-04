@@ -7,7 +7,7 @@ import { answerJson } from "./tool.js";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { actingUser, config, newPasswordSetting, serverSettings, modelPrices } from "./config.js";
-import { checkFile, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
+import { asLink, checkFile, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
 import { isPdf, readPdfBlanks } from "./pdfform.js";
 import { fetchWebPage, newWebForm, planWebFill, planWebFills, readWebPage, type WebPage } from "./web.js";
@@ -21,7 +21,7 @@ import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
 import { verifyFilled } from "./audit.js";
 import type { Role } from "./auth.js";
-import { missingFields } from "./values.js";
+import { missingFields, partSaid } from "./values.js";
 import { reportMarkdown } from "./report.js";
 import { formatSaid, parseFormat } from "./format.js";
 import { Store } from "./store.js";
@@ -40,6 +40,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 For a tick box: <field> --tick Monthly (ticked when the field is Monthly)
                                                 For a picture: <field> --picture 40 (width in mm); give fill --pictures <folder>
                                                 Joined fields: --join "first,last" [--with " "]. A sum: --sum "a,b" [--currency USD]. A date later: <field> --plus-days 14
+                                                Part of a field: <field> --take "first word" (or "last 4 letters")
   formfill rule <form> <clause> <field> <op> [value] [--why "text"]
                                                 Include an optional clause when the rule holds.
                                                 op: equals, notEquals, greaterThan, lessThan, exists, missing, includes (a list field holds the value)
@@ -79,7 +80,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Add --by "Name" to any command to say who is acting (default: your user name). Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["customers", "rates", "save", "proposer", "name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["customers", "rates", "save", "proposer", "name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "take", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -134,9 +135,18 @@ async function loadOne(file: string | undefined, f: Args["flags"]): Promise<Reco
   throw new Error(`Do not know how to read "${file}". Use a .csv, .json or .xlsx file, --sqlite, or --api.`);
 }
 
+/** `--take "last 4 letters"` as a link. */
+function takeLink(link: Link, text: string): Link {
+  const [take, ...rest] = text.trim().split(/\s+/);
+  const [count, of] = rest.length === 1 ? ["1", rest[0]] : rest;
+  const made = asLink({ fill: "part", field: link.fill === "record" ? link.field : "", take, count, of: of === "word" ? "words" : of === "letter" ? "letters" : of });
+  if (!made || rest.length > 2) throw new Error('--take goes with a field and reads "first word", "last word", "first 2 words" or "last 4 letters".');
+  return made;
+}
+
 const placeSaid = (where: string[]): string => (where.some((w) => w.includes("header")) ? "header" : where.some((w) => w.includes("footer")) ? "footer" : where.some((w) => w.includes("footnotes")) ? "footnotes" : "endnotes");
 const linkSaid = (l: Link | undefined): string =>
-  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "join" ? `fields ${l.fields.join(" + ")} joined${l.with !== undefined ? ` with "${l.with}"` : ""}` : l.fill === "sum" ? `the sum of ${l.fields.join(" + ")}${l.currency ? ` in ${l.currency}` : ""}` : l.fill === "dateplus" ? `"${l.field}" plus ${l.days} days` : l.fill === "image" ? `a picture named in "${l.field}", ${l.widthMm ?? 40} mm wide` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : l.fill === "signing" && l.signer ? `left for signing by ${l.signer}` : "left for signing";
+  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "join" ? `fields ${l.fields.join(" + ")} joined${l.with !== undefined ? ` with "${l.with}"` : ""}` : l.fill === "sum" ? `the sum of ${l.fields.join(" + ")}${l.currency ? ` in ${l.currency}` : ""}` : l.fill === "dateplus" ? `"${l.field}" plus ${l.days} days` : l.fill === "part" ? `${partSaid(l)} of "${l.field}"` : l.fill === "image" ? `a picture named in "${l.field}", ${l.widthMm ?? 40} mm wide` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : l.fill === "signing" && l.signer ? `left for signing by ${l.signer}` : "left for signing";
 
 function show(form: Form): string {
   const lines = [
@@ -431,6 +441,7 @@ async function main(): Promise<void> {
       str(a.flags.join) ? { fill: "join", fields: str(a.flags.join)!.split(",").map((f) => f.trim()).filter(Boolean), ...(typeof a.flags.with === "string" ? { with: a.flags.with } : {}) }
       : str(a.flags.sum) ? { fill: "sum", fields: str(a.flags.sum)!.split(",").map((f) => f.trim()).filter(Boolean), ...(str(a.flags.currency) ? { currency: str(a.flags.currency)! } : {}) }
       : str(a.flags["plus-days"]) && link.fill === "record" ? { fill: "dateplus", field: link.field, days: Number(str(a.flags["plus-days"])) }
+      : str(a.flags.take) ? takeLink(link, str(a.flags.take)!)
       : null;
     if (special) {
       const done = setLinks(form, { [blank]: special });

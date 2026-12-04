@@ -35,7 +35,7 @@ const REVIEWED = {
   "server.ts": [FORMAT, 14, "Routes, headers, file names, a session cookie's shape."],
   "auth.ts": [FORMAT, 7, "The shape of an account name and a key."],
   "audit.ts": [FORMAT, 3, "None on a user's text."],
-  "cli.ts": [FORMAT, 36, "Command arguments and file extensions."],
+  "cli.ts": [FORMAT, 37, "Command arguments and file extensions."],
   "config.ts": [FORMAT, 1, "Settings."],
   "handoff.ts": [FORMAT, 5, "The shape of an email address; safe file names."],
   "versions.ts": [FORMAT, 2, "A blank's own label, compared whole and exactly between two versions of a form."],

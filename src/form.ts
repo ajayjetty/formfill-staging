@@ -225,7 +225,8 @@ export function newForm(file: Buffer, name: string, fileName = "form.docx"): For
   return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), ...(choices.length ? { choices } : {}), ...(Object.keys(clauseParents).length ? { clauseParents } : {}), ...(withChangesAccepted(file).had ? { trackedChanges: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
-const LINK_KINDS = ["record", "tick", "image", "join", "sum", "dateplus", "today", "fixed", "by_hand", "signing", "ignore"];
+/** Every kind of link a map can hold. */
+export const LINK_KINDS = ["record", "tick", "image", "join", "sum", "part", "dateplus", "today", "fixed", "by_hand", "signing", "ignore"];
 
 /** A link as given by a person, a file or a model, checked. Null for anything that is not one. */
 export function asLink(v: unknown): Link | null {
@@ -250,6 +251,11 @@ export function asLink(v: unknown): Link | null {
     if (list.length < 2 || list.length > 12) return null;
     if (o.fill === "join") return { fill: "join", fields: list, ...(typeof o.with === "string" ? { with: o.with.slice(0, 10) } : {}) };
     return { fill: "sum", fields: list, ...(typeof o.currency === "string" && /^[A-Za-z]{3}$/.test(o.currency) ? { currency: o.currency.toUpperCase() } : {}) };
+  }
+  if (o.fill === "part") {
+    const count = o.count === undefined ? 1 : Number(o.count);
+    if (typeof o.field !== "string" || !o.field.trim() || !Number.isInteger(count) || count < 1) return null;
+    return (o.take === "first" || o.take === "last") && (o.of === "words" || o.of === "letters") ? { fill: "part", field: o.field.trim(), take: o.take, count, of: o.of } : null;
   }
   if (o.fill === "dateplus") {
     const days = Number(o.days);

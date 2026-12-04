@@ -139,7 +139,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **111.** One zip of a batch: files, reports and the summary. *Proof:* test.
 - [x] **112.** Resume a batch after a stop. *Proof:* test.
 - [x] **113.** Record filters: fill only the rows that match a rule. *Proof:* test.
-- [ ] **114.** Field transforms in the map: take part of a field (a first name from a full name, the last four letters). Joining fields is done and is covered by task 115's test; taking part of a field is not built. *Proof:* a test.
+- [x] **114.** Field transforms in the map: join fields, and take part of a field (a first name from a full name, the last four letters). *Proof:* tests.
 - [x] **115.** Computed values with a stated formula (a total, a date plus days). *Proof:* tests, formula shown in the report.
 - [x] **116.** A record made from several sources joined on a key. *Proof:* test.
 - [x] **117.** More sources: Excel sheets. *Proof:* test.

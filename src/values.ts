@@ -2,7 +2,7 @@
  * Where a blank's value comes from, for every kind of form. One place, so a Word form, a PDF and a
  * web form all read a record the same way and say the same thing about it in the report.
  *
- * Besides a plain field: several fields joined, a sum with its working shown, a date plus a number
+ * Besides a plain field: several fields joined, part of one field, a sum with its working shown, a date plus a number
  * of days, and a value a person typed in because the record had nothing. A typed value never hides
  * that the record was empty: the report says who typed it and when.
  */
@@ -37,10 +37,14 @@ export function ticked(link: Link, raw: string): boolean | null {
 
 /** The record fields a link reads, for checking them against the records. */
 export function fieldsOfLink(link: Link): string[] {
-  if (link.fill === "record" || link.fill === "tick" || link.fill === "image" || link.fill === "dateplus") return [link.field];
+  if (link.fill === "record" || link.fill === "tick" || link.fill === "image" || link.fill === "dateplus" || link.fill === "part") return [link.field];
   if (link.fill === "join" || link.fill === "sum") return link.fields;
   return [];
 }
+
+/** "the first word", "the last 4 letters": how a part of a field is named to people. */
+export const partSaid = (l: { take: "first" | "last"; count: number; of: "words" | "letters" }): string =>
+  `the ${l.take} ${l.count === 1 ? l.of.slice(0, -1) : `${l.count} ${l.of}`}`;
 
 const has = (v: unknown): string => String(v ?? "").trim();
 
@@ -77,6 +81,16 @@ export function valueOf(link: Link, record: RecordRow, ctx: ValueContext): Got {
       const total = Math.round(parts.reduce((n, p) => n + readNumber(p.raw, link.currency)!, 0) * 100) / 100;
       const shown = link.currency ? new Intl.NumberFormat(ctx.locale, { style: "currency", currency: link.currency }).format(total) : String(total);
       return { raw: shown, from: `${ctx.recordFrom}, worked out: ${parts.map((p) => `${p.f} ${p.raw}`).join(" + ")} = ${total}` };
+    }
+    case "part": {
+      const whole = field(link.field, record, ctx);
+      if (!whole.raw) return whole;
+      const units = link.of === "words" ? whole.raw.split(/\s+/) : Array.from(new Intl.Segmenter(ctx.locale, { granularity: "grapheme" }).segment(whole.raw), (s) => s.segment);
+      const said = partSaid(link);
+      // A one-word name has no first and last word to tell apart, and a short reference has no last 4 letters: neither is guessed at.
+      if (units.length < link.count + (link.of === "words" ? 1 : 0)) return { raw: "", from: `${ctx.recordFrom}, field "${link.field}" holds "${whole.raw}", which is too short to take ${said} from, so it` };
+      const taken = link.take === "first" ? units.slice(0, link.count) : units.slice(-link.count);
+      return { ...whole, raw: taken.join(link.of === "words" ? " " : ""), from: `${whole.from}, ${said}` };
     }
     case "dateplus": {
       const start = field(link.field, record, ctx);

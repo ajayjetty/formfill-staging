@@ -68,7 +68,10 @@ Set on a link, shown in the report with their working:
 | A format | `link <form> <blank> start --as date:long` | written as a long date; the record has "2027-01-15" |
 | Fields joined | `link <form> <blank> --join "first,last"` | fields "first" + "last" joined |
 | A sum | `link <form> <blank> --sum "fee,deposit" --currency USD` | worked out: fee 40 + deposit 25.5 = 65.5 |
+| Part of a field | `link <form> <blank> full_name --take "first word"` (or `"last 4 letters"`) | field "full_name", the first word |
 | A date later | `link <form> <blank> start --plus-days 14` | worked out: "start" (2027-01-25) plus 14 days |
+
+A part is counted, never understood: the first word of "Dr Ada Example" is "Dr". A value too short to take a part from (a one-word name, say) leaves the blank standing, and the report says why.
 
 ## When a record has nothing
 

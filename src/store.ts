@@ -11,6 +11,7 @@ import { createHmac } from "node:crypto";
 import { join } from "node:path";
 import type { Form } from "./model.js";
 import { readForm } from "./any.js";
+import { LINK_KINDS } from "./form.js";
 import { carryOver, type CarryOver } from "./versions.js";
 import { AuditLog, mapHashOf, type LogEntry } from "./audit.js";
 import { Accounts, ApiKeys } from "./auth.js";
@@ -21,7 +22,7 @@ export class StaleForm extends Error {
 }
 
 const linkWords = (l: Form["map"][string] | undefined): string =>
-  !l ? "not linked" : l.fill === "record" || l.fill === "tick" || l.fill === "image" || l.fill === "dateplus" ? `${l.fill} ${l.field}` : l.fill === "join" || l.fill === "sum" ? `${l.fill} ${l.fields.join("+")}` : l.fill === "fixed" ? "fixed text" : l.fill;
+  !l ? "not linked" : l.fill === "record" || l.fill === "tick" || l.fill === "image" || l.fill === "dateplus" || l.fill === "part" ? `${l.fill} ${l.field}` : l.fill === "join" || l.fill === "sum" ? `${l.fill} ${l.fields.join("+")}` : l.fill === "fixed" ? "fixed text" : l.fill;
 
 /** What changed in a map, blank by blank, from what to what: for the log. Links and rules only; never a record's values. */
 function linkChanges(before: Form, after: Form): string {
@@ -275,8 +276,6 @@ export class Store {
   }
 }
 
-
-const LINK_KINDS = ["record", "tick", "image", "join", "sum", "dateplus", "today", "fixed", "by_hand", "signing", "ignore"];
 
 /**
  * A form read back from disk is checked before anything uses it: the file may have been edited by hand,

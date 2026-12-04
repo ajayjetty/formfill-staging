@@ -46,6 +46,7 @@ const BREAKS = [
   { what: "an Excel date is written as a day count", file: "src/records.ts", find: "if (dateStyle[style] &&", put: "if (false &&", test: "tests/v4.test.ts" },
   { what: "an Excel report names the wrong row", file: "src/records.ts", find: "`row ${filled[i + 1]?.line ?? i + 2}`", put: "`row ${i + 2}`", test: "tests/v4.test.ts" },
   { what: "a value that makes a file Word cannot open is written", file: "src/form.ts", find: "if (UNPRINTABLE.test(shaped.value)) return", put: "if (false) return", test: "tests/v4.test.ts" },
+  { what: "a one-word name is used as a first and a last name", file: "src/values.ts", find: "link.count + (link.of === \"words\" ? 1 : 0)", put: "0", test: "tests/v3.test.ts" },
 ];
 
 let failures = 0;
