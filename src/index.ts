@@ -28,5 +28,5 @@ export { AuditLog, mapHashOf, verifyFilled, type LogEntry } from "./audit.js";
 export { Accounts, ApiKeys, may, ROLES, type Role, type Account } from "./auth.js";
 export { sendForSignature, sendByEmail, saveToFolder, saveWith, mergePdfs, signersOf, approve, destination, memoryLedger, NotApproved, AlreadySent, type Approval, type Ledger, type SigningService, type Signer, type SignatureRequest, type SignatureAnswer, type Sent, type Mail } from "./handoff.js";
 export { fileHashOf } from "./hash.js";
-export { priceQuote, quoteRecord, type Quote, type QuoteLine, type QuoteLineAsked } from "./quote.js";
-export { inspect, fillWith, answerJson, FormFillError, type FormFillErrorCode, type Inspected, type FillRequest } from "./tool.js";
+export { priceQuote, quoteRecord, jobFacts, type Quote, type QuoteLine, type QuoteLineAsked } from "./quote.js";
+export { inspect, fillWith, fillMany, answerJson, type ManyAnswer, FormFillError, type FormFillErrorCode, type Inspected, type FillRequest } from "./tool.js";

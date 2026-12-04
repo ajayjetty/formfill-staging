@@ -8,6 +8,7 @@ FormFill cut down to what a program needs: **two calls**, a map you keep yoursel
 |---|---|
 | `inspect(file)` | Reads a Word `.docx` or a PDF form and says what it holds: each blank's id, label and the line it stands on, its optional clauses, its repeating parts, and anything that would stop it being used |
 | `fillWith(file, { links, record, rules?, recordFrom?, today?, dateLocale?, flatten? })` | Fills it from one record with your links. Returns the filled file, its kind and the report: each blank, what went in, and where it came from |
+| `fillMany(file, { links, records, recordFrom? })` | The same for many records. A record that cannot be filled is answered with its code, and the rest still go |
 
 A runnable example: [examples/dev/fill.ts](../examples/dev/fill.ts) (`npx tsx examples/dev/fill.ts`; the test suite runs the same calls).
 
@@ -52,9 +53,10 @@ One JSON object on standard input, one on standard output, nothing else printed.
 ```json
 { "action": "inspect", "file": "<base64>" }
 { "action": "fill", "file": "<base64>", "links": { "b1": { "fill": "today" } }, "record": { "full_name": "Ada Example" }, "recordFrom": "my app", "today": "2027-01-04T12:00:00Z" }
+{ "action": "fill_many", "file": "<base64>", "links": { "b1": { "fill": "today" } }, "records": [{ "full_name": "Ada Example" }, { "full_name": "Bo Sample" }] }
 ```
 
-An answer is `{ "ok": true, ... }` with what the call returns (for a fill: `ext`, `file` in base64 and `report`), or `{ "ok": false, "code", "error", "details" }`.
+An answer is `{ "ok": true, ... }` with what the call returns (for a fill: `ext`, `file` in base64 and `report`; for `fill_many`, `results`: one such answer per record, each `ok` or not), or `{ "ok": false, "code", "error", "details" }`.
 
 [examples/dev/fill.py](../examples/dev/fill.py) fills a form from Python with the standard library only. The test suite runs it.
 
@@ -64,6 +66,10 @@ An answer is `{ "ok": true, ... }` with what the call returns (for a fill: `ext`
 - **Keep anything.** No store, no log, no accounts. For those, use the full library or the web server ([docs/API.md](API.md)).
 - **Fill web forms.** See [docs/WEB-FORMS.md](WEB-FORMS.md).
 
+## Tested how
+
+`tests/tool.test.ts`: both calls on Word and PDF forms; each refusal code; the JSON command, its exit codes and that it prints nothing else; the Python and TypeScript examples, run; and 400 malformed JSON requests, each of which must get an answer with one of the codes above and never a crash.
+
 ## Stability
 
-FormFill is at 0.1, unreleased. The names `inspect`, `fillWith`, `answerJson`, `FormFillError` and the codes above are the surface this page promises to keep within a major version once 1.0 is out. Until then they may change, and each change will be in [CHANGELOG.md](../CHANGELOG.md).
+FormFill is at 0.1, unreleased. The names `inspect`, `fillWith`, `fillMany`, `answerJson`, `FormFillError` and the codes above are the surface this page promises to keep within a major version once 1.0 is out. Until then they may change, and each change will be in [CHANGELOG.md](../CHANGELOG.md).

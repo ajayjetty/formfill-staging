@@ -20,7 +20,7 @@ const REVIEWED = {
   "format.ts": [FORMAT, 10, "The shape of a date, a number, a currency code."],
   "values.ts": [FORMAT, 5, "The shape of a number."],
   "tool.ts": [FORMAT, 1, "A field name compared whole with the record's field names."],
-  "quote.ts": [FORMAT, 11, "The shape of a percentage, a quantity, a currency code and a yes or no; a rate is found by its code, compared whole."],
+  "quote.ts": [FORMAT, 12, "The shape of a percentage, a quantity, a currency code and a yes or no; a rate is found by its code, compared whole."],
   "records.ts": [FORMAT, 29, "CSV, JSON, spreadsheet and FHIR structure; file extensions."],
   "clauses.ts": [FORMAT, 3, "A rule compares a field with a value the rule's author wrote: equal, greater, present. `includes` compares whole list items. Nothing searches the words of a value."],
   "report.ts": [FORMAT, 2, "Escaping a table cell."],

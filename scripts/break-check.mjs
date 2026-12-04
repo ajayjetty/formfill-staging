@@ -40,6 +40,8 @@ const BREAKS = [
   { what: "a quote line is priced although its code has no rate", file: "src/quote.ts", find: "if (!hits.length) { problems.push(", put: "if (false) { problems.push(", test: "tests/quote.test.ts" },
   { what: "tax is charged before the discount", file: "src/quote.ts", find: "const taxableAfter = taxableSubtotal - mulDiv(taxableSubtotal, discount!, 10000);", put: "const taxableAfter = taxableSubtotal;", test: "tests/quote.test.ts" },
   { what: "the tool fills from a map that names a blank the form does not have", file: "src/tool.ts", find: "if (unknown.length) throw", put: "if (false) throw", test: "tests/tool.test.ts" },
+  { what: "one record that cannot be filled stops a whole fillMany", file: "src/tool.ts", find: "out.push({ ok: false, code: e.code, error: e.message, details: e.details });", put: "throw e;", test: "tests/tool.test.ts" },
+  { what: "a quote takes the customer's name from the job even when the records say otherwise", file: "src/quote.ts", find: "String(said).trim() !== String(v ?? \"\").trim()) throw", put: "false) throw", test: "tests/quote.test.ts" },
 ];
 
 let failures = 0;

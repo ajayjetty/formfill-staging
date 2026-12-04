@@ -10,6 +10,7 @@
  */
 import { readNumber } from "./format.js";
 import type { RecordRow, RecordSet } from "./model.js";
+import { pickRecord } from "./records.js";
 
 /** One line asked for: a code from the rate card and how many. The quantity is text, as a person or a file gives it. */
 export type QuoteLineAsked = { code: string; quantity: string };
@@ -101,13 +102,40 @@ export function priceQuote(input: { lines: QuoteLineAsked[]; rates: RecordSet; c
  * (for a repeating row with {code} {description} {quantity} {unit} {price} {amount}), and subtotal,
  * discount, tax and total written as money in the quote's currency. Refused while the quote has problems.
  */
-export function quoteRecord(q: Quote, job: RecordRow, locale = "en-US"): RecordRow {
+export function quoteRecord(q: Quote, job: RecordRow, opts: { locale?: string; today?: Date } | string = {}): RecordRow {
+  const { locale = "en-US", today = new Date() } = typeof opts === "string" ? { locale: opts } : opts;
   if (q.problems.length || q.totalCents === null) throw new Error(`The quote cannot be filled in: ${q.problems.join(" ")}`);
   const m = (cents: number) => new Intl.NumberFormat(locale, { style: "currency", currency: q.currency }).format(cents / 100);
+  const day = (d: Date) => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(d);
+  const days = job.valid_days === undefined || job.valid_days === null || String(job.valid_days).trim() === "" ? null : String(job.valid_days).trim();
+  if (days !== null && !/^\d{1,4}$/.test(days)) throw new Error(`"${days}" is not a whole number of days for how long the quote holds.`);
+  const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12));
   return {
     ...job,
+    quote_date: day(start),
+    ...(days !== null ? { valid_until: day(new Date(start.getTime() + Number(days) * 86_400_000)) } : {}),
     lines: JSON.stringify(q.lines.map((l) => ({ code: l.code, description: l.description, unit: l.unit, quantity: l.quantity, price: m(l.unitCents), amount: m(l.amountCents) }))),
     subtotal: m(q.subtotalCents!), discount: m(q.discountCents!), tax: m(q.taxCents!), total: m(q.totalCents!),
     tax_percent: q.taxPercent, discount_percent: q.discountPercent, working: q.working,
   };
+}
+
+/**
+ * A job's facts with its customer's own details from the business's records, found by `customer_id`
+ * (or another key). Nothing is guessed: no such customer, or a job that says something different from
+ * the records, is refused. With no customer records the job's facts are used as they are.
+ */
+export function jobFacts(job: RecordRow, customers?: RecordSet, key = "customer_id"): RecordRow {
+  if (!customers) return { ...job };
+  const id = String(job[key] ?? "").trim();
+  if (!id) throw new Error(`The job has no "${key}" to find its customer by in ${customers.source}.`);
+  let found;
+  try { found = pickRecord(customers, { field: key, equals: id }); } catch { throw new Error(`${customers.source} has no record with ${key} = "${id}", or more than one.`); }
+  if (!found.record) throw new Error(`${customers.source} has no record with ${key} = "${id}".`);
+  const where = `${customers.source}, ${customers.where(found.index)}`;
+  for (const [k, v] of Object.entries(found.record)) {
+    const said = job[k];
+    if (k !== key && said !== undefined && String(said).trim() !== "" && String(said).trim() !== String(v ?? "").trim()) throw new Error(`The job says ${k} "${said}" but ${where} says "${v}". Correct one of them.`);
+  }
+  return { ...job, ...found.record, customer_from: where };
 }

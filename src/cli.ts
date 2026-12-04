@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { priceQuote, quoteRecord, type QuoteLineAsked } from "./quote.js";
+import { jobFacts, priceQuote, quoteRecord, type QuoteLineAsked } from "./quote.js";
 import { answerJson } from "./tool.js";
 /** FormFill as a command. Run `formfill help`. */
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
@@ -61,7 +61,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill key add <name> --roles filler | key list | key remove <name>
                                                 Keys for programs that call the web server (see docs/API.md)
   formfill json < request.json                  For programs in any language: inspect or fill, JSON in and out (docs/DEVELOPERS.md)
-  formfill quote <job.json> --rates <rates.csv> [--save quote.json] [--form <form id>]
+  formfill quote <job.json> --rates <rates.csv> [--customers customers.csv] [--save quote.json] [--form <form id>]
                                                 Price a job from your own rate card, and fill a quote form with it
   formfill calls [--last N]                     Each model call: size, time, and cost when a price is set
   formfill log [--last N] [--verify]            What was done, by whom and when; --verify checks no line was changed
@@ -79,7 +79,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Add --by "Name" to any command to say who is acting (default: your user name). Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["rates", "save", "proposer", "name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["customers", "rates", "save", "proposer", "name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -270,8 +270,11 @@ async function main(): Promise<void> {
     if (q.problems.length) { console.log(`Not priced. Nothing was filled.\n- ${q.problems.join("\n- ")}`); process.exitCode = 2; return; }
     for (const l of q.lines) console.log(`${l.code.padEnd(8)} ${l.quantity.padStart(6)} x ${(l.unitCents / 100).toFixed(2).padStart(9)} = ${(l.amountCents / 100).toFixed(2).padStart(10)}   ${l.description}  (${l.from})`);
     console.log(q.working);
-    const { lines: _asked, ...facts } = job;
-    const record = quoteRecord(q, Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)])));
+    const { lines: _asked, ...given } = job;
+    const customersPath = str(a.flags.customers);
+    const facts = jobFacts(Object.fromEntries(Object.entries(given).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)])), customersPath ? await loadRecords(customersPath, {}) : undefined);
+    if (customersPath) console.log(`Customer: ${facts.customer ?? facts.customer_id} (${facts.customer_from})`);
+    const record = quoteRecord(q, facts, { ...(str(a.flags["date-locale"]) ? { locale: str(a.flags["date-locale"])! } : {}) });
     const save = str(a.flags.save);
     if (save) { await mkdir(dirname(resolve(save)), { recursive: true }); await writeFile(resolve(save), `${JSON.stringify([record], null, 2)}\n`); console.log(`\nThe priced quote is saved as a record in ${save}: propose and confirm a quote form's map against it.`); }
     const formId = str(a.flags.form);

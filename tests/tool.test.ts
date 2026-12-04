@@ -77,3 +77,33 @@ test("examples/dev/fill.ts runs as written and prints the blanks and the headlin
   assert.match(said, /Filled 6 blanks, each with its source/);
   assert.match(textOf(readFileSync(join(dir, "filled.docx"))), /Dear Ada Example,/);
 });
+
+test("fillMany fills one form for many records; a record that cannot be filled is answered with its code and the rest still go", async () => {
+  const { fillMany } = await import("../src/tool.js");
+  const out = await fillMany(welcomeLetter(), { links: LETTER, records: [RECORD, (({ plan: _gone, ...rest }) => rest)(RECORD), { ...RECORD, full_name: "Bo Sample" }], recordFrom: (i) => `members, record ${i + 1}` });
+  assert.deepEqual(out.map((o) => o.ok), [true, false, true]);
+  assert.equal(out[1]!.ok === false && out[1]!.code, "unknown_field");
+  assert.match(textOf(out[2]!.ok ? out[2]!.file : Buffer.alloc(0)), /Dear Bo Sample,/);
+  assert.equal(out[0]!.ok && out[0]!.report.record, "members, record 1");
+});
+
+test("fuzz: 400 malformed JSON requests each get a coded answer; none crashes or answers without a code", async () => {
+  const { answerJson } = await import("../src/tool.js");
+  let seed = 7;
+  const rand = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  const letter = welcomeLetter().toString("base64");
+  const junk = [null, 0, -1, "", "x", [], {}, [1], { fill: "record" }, { fill: "record", field: 5 }, { fill: "today", extra: 1 }, "b1", true, 1e309, { __proto__: { fill: "today" } }];
+  const pick = () => junk[rand(junk.length)];
+  const codes = new Set(["not_a_form", "unreadable_form", "bad_request", "unknown_blank", "bad_link", "unknown_field", "map_incomplete", "not_filled"]);
+  for (let i = 0; i < 400; i++) {
+    const req: Record<string, unknown> = { action: ["inspect", "fill", "fill_many", "other", pick()][rand(5)], file: [letter, "", "!!!", pick(), Buffer.from("PK\u0003\u0004junk").toString("base64")][rand(5)] };
+    if (rand(2)) req.links = rand(2) ? { ...LETTER, [`b${rand(9)}`]: pick() } : pick();
+    if (rand(2)) req.record = rand(2) ? { ...RECORD, [["full_name", "plan", "x"][rand(3)]!]: pick() } : pick();
+    if (rand(2)) req.records = rand(2) ? [RECORD, pick()] : pick();
+    if (rand(3) === 0) req.today = pick();
+    const answer = await answerJson(req);
+    assert.equal(typeof answer.ok, "boolean", JSON.stringify(req).slice(0, 200));
+    if (answer.ok !== true) assert.ok(codes.has(String(answer.code)), `${String(answer.code)}: ${String(answer.error)}`);
+    assert.doesNotThrow(() => JSON.stringify(answer));
+  }
+});

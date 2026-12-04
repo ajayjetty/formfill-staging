@@ -142,11 +142,11 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Branch `quote` (2026-12-03): roadmap build 16
 
-Built off `main-fixes`, not merged. `formfill quote` and `priceQuote` price a job from the business's own rate card and fill a quote form with it; see `docs/QUOTE.md`. Laptop checks on this branch: `npm run typecheck` clean, `npm test` 268 pass and 1 skipped, `sh scripts/scan.sh` clean, `npm run break-check` 33 of 33 caught, `npm run check:unused` 0 unused.
+Built off `main-fixes`, not merged. The customer's details come from the business's own records by `customer_id` (a job that disagrees with them is refused), and a quote holds for `valid_days`. `formfill quote` and `priceQuote` price a job from the business's own rate card and fill a quote form with it; see `docs/QUOTE.md`. Laptop checks on this branch (2026-12-04): `npm run typecheck` clean, `npm test` 271 pass and 1 skipped, `sh scripts/scan.sh` clean, `npm run break-check` 33 of 33 caught, `npm run check:unused` 0 unused.
 
-## Branch `devtool` (2026-12-03): roadmap build 18
+## Branch `devtool` (2026-12-04): roadmap build 18
 
-Built on `quote`, not merged. The form filler tool for developers: `inspect` and `fillWith`, refusals with stable codes (`FormFillError`), and `formfill json` for any language, with a Python example the tests run. See `docs/DEVELOPERS.md`. Laptop checks on this branch: `npm run typecheck` clean, `npm test` 274 pass and 1 skipped, `sh scripts/scan.sh` clean, `npm run break-check` 34 of 34, `npm run check:unused` 0 unused, `npm run build` writes `dist/tool.js`. `scripts/pack-check.sh` was not run: it installs from the network.
+Built on `quote` (Quote's latest is merged in), not merged anywhere else. The form filler toolkit for developers: `inspect`, `fillWith` and `fillMany`, refusals with stable codes (`FormFillError`), and `formfill json` (actions `inspect`, `fill`, `fill_many`) for any language, with a Python example the tests run. See `docs/DEVELOPERS.md`. Laptop checks on this branch (2026-12-04): `npm run typecheck` clean, `npm test` 279 pass and 1 skipped (PDF output, needs LibreOffice), `sh scripts/scan.sh` clean, `npm run break-check` 36 of 36 caught, `npm run check:unused` 0 unused. Free tests only: no model is called. A fuzz test sends 400 malformed JSON requests; each gets a coded answer. `scripts/pack-check.sh` was not run: it installs from the network.
 
 **Proposed next items** (for the desk):
 

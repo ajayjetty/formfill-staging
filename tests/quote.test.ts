@@ -61,7 +61,7 @@ test("docs/QUOTE.md: every command runs, and the filled quote holds the rate car
   const { textOf } = await import("../src/docx.js");
   const page = readFileSync("docs/QUOTE.md", "utf8");
   const commands = Array.from(page.matchAll(/```bash\nnpm run cli -- (.+)\n```/g), (m) => m[1]!);
-  assert.equal(commands.length, 7);
+  assert.equal(commands.length, 6);
   const data = mkdtempSync(join(tmpdir(), "formfill-quote-"));
   rmSync("examples/quote/out", { recursive: true, force: true });
   let said = "";
@@ -69,6 +69,9 @@ test("docs/QUOTE.md: every command runs, and the filled quote holds the rate car
   assert.match(said, /subtotal 287\.50; 0% off 0\.00; tax 8\.25% on the taxable 257\.50 is 21\.24; total 308\.74/);
   const text = textOf(readFileSync("examples/quote/out/quote-form-Q-0042.docx"));
   assert.match(text, /QUOTE Q-0042/);
+  assert.match(text, /For: Ada Example\nSite: 17 Specimen Close, Anytown/, "the customer from the records, not the job");
+  assert.match(text, /hold until \w+ \d{1,2}, \d{4}\./);
+  assert.match(said, /Customer: Ada Example \(customers\.csv, row 2\)/);
   assert.match(text, /Kitchen tap \(chrome\)\n1\neach\n\$89\.50\n\$89\.50/);
   assert.match(text, /Isolation valve\n2\neach\n\$12\.75\n\$25\.50/);
   assert.match(text, /Tax \(8\.25%\): \$21\.24\nTotal: \$308\.74/);
@@ -76,4 +79,47 @@ test("docs/QUOTE.md: every command runs, and the filled quote holds the rate car
   const report = readFileSync("examples/quote/out/quote-form-Q-0042.report.md", "utf8");
   assert.match(report, /- TAP: 1 x 89\.50 = 89\.50 \(rates\.csv, row 4: "89\.50" per each\)/);
   rmSync("examples/quote/out", { recursive: true, force: true });
+});
+
+test("the customer comes from the business's own records by its id, and a job that disagrees with them is refused", async () => {
+  const { jobFacts } = await import("../src/quote.js");
+  const customers = fromCsvText("customer_id,customer,site_address,phone\nC-0007,Ada Example,\"17 Specimen Close, Anytown\",555-0101\nC-0008,Bo Sample,9 Demo Street,555-0102\n", "customers.csv");
+  const facts = jobFacts({ quote_number: "Q-1", customer_id: "C-0007", job: "Tap" }, customers);
+  assert.deepEqual(facts, { quote_number: "Q-1", customer_id: "C-0007", job: "Tap", customer: "Ada Example", site_address: "17 Specimen Close, Anytown", phone: "555-0101", customer_from: "customers.csv, row 2" });
+  assert.throws(() => jobFacts({ customer_id: "C-9999" }, customers), /no record with customer_id = "C-9999"/);
+  assert.throws(() => jobFacts({ customer_id: "C-0007", customer: "Somebody Else" }, customers), /The job says customer "Somebody Else" but customers\.csv, row 2 says "Ada Example"/);
+  assert.throws(() => jobFacts({ job: "Tap" }, customers), /no "customer_id"/);
+  assert.deepEqual(jobFacts({ customer: "Walk-in" }), { customer: "Walk-in" }, "with no customer records the job's own facts are used");
+});
+
+test("a quote holds for the days the job says, counted from the day it is made, and written in the quote's date style", () => {
+  const q = priceQuote({ lines: [{ code: "LAB", quantity: "1" }], rates: RATES, currency: "USD" });
+  const r = quoteRecord(q, { valid_days: "30" }, { today: new Date("2027-01-04T12:00:00Z"), locale: "en-GB" });
+  assert.deepEqual([r.quote_date, r.valid_until], ["4 January 2027", "3 February 2027"]);
+  assert.throws(() => quoteRecord(q, { valid_days: "a month" }), /"a month" is not a whole number of days/);
+  assert.equal(quoteRecord(q, {}).valid_until, undefined, "no validity given, none is made up");
+});
+
+test("property: for 300 made-up rate cards and jobs, every figure is the rate card's or worked from it exactly, and none is made up", () => {
+  let seed = 20261204;
+  const rand = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  for (let run = 0; run < 300; run++) {
+    const rows = Array.from({ length: 1 + rand(6) }, (_, i) => ({ code: `R${i}`, cents: rand(500000), taxable: rand(2) === 0 }));
+    const rates = fromCsvText(`code,description,unit,price,taxable\n${rows.map((r) => `${r.code},Item ${r.code},each,${(r.cents / 100).toFixed(2)},${r.taxable ? "yes" : "no"}`).join("\n")}\n`, "r.csv");
+    const asked = Array.from({ length: 1 + rand(5) }, () => ({ row: rows[rand(rows.length)]!, milli: 1 + rand(99999) }));
+    const tax = rand(2501), off = rand(5001);
+    const pct = (h: number) => `${Math.floor(h / 100)}.${String(h % 100).padStart(2, "0")}`;
+    const q = priceQuote({ lines: asked.map((a) => ({ code: a.row.code, quantity: (a.milli / 1000).toString() })), rates, currency: "USD", taxPercent: pct(tax), discountPercent: pct(off) });
+    assert.deepEqual(q.problems, [], `run ${run}`);
+    // Worked again here, independently, in exact integers.
+    const half = (p: bigint, d: bigint) => Number((p * 2n + d) / (2n * d));
+    const amounts = asked.map((a) => half(BigInt(a.row.cents) * BigInt(a.milli), 1000n));
+    const sub = amounts.reduce((s, x) => s + x, 0);
+    const taxable = asked.reduce((s, a, i) => s + (a.row.taxable ? amounts[i]! : 0), 0);
+    const discount = half(BigInt(sub) * BigInt(off), 10000n);
+    const taxed = half(BigInt(taxable - half(BigInt(taxable) * BigInt(off), 10000n)) * BigInt(tax), 10000n);
+    assert.deepEqual([q.lines.map((l) => l.amountCents), q.subtotalCents, q.discountCents, q.taxCents, q.totalCents], [amounts, sub, discount, taxed, sub - discount + taxed], `run ${run}`);
+    // Every unit price on the quote is a price on the rate card.
+    for (const l of q.lines) assert.ok(rows.some((r) => r.code === l.code && r.cents === l.unitCents), `run ${run}: ${l.code} ${l.unitCents}`);
+  }
 });

@@ -284,6 +284,7 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 |---|---|---|
 | `priceQuote` | function | Price the lines of a job from a rate card. |
 | `quoteRecord` | function | A priced quote as one record to fill a quote form from. |
+| `jobFacts` | function | A job's facts with its customer's own details from the business's records, found by `customer_id` (or another key). |
 | `Quote` | type | A priced quote. |
 | `QuoteLine` | type | One priced line. |
 | `QuoteLineAsked` | type | One line asked for. |
@@ -294,7 +295,9 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 |---|---|---|
 | `inspect` | function | Read a form (Word .docx or a PDF) and say what it holds. |
 | `fillWith` | function | Fill a form from one record with your map. |
+| `fillMany` | function | Fill one form for many records with the same map. |
 | `answerJson` | function | The JSON protocol behind `formfill json`. |
+| `ManyAnswer` | type | One answer per record of `fillMany`. |
 | `FormFillError` | class | A refusal with a code a program can act on, and words a person can read. |
 | `FormFillErrorCode` | type | Why a call was refused. |
 | `Inspected` | type | What a form holds, for showing to a person or for building a map in code. |

@@ -98,6 +98,28 @@ export async function fillWith(file: Buffer, request: FillRequest): Promise<{ fi
   }
 }
 
+/** One answer per record of `fillMany`: the filled file, or why that record could not be filled. */
+export type ManyAnswer = { ok: true; file: Buffer; ext: "docx" | "pdf"; report: FillReport } | { ok: false; code: FormFillErrorCode; error: string; details: string[] };
+
+/**
+ * Fill one form for many records with the same map. A record that cannot be filled is answered with
+ * its code, and the rest still go. A form that cannot be read, or a request of the wrong shape,
+ * refuses the whole call, since no record could be filled.
+ */
+export async function fillMany(file: Buffer, request: Omit<FillRequest, "record" | "recordFrom"> & { records: RecordRow[]; recordFrom?: (index: number) => string }): Promise<ManyAnswer[]> {
+  if (!request || !Array.isArray(request.records)) throw new FormFillError("bad_request", "Give records: a list of objects of field name to value.");
+  await inspect(file);
+  const out: ManyAnswer[] = [];
+  for (let i = 0; i < request.records.length; i++) {
+    try { out.push({ ok: true, ...(await fillWith(file, { ...request, record: request.records[i]!, recordFrom: request.recordFrom?.(i) ?? `record ${i + 1}` })) }); }
+    catch (e) {
+      if (!(e instanceof FormFillError) || e.code === "not_a_form" || e.code === "unreadable_form") throw e;
+      out.push({ ok: false, code: e.code, error: e.message, details: e.details });
+    }
+  }
+  return out;
+}
+
 /**
  * The JSON protocol behind `formfill json`: one request object in, one answer object out, for any
  * language. Files go both ways as base64. A refusal is an answer too: { ok: false, code, error, details }.
@@ -115,7 +137,14 @@ export async function answerJson(request: unknown): Promise<Record<string, unkno
       const out = await fillWith(file, { links: r.links as FillRequest["links"], rules: r.rules as ClauseRule[] | undefined, record: r.record as RecordRow, recordFrom: typeof r.recordFrom === "string" ? r.recordFrom : undefined, today, dateLocale: typeof r.dateLocale === "string" ? r.dateLocale : undefined, flatten: r.flatten === true });
       return { ok: true, ext: out.ext, file: out.file.toString("base64"), report: out.report };
     }
-    throw new FormFillError("bad_request", '"action" is "inspect" or "fill".');
+    if (r.action === "fill_many") {
+      if (!Array.isArray(r.records)) throw new FormFillError("bad_request", 'Give "records": a list of objects of field name to value.');
+      const today = typeof r.today === "string" ? new Date(r.today) : undefined;
+      if (today && Number.isNaN(today.getTime())) throw new FormFillError("bad_request", `"today" is not a date: ${String(r.today)}.`);
+      const many = await fillMany(file, { links: r.links as FillRequest["links"], rules: r.rules as ClauseRule[] | undefined, records: r.records as RecordRow[], today, dateLocale: typeof r.dateLocale === "string" ? r.dateLocale : undefined, flatten: r.flatten === true });
+      return { ok: true, results: many.map((m) => (m.ok ? { ok: true, ext: m.ext, file: m.file.toString("base64"), report: m.report } : m)) };
+    }
+    throw new FormFillError("bad_request", '"action" is "inspect", "fill" or "fill_many".');
   } catch (e) {
     if (e instanceof FormFillError) return { ok: false, code: e.code, error: e.message, details: e.details };
     return { ok: false, code: "not_filled", error: e instanceof Error ? e.message : String(e), details: [] };
