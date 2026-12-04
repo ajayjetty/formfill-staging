@@ -10,7 +10,8 @@ A model that proposes the map reads the form in whatever language it is in. The 
 
 - **The stand-in proposer** (no key) matches a blank's label against your field names by their words. It knows a short list of common form words in Spanish, French, German, Portuguese and Hindi (name, date of birth, address, city, phone, email, signature and a few more) and nothing else. It is for trying the tool, not for real use in those languages.
 - **The never-fill rules for web forms** (passwords, card details, identity numbers) read English names and labels, plus each field's own type and browser hint. On a page in another language they will miss fields that are named only in that language. Read the plan.
-- **The screen, the command and every report** are in English.
+- **The web screen** is in English and Spanish: pick at the top right, or it follows the browser. The words are in `web/strings.json`; to add a language, copy a block there and translate it. The Spanish has not been read by a native speaker.
+- **The command, every report and the server's own messages** are in English, on the Spanish screen too.
 - **The date of the fill** can be written in another style (`--date-locale de-DE`), and so can formatted dates and money.
 
 ## Not yet done

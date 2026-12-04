@@ -26,7 +26,12 @@ import { StaleForm, type Store } from "./store.js";
 
 const MAX_BODY = 25 * 1024 * 1024;
 const OPS: readonly string[] = ["equals", "notEquals", "greaterThan", "lessThan", "exists", "missing", "includes"];
-const PAGE = join(dirname(fileURLToPath(import.meta.url)), "..", "web", "index.html");
+const WEB = join(dirname(fileURLToPath(import.meta.url)), "..", "web");
+/** The page with its words in other languages put into it. "<" is escaped, so no wording can end the page's script. */
+async function page(): Promise<string> {
+  const words = JSON.stringify(JSON.parse(await readFile(join(WEB, "strings.json"), "utf8"))).replaceAll("<", "\\u003c");
+  return (await readFile(join(WEB, "index.html"), "utf8")).replace("const STRINGS = {};", () => `const STRINGS = ${words};`);
+}
 
 /** Values a person typed for fields a record lacks. One that is too long is refused whole: it is never cut short. */
 function typedValues(b: Record<string, unknown>): { typed?: Record<string, string>; typedBy?: string } {
@@ -111,7 +116,7 @@ export async function startServer(opts: { port: number; store: Store; host?: str
     const method = req.method ?? "GET";
 
     if (method === "GET" && url.pathname === "/") {
-      return send(200, await readFile(PAGE), "text/html; charset=utf-8", { "content-security-policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'" });
+      return send(200, await page(), "text/html; charset=utf-8", { "content-security-policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'" });
     }
     if (parts[0] !== "api") throw new HttpError(404, "Not found.");
 

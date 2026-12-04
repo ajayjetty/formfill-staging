@@ -54,7 +54,8 @@
 <body>
 <a class="skip" href="#s1">Skip to the form</a>
 <main>
-  <h1>FormFill</h1>
+  <select id="langPick" aria-label="Language" style="float:right"></select>
+  <h1 translate="no">FormFill</h1>
   <p class="lead">Fill your own Word forms from your own records. Each filled form comes with a report of what went where. <span id="state" class="small"></span></p>
 
   <section id="signIn" hidden>
@@ -103,7 +104,7 @@
     <div class="row">
       <select id="rowPick" aria-label="The record to fill the form from"></select>
       <label class="small"><input type="checkbox" id="wantPdf"> also make a PDF</label>
-      <label class="small">Dates as <select id="dateLocale" aria-label="How dates are written"><option value="en-US">November 20, 2026</option><option value="en-GB">20 November 2026</option><option value="de-DE">20. November 2026</option><option value="fr-FR">20 novembre 2026</option><option value="es-ES">20 de noviembre de 2026</option></select></label>
+      <label class="small">Dates as <select id="dateLocale" aria-label="How dates are written"><option translate="no" value="en-US">November 20, 2026</option><option translate="no" value="en-GB">20 November 2026</option><option translate="no" value="de-DE">20. November 2026</option><option translate="no" value="fr-FR">20 novembre 2026</option><option translate="no" value="es-ES">20 de noviembre de 2026</option></select></label>
       <button type="button" class="go" id="fillBtn">Fill the form</button>
       <button type="button" id="previewBtn">Preview without confirming</button>
     </div>
@@ -113,6 +114,24 @@
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
+/** The page's words in other languages, from web/strings.json. The English is written in the page, and is the key. */
+const STRINGS = {};
+let lang = "en";
+/** Some of the page's own words in the chosen language, with {names} filled in. Data is never passed through here as words. */
+const tr = (english, values) => (STRINGS[lang]?.words[english] ?? english).replace(/\{(\w+)\}/g, (all, name) => values && name in values ? String(values[name]) : all);
+/** Every piece of wording written in the page's markup: where it stands, and its English. */
+const FIXED = [];
+for (const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT); walk.nextNode();) {
+  const at = walk.currentNode, el = at.nodeType === 1 ? at : at.parentElement;
+  if (el.closest('script, style, [translate="no"]')) continue;
+  if (at.nodeType === 1) { for (const a of ["aria-label", "placeholder"]) if (at.hasAttribute(a)) { const english = at.getAttribute(a); FIXED.push(() => at.setAttribute(a, tr(english))); } }
+  else if (/[a-z]/i.test(at.data)) { const english = at.data.trim(), [before, after] = at.data.split(english); FIXED.push(() => { at.data = before + tr(english) + after; }); }
+}
+function speak(code) {
+  lang = STRINGS[code] ? code : "en";
+  document.documentElement.lang = lang;
+  for (const put of FIXED) put();
+}
 /** Build an element. Text always goes in as text, never as markup. */
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -123,7 +142,7 @@ function h(tag, props, ...kids) {
 async function api(method, path, body, raw) {
   const res = await fetch(path, { method, headers: raw ? { "content-type": "application/octet-stream" } : body ? { "content-type": "application/json" } : {}, body: raw ? body : body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `The server answered ${res.status}.`);
+  if (!res.ok) throw new Error(data.error || tr("The server answered {n}.", { n: res.status }));
   return data;
 }
 const S = { forms: [], form: null, records: null, recInfo: null, problems: [], notes: [] };
@@ -132,56 +151,56 @@ const fail = (where) => (e) => { where.replaceChildren(h("div", { class: "note" 
 function linkValue(l) { return !l ? "" : l.fill === "record" ? "field:" + l.field : l.fill === "fixed" ? "fixed" : l.fill; }
 function render() {
   const f = S.form;
-  $("formPick").replaceChildren(h("option", { value: "" }, S.forms.length ? "Choose a form on file" : "No forms on file yet"), ...S.forms.map((x) => h("option", { value: x.id, selected: f && f.id === x.id }, `${x.name} (${x.blanks.length} blanks)`)));
+  $("formPick").replaceChildren(h("option", { value: "" }, S.forms.length ? tr("Choose a form on file") : tr("No forms on file yet")), ...S.forms.map((x) => h("option", { value: x.id, selected: f && f.id === x.id }, tr("{form} ({n} blanks)", { form: x.name, n: x.blanks.length }))));
   $("removeBtn").disabled = !f;
   $("s2").classList.toggle("off", !f);
   $("s3").classList.toggle("off", !f || !S.recInfo);
   $("s4").classList.toggle("off", !f || !S.recInfo);
-  $("recSaid").textContent = S.recInfo ? `${S.recInfo.source}: ${S.recInfo.rows.length} records, ${S.recInfo.fields.length} fields.` : "No records chosen.";
+  $("recSaid").textContent = S.recInfo ? tr("{file}: {n} records, {f} fields.", { file: S.recInfo.source, n: S.recInfo.rows.length, f: S.recInfo.fields.length }) : tr("No records chosen.");
   if (!f) return;
   const st = $("mapState");
-  st.textContent = f.confirmedAt ? `Confirmed ${new Date(f.confirmedAt).toLocaleString()}` : "Not confirmed yet";
+  st.textContent = f.confirmedAt ? tr("Confirmed {when}", { when: new Date(f.confirmedAt).toLocaleString(lang) }) : tr("Not confirmed yet");
   st.className = "tag" + (f.confirmedAt ? "" : " bad");
   $("mapNotes").replaceChildren(...S.notes.map((n) => h("div", { class: "note" }, n)));
   const fields = S.recInfo ? S.recInfo.fields : [];
   $("mapTable").tBodies[0].replaceChildren(...f.blanks.map((b) => {
     const link = f.map[b.id];
-    const fixed = h("input", { type: "text", "aria-label": `The text to print in "${b.label}"`, placeholder: "the text to print", value: link && link.fill === "fixed" ? link.value : "", style: link && link.fill === "fixed" ? "" : "display:none", onchange: (e) => saveLink(b.id, { fill: "fixed", value: e.target.value }) });
-    const sel = h("select", { "aria-label": `Where "${b.label}" is filled from`, onchange: (e) => {
+    const fixed = h("input", { type: "text", "aria-label": tr('The text to print in "{blank}"', { blank: b.label }), placeholder: tr("the text to print"), value: link && link.fill === "fixed" ? link.value : "", style: link && link.fill === "fixed" ? "" : "display:none", onchange: (e) => saveLink(b.id, { fill: "fixed", value: e.target.value }) });
+    const sel = h("select", { "aria-label": tr('Where "{blank}" is filled from', { blank: b.label }), onchange: (e) => {
       const v = e.target.value;
       if (v === "fixed") { fixed.style.display = ""; fixed.focus(); return; }
       saveLink(b.id, v === "" ? null : v.startsWith("field:") ? { fill: "record", field: v.slice(6), ...(link && link.fill === "record" && link.format ? { format: link.format } : {}) } : { fill: v });
     } },
-      h("option", { value: "" }, "Not linked"),
-      h("optgroup", { label: "A field of the record" }, ...fields.map((x) => h("option", { value: "field:" + x }, x)),
-        link && link.fill === "record" && !fields.includes(link.field) ? h("option", { value: "field:" + link.field }, link.field + " (not in these records)") : null),
-      h("optgroup", { label: "Something else" }, h("option", { value: "today" }, "The date of the fill"), h("option", { value: "fixed" }, "The same text every time"), h("option", { value: "by_hand" }, "Leave it, written in by hand"), h("option", { value: "signing" }, "Leave it, for signing"), h("option", { value: "ignore" }, "Not a blank, leave as it is")));
+      h("option", { value: "" }, tr("Not linked")),
+      h("optgroup", { label: tr("A field of the record") }, ...fields.map((x) => h("option", { value: "field:" + x }, x)),
+        link && link.fill === "record" && !fields.includes(link.field) ? h("option", { value: "field:" + link.field }, tr("{field} (not in these records)", { field: link.field })) : null),
+      h("optgroup", { label: tr("Something else") }, h("option", { value: "today" }, tr("The date of the fill")), h("option", { value: "fixed" }, tr("The same text every time")), h("option", { value: "by_hand" }, tr("Leave it, written in by hand")), h("option", { value: "signing" }, tr("Leave it, for signing")), h("option", { value: "ignore" }, tr("Not a blank, leave as it is"))));
     sel.value = linkValue(link);
     const FORMATS = [["", "as the record has it"], ["date:long", "as a long date"], ["date:short", "as a short date"], ["date:iso", "as a date, 2026-11-20"], ["money:USD", "as money (USD)"], ["money:EUR", "as money (EUR)"], ["money:GBP", "as money (GBP)"], ["number:0", "as a whole number"], ["number:2", "as a number, 2 decimals"], ["upper", "IN CAPITALS"], ["lower", "in lower case"]];
     const fmtKey = (f) => !f ? "" : f.kind === "date" ? "date:" + f.style : f.kind === "money" ? "money:" + f.currency : f.kind === "number" ? "number:" + f.decimals : f.kind;
     const fmtOf = (k) => { const [kind, arg] = k.split(":"); return !k ? null : kind === "date" ? { kind, style: arg } : kind === "money" ? { kind, currency: arg } : kind === "number" ? { kind, decimals: Number(arg) } : { kind }; };
-    const fmt = link && link.fill === "record" ? h("select", { "aria-label": `How "${b.label}" is written`, title: "How the value is written", onchange: (e) => { const f = fmtOf(e.target.value); saveLink(b.id, { fill: "record", field: link.field, ...(f ? { format: f } : {}) }); } }, ...FORMATS.map(([v, t]) => h("option", { value: v }, t))) : null;
+    const fmt = link && link.fill === "record" ? h("select", { "aria-label": tr('How "{blank}" is written', { blank: b.label }), title: tr("How the value is written"), onchange: (e) => { const f = fmtOf(e.target.value); saveLink(b.id, { fill: "record", field: link.field, ...(f ? { format: f } : {}) }); } }, ...FORMATS.map(([v, t]) => h("option", { value: v }, tr(t)))) : null;
     if (fmt) fmt.value = fmtKey(link.format);
-    const worked = link && link.fill === "join" ? `Fields ${link.fields.join(" + ")}, joined.` : link && link.fill === "sum" ? `The sum of ${link.fields.join(" + ")}.` : link && link.fill === "dateplus" ? `${link.field} plus ${link.days} days.` : link && link.fill === "part" ? `The ${link.take} ${link.count === 1 ? link.of.slice(0, -1) : link.count + " " + link.of} of ${link.field}.` : "";
-    if (worked) return h("tr", {}, h("td", {}, b.label), h("td", { class: "line", "data-h": "On the form" }, b.line), h("td", { "data-h": "Filled from" }, h("div", { class: "small" }, worked + " ", h("button", { type: "button", onclick: () => saveLink(b.id, null) }, "Change"))));
-    const tickSaid = link && link.fill === "image" ? h("div", { class: "small" }, `A picture named in ${link.field}. Pictures are supplied through the command or the library for now. `, h("button", { type: "button", onclick: () => saveLink(b.id, null) }, "Change")) : link && link.fill === "tick" ? h("div", { class: "small" }, `Ticked when ${link.field} ${link.equals ? "is " + link.equals : "says yes"}. `, h("button", { type: "button", onclick: () => saveLink(b.id, null) }, "Change")) : null;
-    if (tickSaid) return h("tr", {}, h("td", {}, b.label), h("td", { class: "line", "data-h": "On the form" }, b.line), h("td", { "data-h": "Filled from" }, tickSaid));
-    return h("tr", {}, h("td", {}, b.label, b.clause ? h("div", {}, h("span", { class: "tag" }, "in clause " + b.clause)) : null, b.where ? h("div", {}, h("span", { class: "tag" }, b.where.some((w) => w.includes("header")) ? "in the header" : b.where.some((w) => w.includes("footer")) ? "in the footer" : "in a note")) : null), h("td", { class: "line", "data-h": "On the form" }, b.line), h("td", { "data-h": "Filled from" }, sel, " ", fmt, " ", fixed));
+    const worked = link && link.fill === "join" ? tr("Fields {fields}, joined.", { fields: link.fields.join(" + ") }) : link && link.fill === "sum" ? tr("The sum of {fields}.", { fields: link.fields.join(" + ") }) : link && link.fill === "dateplus" ? tr("{field} plus {n} days.", { field: link.field, n: link.days }) : link && link.fill === "part" ? tr({ "first words": "The first words of {field}: {n}.", "last words": "The last words of {field}: {n}.", "first letters": "The first letters of {field}: {n}.", "last letters": "The last letters of {field}: {n}." }[link.take + " " + link.of], { field: link.field, n: link.count }) : "";
+    if (worked) return h("tr", {}, h("td", {}, b.label), h("td", { class: "line", "data-h": tr("On the form") }, b.line), h("td", { "data-h": tr("Filled from") }, h("div", { class: "small" }, worked + " ", h("button", { type: "button", onclick: () => saveLink(b.id, null) }, tr("Change")))));
+    const tickSaid = link && link.fill === "image" ? h("div", { class: "small" }, tr("A picture named in {field}. Pictures are supplied through the command or the library for now.", { field: link.field }) + " ", h("button", { type: "button", onclick: () => saveLink(b.id, null) }, tr("Change"))) : link && link.fill === "tick" ? h("div", { class: "small" }, (link.equals ? tr("Ticked when {field} is {value}.", { field: link.field, value: link.equals }) : tr("Ticked when {field} says yes.", { field: link.field })) + " ", h("button", { type: "button", onclick: () => saveLink(b.id, null) }, tr("Change"))) : null;
+    if (tickSaid) return h("tr", {}, h("td", {}, b.label), h("td", { class: "line", "data-h": tr("On the form") }, b.line), h("td", { "data-h": tr("Filled from") }, tickSaid));
+    return h("tr", {}, h("td", {}, b.label, b.clause ? h("div", {}, h("span", { class: "tag" }, tr("in clause {clause}", { clause: b.clause }))) : null, b.where ? h("div", {}, h("span", { class: "tag" }, b.where.some((w) => w.includes("header")) ? tr("in the header") : b.where.some((w) => w.includes("footer")) ? tr("in the footer") : tr("in a note"))) : null), h("td", { class: "line", "data-h": tr("On the form") }, b.line), h("td", { "data-h": tr("Filled from") }, sel, " ", fmt, " ", fixed));
   }));
   renderPages();
   const box = $("clauseBox");
   box.replaceChildren();
-  for (const r of f.repeats || []) box.append(h("div", { class: "ok" }, `This form repeats a ${r.kind} for each item of the list "${r.list}", taking ${r.fields.join(", ") || "nothing"} from each item. That part is filled from the list, not from the map above.`));
+  for (const r of f.repeats || []) box.append(h("div", { class: "ok" }, tr(r.kind === "row" ? 'This form repeats a table row for each item of the list "{list}". It takes: {fields}. That part is filled from the list, not from the map above.' : 'This form repeats a part for each item of the list "{list}". It takes: {fields}. That part is filled from the list, not from the map above.', { list: r.list, fields: r.fields.join(", ") || "-" })));
   if (f.clauses.length) {
-    box.append(h("h2", { style: "margin-top:18px" }, "Optional clauses"), h("p", { class: "small" }, "A clause is marked in the Word file with [[clause:name]] and [[/clause]]. Set a plain rule for when it goes in. With no rule it is always in."));
+    box.append(h("h2", { style: "margin-top:18px" }, tr("Optional clauses")), h("p", { class: "small" }, tr("A clause is marked in the Word file with [[clause:name]] and [[/clause]]. Set a plain rule for when it goes in. With no rule it is always in.")));
     for (const c of f.clauses) {
       const rule = f.rules.find((r) => r.clauseId === c);
       const cond = rule && rule.when && rule.when[0];
-      const fieldSel = h("select", { "aria-label": `When the clause ${c} goes in` }, h("option", { value: "" }, "Always in"), ...fields.map((x) => h("option", { value: x }, "In when " + x)));
+      const fieldSel = h("select", { "aria-label": tr("When the clause {clause} goes in", { clause: c }) }, h("option", { value: "" }, tr("Always in")), ...fields.map((x) => h("option", { value: x }, tr("In when {field}:", { field: x }))));
       fieldSel.value = cond ? cond.field : "";
-      const opSel = h("select", { "aria-label": `The test for the clause ${c}` }, ...[["exists", "has a value"], ["missing", "is empty"], ["equals", "equals"], ["notEquals", "does not equal"], ["greaterThan", "is more than"], ["lessThan", "is less than"], ["includes", "is a list that includes"]].map(([v, t]) => h("option", { value: v }, t)));
+      const opSel = h("select", { "aria-label": tr("The test for the clause {clause}", { clause: c }) }, ...[["exists", tr("has a value")], ["missing", tr("is empty")], ["equals", tr("equals")], ["notEquals", tr("does not equal")], ["greaterThan", tr("is more than")], ["lessThan", tr("is less than")], ["includes", tr("is a list that includes")]].map(([v, t]) => h("option", { value: v }, t)));
       opSel.value = cond ? cond.op : "exists";
-      const val = h("input", { type: "text", "aria-label": `The value the clause ${c} is tested against`, placeholder: "value", value: cond && cond.value != null ? cond.value : "" });
+      const val = h("input", { type: "text", "aria-label": tr("The value the clause {clause} is tested against", { clause: c }), placeholder: tr("value"), value: cond && cond.value != null ? cond.value : "" });
       const save = () => {
         const others = f.rules.filter((r) => r.clauseId !== c);
         const needsValue = !["exists", "missing"].includes(opSel.value);
@@ -191,7 +210,7 @@ function render() {
       for (const el of [fieldSel, opSel, val]) el.addEventListener("change", save);
       box.append(h("div", { class: "row", style: "margin:6px 0" }, h("strong", {}, c), fieldSel, opSel, val));
       const covers = (S.clauseTexts || {})[c];
-      if (covers) box.append(h("details", { style: "margin:0 0 10px" }, h("summary", { class: "small" }, "What this clause covers"), h("div", { class: "line", style: "white-space:pre-wrap; padding:6px 0 0 14px; font-family: ui-monospace, Menlo, monospace; font-size:12px; color: var(--soft)" }, covers)));
+      if (covers) box.append(h("details", { style: "margin:0 0 10px" }, h("summary", { class: "small" }, tr("What this clause covers")), h("div", { class: "line", style: "white-space:pre-wrap; padding:6px 0 0 14px; font-family: ui-monospace, Menlo, monospace; font-size:12px; color: var(--soft)" }, covers)));
     }
   }
   $("mapProblems").replaceChildren(...S.problems.map((p) => h("div", { class: "note" }, p)));
@@ -211,22 +230,22 @@ function renderPages() {
   box.replaceChildren();
   const f = S.form;
   if (!f || f.kind !== "pdf" || !S.pages || !S.pages.length) return;
-  box.append(h("h2", { style: "margin-top:18px" }, "The page, with each blank outlined"),
-    h("p", { class: "small" }, S.canEdit ? "This PDF has no fields, so blanks were found from its printed lines. Tap a blank to move or remove it. Tap an empty place to add one the reader missed." : "Each outlined box is a field of this PDF."));
+  box.append(h("h2", { style: "margin-top:18px" }, tr("The page, with each blank outlined")),
+    h("p", { class: "small" }, S.canEdit ? tr("This PDF has no fields, so blanks were found from its printed lines. Tap a blank to move or remove it. Tap an empty place to add one the reader missed.") : tr("Each outlined box is a field of this PDF.")));
   const sel = f.blanks.find((b) => b.id === S.selBlank);
   if (S.canEdit && sel && sel.pos) {
     const step = (dx, dy, dw) => blankCall("PUT", "/" + sel.id, { x: sel.pos.x + dx, y: sel.pos.y + dy, width: Math.max(10, sel.pos.width + dw) });
     box.append(h("div", { class: "row", style: "margin:6px 0" }, h("strong", {}, sel.label),
-      h("button", { type: "button", onclick: () => step(-3, 0, 0) }, "Left"), h("button", { type: "button", onclick: () => step(3, 0, 0) }, "Right"),
-      h("button", { type: "button", onclick: () => step(0, 3, 0) }, "Up"), h("button", { type: "button", onclick: () => step(0, -3, 0) }, "Down"),
-      h("button", { type: "button", onclick: () => step(0, 0, 10) }, "Wider"), h("button", { type: "button", onclick: () => step(0, 0, -10) }, "Narrower"),
-      h("button", { type: "button", onclick: () => { if (confirm(`Take "${sel.label}" off this form?`)) { S.selBlank = null; blankCall("DELETE", "/" + sel.id); } } }, "Remove")));
+      h("button", { type: "button", onclick: () => step(-3, 0, 0) }, tr("Left")), h("button", { type: "button", onclick: () => step(3, 0, 0) }, tr("Right")),
+      h("button", { type: "button", onclick: () => step(0, 3, 0) }, tr("Up")), h("button", { type: "button", onclick: () => step(0, -3, 0) }, tr("Down")),
+      h("button", { type: "button", onclick: () => step(0, 0, 10) }, tr("Wider")), h("button", { type: "button", onclick: () => step(0, 0, -10) }, tr("Narrower")),
+      h("button", { type: "button", onclick: () => { if (confirm(tr('Take "{blank}" off this form?', { blank: sel.label }))) { S.selBlank = null; blankCall("DELETE", "/" + sel.id); } } }, tr("Remove"))));
   }
   for (const pg of S.pages) {
-    const el = svg("svg", { class: "pageSvg", viewBox: `0 0 ${pg.width} ${pg.height}`, role: "img", "aria-label": `Page ${pg.page} with ${pg.blanks.length} blanks outlined` });
+    const el = svg("svg", { class: "pageSvg", viewBox: `0 0 ${pg.width} ${pg.height}`, role: "img", "aria-label": tr("Page {page} with {n} blanks outlined", { page: pg.page, n: pg.blanks.length }) });
     for (const w of pg.words) { const t = svg("text", { x: w.x, y: pg.height - w.y, "font-size": w.size }); t.textContent = w.str; el.append(t); }
     for (const b of pg.blanks) {
-      const r = svg("rect", { tabindex: "0", role: "button", "aria-label": `Blank: ${b.label}`, class: "blank" + (b.byHand ? " hand" : "") + (b.id === S.selBlank ? " sel" : ""), x: b.x, y: pg.height - b.y - b.height, width: b.width, height: b.height, rx: 2 });
+      const r = svg("rect", { tabindex: "0", role: "button", "aria-label": tr("Blank: {blank}", { blank: b.label }), class: "blank" + (b.byHand ? " hand" : "") + (b.id === S.selBlank ? " sel" : ""), x: b.x, y: pg.height - b.y - b.height, width: b.width, height: b.height, rx: 2 });
       const title = svg("title"); title.textContent = b.label; r.append(title);
       r.addEventListener("click", (e) => { e.stopPropagation(); S.selBlank = b.id; renderPages(); });
       r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); S.selBlank = b.id; renderPages(); } });
@@ -235,10 +254,10 @@ function renderPages() {
     if (S.canEdit) el.addEventListener("click", (e) => {
       const pt = el.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
       const at = pt.matrixTransform(el.getScreenCTM().inverse());
-      const label = prompt("Name this blank (for example: Witness name)");
+      const label = prompt(tr("Name this blank (for example: Witness name)"));
       if (label && label.trim()) blankCall("POST", "", { page: pg.page, x: Math.round(at.x), y: Math.round(pg.height - at.y - 3), width: 150, label });
     });
-    box.append(h("div", { class: "small" }, `Page ${pg.page}`), el);
+    box.append(h("div", { class: "small" }, tr("Page {page}", { page: pg.page })), el);
   }
 }
 async function loadForms(pick) {
@@ -268,7 +287,7 @@ $("formFile").addEventListener("change", async (e) => {
   e.target.value = "";
 });
 $("removeBtn").addEventListener("click", async () => {
-  if (!S.form || !confirm(`Remove "${S.form.name}" and its filled files from this machine?`)) return;
+  if (!S.form || !confirm(tr('Take "{form}" and its filled files off the list?', { form: S.form.name }))) return;
   await api("DELETE", "/api/forms/" + encodeURIComponent(S.form.id)); S.form = null; await loadForms();
 });
 $("recBtn").addEventListener("click", () => $("recFile").click());
@@ -293,29 +312,29 @@ $("confirmBtn").addEventListener("click", async () => {
 const WORDS = { filled: "Filled", missing: "Still blank", not_linked: "Not linked", not_placed: "Not written", left: "Left on purpose", left_out: "Clause left out" };
 async function fill(preview, typed) {
   const out = $("result");
-  out.replaceChildren(h("p", { class: "small" }, "Filling…"));
+  out.replaceChildren(h("p", { class: "small" }, tr("Filling…")));
   try {
     const d = await api("POST", `/api/forms/${encodeURIComponent(S.form.id)}/fill`, { records: S.records, index: Number($("rowPick").value), preview, pdf: $("wantPdf").checked, dateLocale: $("dateLocale").value, ...(typed && Object.keys(typed).length ? { typed, typedBy: S.typedBy || "" } : {}) });
     const r = d.report, base = `/api/forms/${encodeURIComponent(S.form.id)}/out/`;
     out.replaceChildren(
       h("div", { class: r.problems ? "note" : "ok" }, r.headline),
-      h("div", { class: "row" }, h("a", { href: base + d.files.docx }, d.files.kind === "pdf" ? "Download the filled PDF" : "Download the Word file"), d.files.pdf ? h("a", { href: base + d.files.pdf }, "Download the PDF") : null, h("a", { href: base + d.files.report }, "Download the report"),
-        $("wantPdf").checked && !d.files.pdf ? h("span", { class: "small" }, d.pdfProblem ? d.pdfProblem : "No PDF: no converter is set up on this machine (see the README).") : null),
-      h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, "Blank"), h("th", {}, "Status"), h("th", {}, "What went in"), h("th", {}, "Where it came from"))),
-        h("tbody", {}, ...r.rows.map((x) => h("tr", {}, h("td", {}, x.label), h("td", {}, h("span", { class: "tag" + (x.problem ? " bad" : "") }, WORDS[x.state])), h("td", { "data-h": "Went in" }, x.value || ""), h("td", { "data-h": "From" }, x.source, x.note ? h("div", { class: "small" }, x.note) : null)))))),
-      r.clauses.length ? h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, "Optional clause"), h("th", {}, "In the form?"), h("th", {}, "Why"))),
-        h("tbody", {}, ...r.clauses.map((c) => h("tr", {}, h("td", {}, c.clause), h("td", {}, h("span", { class: "tag" + (c.problem ? " bad" : "") }, c.included ? "In" : "Out")), h("td", {}, c.why)))))) : null,
-      ...(r.repeats || []).map((x) => h("div", { class: x.problem ? "note" : "ok" }, `List "${x.list}": ${x.said}`)),
+      h("div", { class: "row" }, h("a", { href: base + d.files.docx }, d.files.kind === "pdf" ? tr("Download the filled PDF") : tr("Download the Word file")), d.files.pdf ? h("a", { href: base + d.files.pdf }, tr("Download the PDF")) : null, h("a", { href: base + d.files.report }, tr("Download the report")),
+        $("wantPdf").checked && !d.files.pdf ? h("span", { class: "small" }, d.pdfProblem ? d.pdfProblem : tr("No PDF: no converter is set up on this machine (see the README).")) : null),
+      h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, tr("Blank")), h("th", {}, tr("Status")), h("th", {}, tr("What went in")), h("th", {}, tr("Where it came from")))),
+        h("tbody", {}, ...r.rows.map((x) => h("tr", {}, h("td", {}, x.label), h("td", {}, h("span", { class: "tag" + (x.problem ? " bad" : "") }, tr(WORDS[x.state]))), h("td", { "data-h": tr("Went in") }, x.value || ""), h("td", { "data-h": tr("From") }, x.source, x.note ? h("div", { class: "small" }, x.note) : null)))))),
+      r.clauses.length ? h("div", { class: "wrap" }, h("table", { class: "stack" }, h("thead", {}, h("tr", {}, h("th", {}, tr("Optional clause")), h("th", {}, tr("In the form?")), h("th", {}, tr("Why")))),
+        h("tbody", {}, ...r.clauses.map((c) => h("tr", {}, h("td", {}, c.clause), h("td", {}, h("span", { class: "tag" + (c.problem ? " bad" : "") }, c.included ? tr("In") : tr("Out"))), h("td", {}, c.why)))))) : null,
+      ...(r.repeats || []).map((x) => h("div", { class: x.problem ? "note" : "ok" }, tr('List "{list}": {said}', { list: x.list, said: x.said }))),
       ...(r.reminders || []).map((n) => h("div", { class: "ok" }, n)),
       ...r.notes.map((n) => h("div", { class: "note" }, n)),
-      h("p", { class: "small" }, `Blanks still printed on the filled page: ${r.stillBlankOnPage}.`));
+      h("p", { class: "small" }, tr("Blanks still printed on the filled page: {n}.", { n: r.stillBlankOnPage })));
     // What the record lacks, asked for in the form's own order. A typed value is marked as typed in the report.
     if (d.missing && d.missing.length) {
       const inputs = d.missing.map((m) => ({ m, el: h("input", { type: "text", "aria-label": m.label, placeholder: m.label }) }));
-      const who = h("input", { type: "text", placeholder: "Your name (goes in the report)", value: S.typedBy || "" });
-      out.append(h("div", { class: "note" }, h("strong", {}, "This record has nothing for: "), d.missing.map((m) => m.label).join(", "), ". Type what you know and fill again. Each typed value is marked in the report as typed by you."),
+      const who = h("input", { type: "text", placeholder: tr("Your name (goes in the report)"), value: S.typedBy || "" });
+      out.append(h("div", { class: "note" }, h("strong", {}, tr("This record has nothing for: {fields}", { fields: d.missing.map((m) => m.label).join(", ") })), " ", tr("Type what you know and fill again. Each typed value is marked in the report as typed by you.")),
         ...inputs.map((x) => h("div", { class: "row", style: "margin:6px 0" }, h("label", { class: "small", style: "min-width:160px" }, x.m.label), x.el)),
-        h("div", { class: "row", style: "margin:6px 0" }, who, h("button", { type: "button", class: "go", onclick: () => { S.typedBy = who.value; fill(preview, Object.fromEntries(inputs.filter((x) => x.el.value.trim()).map((x) => [x.m.field, x.el.value.trim()]))); } }, "Fill again with these")));
+        h("div", { class: "row", style: "margin:6px 0" }, who, h("button", { type: "button", class: "go", onclick: () => { S.typedBy = who.value; fill(preview, Object.fromEntries(inputs.filter((x) => x.el.value.trim()).map((x) => [x.m.field, x.el.value.trim()]))); } }, tr("Fill again with these"))));
     }
   } catch (e) { fail(out)(e); }
 }
@@ -323,19 +342,25 @@ $("fillBtn").addEventListener("click", () => fill(false));
 $("previewBtn").addEventListener("click", () => fill(true));
 async function start() {
   const s = await api("GET", "/api/state");
-  $("state").textContent = `Map proposals: ${s.proposer}. PDF: ${s.pdf || "no converter set up"}.`;
+  $("state").textContent = s.pdf ? tr("Map proposals: {who}. PDF: {engine}.", { who: s.proposer, engine: s.pdf }) : tr("Map proposals: {who}. PDF: no converter set up.", { who: s.proposer });
   const out = s.auth && !s.user;
   $("signIn").hidden = !out;
   for (const id of ["s1", "s2", "s3", "s4"]) $(id).hidden = out;
   $("whoBar").hidden = !s.user;
-  if (s.user) $("whoBar").replaceChildren(`Signed in as ${s.user} (${s.roles.join(", ")})${s.twoPerson ? ". The two-person rule is on: whoever changes a map cannot confirm it" : ""}. `, h("button", { type: "button", onclick: async () => { await api("POST", "/api/logout", {}); S.form = null; start(); } }, "Sign out"));
-  if (!out) await loadForms();
+  if (s.user) $("whoBar").replaceChildren(tr("Signed in as {who} ({roles}).", { who: s.user, roles: s.roles.join(", ") }) + " " + (s.twoPerson ? tr("The two-person rule is on: whoever changes a map cannot confirm it.") + " " : ""), h("button", { type: "button", onclick: async () => { await api("POST", "/api/logout", {}); S.form = null; start(); } }, tr("Sign out")));
+  if (!out) await loadForms(S.form && S.form.id);
 }
 $("signInForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   try { await api("POST", "/api/login", { name: $("siName").value, password: $("siPass").value }); $("siPass").value = ""; $("siSaid").replaceChildren(); await start(); }
   catch (err) { $("siSaid").replaceChildren(h("div", { class: "note" }, err.message)); }
 });
+// The language a person chose here before, else their browser's. Remembered on this browser only, where it lets a page remember.
+const chosen = () => { try { return localStorage.getItem("formfill-language"); } catch { return null; } };
+$("langPick").replaceChildren(h("option", { value: "en", translate: "no" }, "English"), ...Object.entries(STRINGS).map(([code, l]) => h("option", { value: code, translate: "no" }, l.name)));
+speak(chosen() ?? navigator.language.split("-")[0]);
+$("langPick").value = lang;
+$("langPick").addEventListener("change", (e) => { try { localStorage.setItem("formfill-language", e.target.value); } catch { /* not remembered; the choice still holds until the page closes */ } speak(e.target.value); $("result").replaceChildren(); start().catch((err) => alert(err.message)); });
 start().catch((e) => alert(e.message));
 </script>
 </body>

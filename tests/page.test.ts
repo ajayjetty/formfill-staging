@@ -17,14 +17,14 @@ import { membershipApplication } from "../examples/make-forms.js";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function openPage(port: number) {
+async function openPage(port: number, change = (html: string) => html) {
   const base = `http://127.0.0.1:${port}`;
   const jar = { cookie: "" };
-  const said: string[] = [];
+  const said: string[] = [], answers: string[] = [];
   // Done when the page has had no request under way for a while: never a fixed time, which a busy machine outlasts.
   let busy = 0, last = Date.now();
   const settle = async () => { const until = Date.now() + 20_000; last = Date.now(); while (Date.now() < until && (busy > 0 || Date.now() - last < 250)) await wait(25); };
-  const dom = new JSDOM(await (await fetch(`${base}/`)).text(), {
+  const dom = new JSDOM(change(await (await fetch(`${base}/`)).text()), {
     url: `${base}/`, runScripts: "dangerously", pretendToBeVisual: true,
     beforeParse(window) {
       // The page's requests go to the real server, with the session cookie a browser would keep.
@@ -34,7 +34,7 @@ async function openPage(port: number) {
           const res = await fetch(new URL(path, base), { ...init, headers: { ...(init.headers as Record<string, string>), ...(jar.cookie ? { cookie: jar.cookie } : {}) } });
         const set = res.headers.get("set-cookie");
         if (set) jar.cookie = set.split(";")[0];
-        const text = await res.clone().arrayBuffer(); void text;
+        answers.push(await res.clone().text());
         return res;
         } finally { busy--; last = Date.now(); }
       }) as typeof window.fetch;
@@ -57,7 +57,7 @@ async function openPage(port: number) {
   const controls = () => Array.from(doc.querySelectorAll("select, input")).filter((el) => visible(el) && !["file", "checkbox", "hidden"].includes((el as HTMLInputElement).type))
     .map((el) => ({ el, name: el.getAttribute("aria-label") || el.getAttribute("placeholder") || (el as HTMLInputElement).labels?.[0]?.textContent?.trim() || "" }));
   await settle();
-  return { dom, doc, $, choose, press, controls, visible, said, settle };
+  return { answers, dom, doc, $, choose, press, controls, visible, said, settle };
 }
 
 test("the page, used as a person uses it: upload, records, propose, confirm, fill, type in what is missing, fill again", { timeout: 90_000 }, async () => {
@@ -167,5 +167,69 @@ test("the page view of a PDF: each blank is outlined, can be reached and chosen 
     await page.press(Array.from(page.$("pageView").querySelectorAll("button")).find((b) => b.textContent === "Right"));
     assert.equal(Number(rects()[0].getAttribute("x")), before + 3);
     assert.equal((await store.get("certificate")).blanks[0].pos!.x, Math.round((before + 3) * 100) / 100, "the move reached the store");
+  } finally { server.close(); }
+});
+
+test("no wording on the page is hard-coded: in a made-up language every word shown is either translated or came from the form, the records or the server", { timeout: 90_000 }, async () => {
+  const store = new Store(mkdtempSync(join(tmpdir(), "formfill-page-")));
+  const port = 41897;
+  const server = await startServer({ port, store });
+  const spanish = (JSON.parse(readFileSync("web/strings.json", "utf8")) as { es: { words: Record<string, string> } }).es.words;
+  const missing = new Set<string>();
+  try {
+    // A language whose every word is the English inside marks, so anything without marks was never put through the translation.
+    const page = await openPage(port, (html) => html.replace(/const STRINGS = \{.*\};/, 'const STRINGS = { xx: { name: "Marked", words: new Proxy({}, { get: (_, k) => { (window.asked ??= new Set()).add(k); return "⟦" + k + "⟧"; } }) } };').replace("navigator.language", '"xx"'));
+    const shown = () => {
+      const data = page.answers.join("\n").replace(/\\"/g, '"');
+      const texts: string[] = [];
+      const walk = page.doc.createTreeWalker(page.doc.body, 5);
+      while (walk.nextNode()) {
+        const at = walk.currentNode, el = (at.nodeType === 1 ? at : at.parentElement) as Element;
+        if (el.closest('script, style, [translate="no"]')) continue;
+        if (at.nodeType === 1) { for (const a of ["aria-label", "placeholder", "title"]) if (el.getAttribute(a)) texts.push(el.getAttribute(a)!); } else texts.push(at.textContent!.trim());
+      }
+      // What is left once the marked wording is taken out must be data: something the server answered.
+      return texts.filter((t) => /[a-z]/i.test(t) && !/⟦[\s\S]*⟧/.test(t) && !data.includes(t) && !t.split(/: | \+ /).every((part) => data.includes(part)));
+    };
+    assert.deepEqual(shown(), []);
+    await page.choose("formFile", "membership-application.docx", membershipApplication());
+    await page.choose("recFile", "members.csv", readFileSync("examples/records/members.csv", "utf8"));
+    await page.press(page.$("proposeBtn"));
+    assert.deepEqual(shown(), []);
+    await page.press(page.$("previewBtn"));
+    assert.match(page.$("result").textContent!, /⟦Download the Word file⟧/);
+    assert.deepEqual(shown(), []);
+    await page.choose("formFile", "certificate.pdf", await flatCertificate());
+    page.doc.querySelector("#pageView rect.blank")!.dispatchEvent(new page.dom.window.MouseEvent("click", { bubbles: true }));
+    assert.deepEqual(shown(), []);
+    for (const k of (page.dom.window as unknown as { asked: Set<string> }).asked) if (!(k in spanish)) missing.add(k);
+    // The wording this path did not show is checked from the page itself.
+    const source = readFileSync("web/index.html", "utf8");
+    for (const m of source.matchAll(/\btr\((?:"([^"]*)"|'([^']*)')/g)) if (!((m[1] ?? m[2])! in spanish)) missing.add((m[1] ?? m[2])!);
+    assert.deepEqual([...missing], [], "each piece of wording is in web/strings.json");
+    for (const [english, words] of Object.entries(spanish)) assert.deepEqual((words.match(/\{\w+\}/g) ?? []).sort(), (english.match(/\{\w+\}/g) ?? []).sort(), `the same {names} in: ${english}`);
+  } finally { server.close(); }
+});
+
+test("a person picks Spanish: the page's own words change, the form's and the records' do not", { timeout: 60_000 }, async () => {
+  const store = new Store(mkdtempSync(join(tmpdir(), "formfill-page-")));
+  const port = 41899;
+  const server = await startServer({ port, store });
+  try {
+    const page = await openPage(port);
+    await page.choose("formFile", "membership-application.docx", membershipApplication());
+    await page.choose("recFile", "members.csv", readFileSync("examples/records/members.csv", "utf8"));
+    const pick = page.$("langPick") as HTMLSelectElement;
+    pick.value = "es"; pick.dispatchEvent(new page.dom.window.Event("change"));
+    await page.settle();
+    assert.equal(page.doc.documentElement.lang, "es");
+    assert.equal(page.$("fillBtn").textContent, "Rellenar el formulario");
+    assert.match(page.$("recSaid").textContent!, /members\.csv: 3 registros, 18 campos/);
+    assert.match(page.$("mapTable").textContent!, /Plan applied for/, "a form's own words are never translated");
+    assert.equal(page.doc.querySelectorAll("#mapTable tbody tr").length, 12, "the form stays open");
+    pick.value = "en"; pick.dispatchEvent(new page.dom.window.Event("change"));
+    await page.settle();
+    assert.equal(page.$("fillBtn").textContent, "Fill the form");
+    assert.deepEqual(page.said, []);
   } finally { server.close(); }
 });

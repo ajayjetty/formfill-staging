@@ -48,6 +48,8 @@ const BREAKS = [
   { what: "a value that makes a file Word cannot open is written", file: "src/form.ts", find: "if (UNPRINTABLE.test(shaped.value)) return", put: "if (false) return", test: "tests/v4.test.ts" },
   { what: "a one-word name is used as a first and a last name", file: "src/values.ts", find: "link.count + (link.of === \"words\" ? 1 : 0)", put: "0", test: "tests/v3.test.ts" },
   { what: "removing a form from a SQLite store takes a form with a longer name too", file: "src/storage.ts", find: "[`${folder}/`, `${folder}0`]", put: "[folder, `${folder}~`]", test: "tests/storage.test.ts" },
+  { what: "a piece of the screen's wording is not translated", file: "web/index.html", find: 'tr("Not confirmed yet")', put: '"Not confirmed yet"', test: "tests/page.test.ts" },
+  { what: "wide underscores on a Japanese form are not seen as blanks", file: "src/docx.ts", find: "|[_＿]{3,}/g", put: "|_{3,}/g", test: "tests/languages.test.ts" },
 ];
 
 let failures = 0;
