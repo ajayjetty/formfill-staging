@@ -9,13 +9,14 @@ Every command on this page is run by the test suite against the made-up files in
 ## What you need
 
 - **A rate card**, a CSV with the columns `code`, `description`, `unit`, `price` and `taxable` (yes or no). [examples/quote/rates.csv](../examples/quote/rates.csv) is a made-up plumber's.
-- **A job**, a JSON file: the facts for the quote form, the currency, the tax and discount in percent, and the lines as codes and quantities. [examples/quote/job.json](../examples/quote/job.json).
+- **Your customer records**, any record source with a `customer_id` column. [examples/quote/customers.csv](../examples/quote/customers.csv). The customer's name and address on the quote come from here, not from the job. A job that says something different from the records is refused.
+- **A job**, a JSON file: the customer's id, the currency, the tax and discount in percent, how many days the quote holds (`valid_days`), and the lines as codes and quantities. [examples/quote/job.json](../examples/quote/job.json).
 - **A quote form**, a Word file with a row that repeats for each line (`[[each:lines]]` with `{description}`, `{quantity}`, `{unit}`, `{price}`, `{amount}`), and `{subtotal}`, `{discount}`, `{tax}`, `{total}`. [examples/quote/quote-form.docx](../examples/quote/quote-form.docx).
 
 ## Price the job
 
 ```bash
-npm run cli -- quote examples/quote/job.json --rates examples/quote/rates.csv --save examples/quote/out/quote.json
+npm run cli -- quote examples/quote/job.json --rates examples/quote/rates.csv --customers examples/quote/customers.csv --save examples/quote/out/quote.json
 ```
 
 Each line is printed with its working and the row of the rate card it came from, then the sum: `subtotal 287.50; 0% off 0.00; tax 8.25% on the taxable 257.50 is 21.24; total 308.74`. Waste disposal is not taxable on this rate card, so it is left out of the taxed amount. `--save` keeps the priced quote as a record, so a quote form's map can be confirmed against it.
@@ -30,14 +31,10 @@ npm run cli -- add examples/quote/quote-form.docx --name "Quote form"
 npm run cli -- propose quote-form examples/quote/out/quote.json
 ```
 
-Every blank named like a field of the quote is linked. Two are not: the date and the acceptance line.
+Every blank named like a field of the quote is linked, the date and the day the quote holds until among them. One is not: the acceptance line.
 
 ```bash
-npm run cli -- link quote-form b2 @today
-```
-
-```bash
-npm run cli -- link quote-form b12 @sign
+npm run cli -- link quote-form b13 @sign
 ```
 
 ```bash
@@ -47,7 +44,7 @@ npm run cli -- confirm quote-form examples/quote/out/quote.json
 ## Fill it
 
 ```bash
-npm run cli -- quote examples/quote/job.json --rates examples/quote/rates.csv --form quote-form --out examples/quote/out
+npm run cli -- quote examples/quote/job.json --rates examples/quote/rates.csv --customers examples/quote/customers.csv --form quote-form --out examples/quote/out
 ```
 
 The filled quote is `examples/quote/out/quote-form-Q-0042.docx`. Its report ends with how the total was worked out, line by line, with the rate card row of each price. The acceptance line is left for the customer to sign.
@@ -67,4 +64,5 @@ const record = quoteRecord(q, { customer: "Ada Example" }); // fill any quote fo
 - One currency and one tax rate per quote. Tax is charged on the taxable lines after the discount, rounded once, to the cent, half away from zero.
 - A price may have two decimals at most, and a quantity three.
 - The rate card is read as it is: a rate that has changed since a quote was made is not tracked. Keep the filled quote and its report.
+- The quote's date is the day it is made, and `valid_until` is that day plus `valid_days`.
 - Choosing which codes a job needs is yours. A model could suggest them in a later version; it would still not set a price.

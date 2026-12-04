@@ -14,7 +14,7 @@ export function quoteForm(): Buffer {
   return docx([
     p(run("QUOTE {quote_number}", { bold: true, size: 14 })),
     p("Example Plumbing Co, 1 Demo Street, Anytown"),
-    p("Date: ____"),
+    p("Date: {quote_date}"),
     p("For: {customer}"),
     p("Site: {site_address}"),
     p("Work: {job}"),
@@ -23,7 +23,7 @@ export function quoteForm(): Buffer {
     p("Discount ({discount_percent}%): {discount}"),
     p("Tax ({tax_percent}%): {tax}"),
     p(run("Total: {total}", { bold: true })),
-    p("Prices are from our rate card and hold for 30 days."),
+    p("Prices are from our rate card and hold until {valid_until}."),
     p("Accepted by: ______________"),
   ].join(""));
 }

@@ -284,6 +284,7 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 |---|---|---|
 | `priceQuote` | function | Price the lines of a job from a rate card. |
 | `quoteRecord` | function | A priced quote as one record to fill a quote form from. |
+| `jobFacts` | function | A job's facts with its customer's own details from the business's records, found by `customer_id` (or another key). |
 | `Quote` | type | A priced quote. |
 | `QuoteLine` | type | One priced line. |
 | `QuoteLineAsked` | type | One line asked for. |
