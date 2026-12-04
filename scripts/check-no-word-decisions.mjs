@@ -16,7 +16,7 @@ const REVIEWED = {
   "textbox.ts": [FORMAT, 5, "Word's text-box markup."],
   "tracked.ts": [FORMAT, 10, "Word's tracked-change markup."],
   "repeat.ts": [FORMAT, 17, "The [[each:...]] markers and {name} placeholders a form's author typed."],
-  "form.ts": [FORMAT, 47, "Control characters Word cannot hold. Clause markers, file signatures, the shape of a blank, and the shape of a choice line (word / word). A value is compared with what the form prints beside its own blank, letter for letter."],
+  "form.ts": [FORMAT, 49, "Control characters Word cannot hold. Clause markers, file signatures, the shape of a blank, and the shape of a choice line (word / word). A value is compared with what the form prints beside its own blank, letter for letter."],
   "format.ts": [FORMAT, 10, "The shape of a date, a number, a currency code."],
   "values.ts": [FORMAT, 5, "The shape of a number."],
   "tool.ts": [FORMAT, 1, "A field name compared whole with the record's field names."],

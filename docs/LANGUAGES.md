@@ -2,7 +2,7 @@
 
 ## What works in any language
 
-Finding blanks does not read words. A line of underscores, a box, a name in braces, an empty table cell beside a label: these are found the same way whatever language the form is written in, and the value is written into the blank's own letters. A test fills forms in Spanish, French, German, Portuguese and Hindi.
+Finding blanks does not read words. A line of underscores, a box, a name in braces, an empty table cell beside a label: these are found the same way whatever language the form is written in, and the value is written into the blank's own letters. Tests fill forms in Spanish, French, German, Portuguese, Hindi, Arabic, Hebrew, Japanese, Chinese and Korean.
 
 A model that proposes the map reads the form in whatever language it is in. The person who confirms the map reads it in their own.
 
@@ -15,6 +15,8 @@ A model that proposes the map reads the form in whatever language it is in. The 
 
 ## Not yet done
 
-- Right-to-left forms (Arabic, Hebrew) and forms in Chinese, Japanese or Korean have not been tested.
+- **Right-to-left forms** are tested on made-up markup: the value goes into the blank's own run, so it keeps that run's direction. No Arabic or Hebrew form saved by Word has been tried.
+- **Chinese, Japanese and Korean:** wide underscores (＿＿＿), wide boxes (［　］) and wide brackets (（　　）) are read as blanks. No form saved by a local edition of Word has been tried. A unit the form prints after the blank (円, 元) is not taken off a value that already has it, as "months" is in English.
+- **Fonts:** FormFill names no font for a value; Word uses the blank's own, and swaps in another when that one lacks the letters. A PDF made from the file needs a font with those letters on the machine that makes it.
 - PDF forms and flat PDFs take Western European letters only, because a built-in font is used.
 - A value's own text is never translated.

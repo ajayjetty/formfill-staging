@@ -10,7 +10,7 @@ Updated: 2026-11-22. Private staging repo: `ajayjetty/formfill-staging`. Nothing
 | **V1** (December 2026) | 1 to 20 | 17 of 20 | yes | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
 | **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
 | **V3** (April to August 2027) | 72 to 153 | 74 of 82 | no: early, re-verify at this version | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V4** (September to November 2027) | 154 to 200 | 29 of 47 | no: early, re-verify at this version | 3 | 50 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V4** (September to November 2027) | 154 to 200 | 31 of 47 | no: early, re-verify at this version | 3 | 50 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
 
 Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19, 20; all need the owner or a key) and 12 quality checks are not yet a pass (0 the build session can move, 12 wait for the owner, 0 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
 <!-- versions:end -->

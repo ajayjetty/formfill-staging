@@ -205,17 +205,18 @@ type Placeholder = {
   rowLabel: string;
 };
 
-const NOT_A_SIGN = new RegExp("[\\p{L}\\p{N}(\\[{\"'“‘:]", "u");
+const NOT_A_SIGN = new RegExp("[\\p{L}\\p{N}(\\[{\"'“‘:（［「：、。]", "u");
 
 /** The sign straight against a blank on its left ("$") and the words after it to the end of their phrase. */
 function aroundBlank(before: string, after: string): { leadingMark?: string; trailingWords?: string } {
   const run = before.match(/(\S+)$/)?.[1] ?? "";
   const mark = run && !NOT_A_SIGN.test(run) ? run : "";
-  const phrase = after.split(/[.;:()\[\]]/)[0].trim().split(/\s+/).filter(Boolean).slice(0, 8).join(" ");
+  const phrase = after.split(/[.;:()\[\]。；：（）［］]/)[0].trim().split(/\s+/).filter(Boolean).slice(0, 8).join(" ");
   return { ...(mark ? { leadingMark: mark } : {}), ...(phrase ? { trailingWords: phrase } : {}) };
 }
 
-const PRINTED_BLANK = /<<[^<>\n]{1,60}>>|<[^<>\s][^<>\n]{0,59}>|\{\{[^{}\n]{1,60}\}\}|\{[^{}\n]{1,60}\}|\[[ _\u00a0]+\]|\([ _\u00a0]{3,}\)|_{3,}/g;
+/** How a blank is printed. The wide marks (＿, ［　］, （　　）) are the same ones as Chinese, Japanese and Korean forms print them. */
+export const PRINTED_BLANK = /<<[^<>\n]{1,60}>>|<[^<>\s][^<>\n]{0,59}>|\{\{[^{}\n]{1,60}\}\}|\{[^{}\n]{1,60}\}|\[[ _\u00a0\u3000]+\]|\([ _\u00a0]{3,}\)|［[ _＿\u00a0\u3000]+］|（[ _＿\u00a0\u3000]{2,}）|[_＿]{3,}/g;
 
 /** What an empty value cell is written as before a form is read (formBytes). */
 export const EMPTY_CELL_LINE = "____________";
@@ -271,8 +272,8 @@ export function printedBlanks(text: string): Array<{ token: string; part: string
         ...(above ? [`${above}\n${line.slice(0, r.at + r.run.length)}`] : []),
       ];
       const token = candidates.find((c) => once(c) && !out.some((o) => o.token === c)) ?? candidates[0] ?? r.run;
-      const onLine = line.slice(0, r.at).trim().replace(/[:\-\u2013\u2014\s]+$/, "").trim();
-      const caption = after.trim().match(/^\(([^()]+)\)/)?.[1]?.trim() ?? "";
+      const onLine = line.slice(0, r.at).trim().replace(/[:：\-\u2013\u2014\s]+$/, "").trim();
+      const caption = after.trim().match(/^[(（]([^()（）]+)[)）]/)?.[1]?.trim() ?? "";
       out.push({ token, part: r.run, rowLabel: (hasWords(onLine) ? onLine : caption || above.trim()).slice(-80) });
     });
   });
@@ -309,7 +310,7 @@ export function blanksIn(text: string, tokens: string[], parts?: Record<string, 
     const partAt = part ? token.slice(lead.length).indexOf(part) : -1;
     const blank = part && partAt >= 0 ? part : token.slice(lead.length);
     const at = first.at + Math.max(0, partAt);
-    const before = first.line.slice(0, at).trim().replace(/[:\-\u2013\u2014\s]+$/, "").trim();
+    const before = first.line.slice(0, at).trim().replace(/[:：\-\u2013\u2014\s]+$/, "").trim();
     const after = first.line.slice(at + blank.length).trim();
     out.push({
       token, label: blank.replace(/^[(*#$]+|[)*:]+$/g, "").trim() || "blank", count,

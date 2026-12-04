@@ -9,7 +9,7 @@ import { mapHashOf } from "./audit.js";
 import { fileHashOf } from "./hash.js";
 import PizZip from "pizzip";
 import { decideClauses, type ClauseRule } from "./clauses.js";
-import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, sideParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming, UNPRINTABLE } from "./docx.js";
+import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, sideParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming, PRINTED_BLANK, UNPRINTABLE } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { asFormat, formatSaid, formatValue } from "./format.js";
 import { fieldsOfLink, valueOf, ticked } from "./values.js";
@@ -44,7 +44,7 @@ function withoutMarkers(text: string): { text: string; clausesAt: (pos: number) 
   return { text: out, clausesAt: (pos) => spans.find((s) => pos >= s.from && pos < s.to)?.clauses ?? [] };
 }
 
-const tidy = (s: string) => s.replace(/[_\s]+/g, " ").trim();
+const tidy = (s: string) => s.replace(/[_＿\s]+/g, " ").trim();
 
 const DOC = "word/document.xml";
 const bodyXml = (file: Buffer): string => new PizZip(file).file(DOC)?.asText() ?? "";
@@ -66,7 +66,6 @@ function blanksOfText(text: string, clausesAt: (pos: number) => string[]): Array
   const lines = text.split("\n");
   const lineStarts: number[] = [];
   lines.reduce((n, l) => { lineStarts.push(n); return n + l.length + 1; }, 0);
-  const BLANK_RUN = /<<[^<>\n]{1,60}>>|<[^<>\s][^<>\n]{0,59}>|\{\{[^{}\n]{1,60}\}\}|\{[^{}\n]{1,60}\}|\[[ _\u00a0]+\]|\([ _\u00a0]{3,}\)|_{3,}/g;
   const hasWords = (t: string) => /[\p{L}\p{N}]/u.test(t);
   return printedBlanks(text).map((p): Omit<Blank, "id"> => {
     const places = placesInText(text, p.token);
@@ -81,11 +80,11 @@ function blanksOfText(text: string, clausesAt: (pos: number) => string[]): Array
     const clause = enclosing[enclosing.length - 1];
     // The words that name this blank: its own name; else a caption printed straight after it ("____ (phone)"), led by the
     // words that open its line; else the words between the blank before it and itself; else the words left of or above it.
-    const earlier = Array.from(line.slice(0, at).matchAll(BLANK_RUN));
+    const earlier = Array.from(line.slice(0, at).matchAll(PRINTED_BLANK));
     const lastEarlier = earlier[earlier.length - 1];
-    const between = tidy(line.slice(lastEarlier ? lastEarlier.index! + lastEarlier[0].length : 0, at)).replace(/^\([^()]*\)\s*/, "").replace(/^[\s,;.:)]+/, "").replace(/[:\s]+$/, "");
-    const opening = tidy(line.slice(0, earlier[0]?.index ?? at)).replace(/[:\s]+$/, "");
-    const caption = /^\s*\(([^()]+)\)/.exec(line.slice(at + p.part.length))?.[1]?.trim();
+    const between = tidy(line.slice(lastEarlier ? lastEarlier.index! + lastEarlier[0].length : 0, at)).replace(/^[(（][^()（）]*[)）]\s*/, "").replace(/^[\s,;.:)、。，；：）]+/, "").replace(/[:：\s]+$/, "");
+    const opening = tidy(line.slice(0, earlier[0]?.index ?? at)).replace(/[:：\s]+$/, "");
+    const caption = /^\s*[(（]([^()（）]+)[)）]/.exec(line.slice(at + p.part.length))?.[1]?.trim();
     const label = tidy(named ?? "") || (caption ? `${hasWords(opening) ? `${opening} ` : ""}(${caption})` : hasWords(between) ? between : tidy(p.rowLabel)) || "Blank";
     const cut = (t: string, n: number, fromEnd: boolean) => { const w = t.trim().split(/\s+/).filter(Boolean); return (fromEnd ? w.slice(-n) : w.slice(0, n)).join(" "); };
     return {
@@ -440,7 +439,7 @@ export function fillForm(input: FillInput): Filled {
     if (link.fill === "tick") {
       const got = valueOf(link, record, { recordFrom: input.recordFrom, today, locale, typed: input.typed, typedBy: input.typedBy, typedAt: input.today });
       const has = got.raw.trim(), from = got.from;
-      const box = /^([\[(])[ _\u00a0]+([\])])$/.exec(b.part);
+      const box = /^([\[(［（])[ _＿\u00a0\u3000]+([\])］）])$/.exec(b.part);
       if (!box) return { ...base, state: "not_placed", value: null, source: from, note: "Not written: this blank is not a tick box.", problem: true };
       if (!has) return { ...base, state: "missing", value: null, source: `${from} is empty, so the box could not be decided.`, problem: true };
       const yes = ticked(link, has);
@@ -462,11 +461,11 @@ export function fillForm(input: FillInput): Filled {
     const source = got.from;
     if (!raw.trim()) return { ...base, state: "missing", value: null, source: `${source} is empty.`, problem: true };
     // A one-space box beside words is a tick box when the record says a plain yes or no, whichever way it was linked. A wide box, or any other value, takes the words.
-    const tickBox = link.fill === "record" && !link.format && /^\[[ \u00a0]\]$/.test(b.part);
+    const tickBox = link.fill === "record" && !link.format && /^(?:\[[ \u00a0\u3000]\]|［[ \u00a0\u3000]］)$/.test(b.part);
     const yes = tickBox ? ticked(link, raw) : null;
     if (yes === false) return { ...base, state: "left", value: null, source: `${source} is "${raw.trim()}". Left unticked.`, problem: false };
     if (tickBox && yes) {
-      const mark = "[x]";
+      const mark = b.part.startsWith("［") ? "［x］" : "[x]";
       const row: ReportRow = { ...base, state: "filled", value: mark, source: `${source} is "${raw.trim()}"`, problem: false };
       if (b.where) for (const part of b.where) ((partValues[part] ??= {})[b.token] = mark);
       else { values[b.token] = mark; naming[b.token] = { part: b.part }; }
@@ -477,9 +476,11 @@ export function fillForm(input: FillInput): Filled {
     if (UNPRINTABLE.test(shaped.value)) return { ...base, state: "not_placed", value: null, source, note: "Not written: the value holds a control character or half a letter, which would make a file Word cannot open.", problem: true };
     const fit = fitValue(shaped.value, b);
     const said = [link.fill === "record" && link.format && !shaped.failed ? `written ${formatSaid(link.format)}; the record has "${raw.trim()}"` : "", shaped.failed ?? "", fit.note ?? ""].filter(Boolean).join("; ");
+    // Wide brackets around a space are part of the sentence (age（　　）), so they stay around the value.
+    const written = b.part.startsWith("（") ? `（${fit.value}）` : fit.value;
     const row: ReportRow = { ...base, state: "filled", value: fit.value, source, ...(said ? { note: said } : {}), problem: !!shaped.failed };
-    if (b.where) for (const part of b.where) ((partValues[part] ??= {})[b.token] = fit.value);
-    else { values[b.token] = fit.value; naming[b.token] = { part: b.part }; }
+    if (b.where) for (const part of b.where) ((partValues[part] ??= {})[b.token] = written);
+    else { values[b.token] = written; naming[b.token] = { part: b.part }; }
     pending.set(b.id, row);
     return row;
   });
