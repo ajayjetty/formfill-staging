@@ -7,6 +7,8 @@ export { decideClauses, evaluateCondition, type ClauseRule, type ClauseCondition
 export { buildReport, reportMarkdown, type FillReport, type ReportRow, type ClauseRow, type RowState } from "./report.js";
 export { docxToPdf, docxPdfEngine, PdfFailed } from "./pdf.js";
 export { Store, StaleForm } from "./store.js";
+export { folderStorage, sqliteStorage, type Storage } from "./storage.js";
+export { FormFillClient, ServerRefused, type FormAnswer, type FillAnswer } from "./client.js";
 export { config, type Config } from "./config.js";
 /** The lower-level Word engine, for builders who want to work on the file directly. */
 export * as docx from "./docx.js";

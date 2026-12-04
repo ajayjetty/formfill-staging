@@ -102,8 +102,25 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 
 | Name | Kind | What it is |
 |---|---|---|
-| `Store` | class | Forms on file as plain files in one folder, with the log, the accounts and the keys beside them. |
+| `Store` | class | Forms on file, in one folder or another storage, with the log, the accounts and the keys beside them. |
 | `StaleForm` | class | Thrown when a form is saved from a copy that is older than the one on file. |
+
+## src/storage.ts
+
+| Name | Kind | What it is |
+|---|---|---|
+| `folderStorage` | function | Plain files in one folder. |
+| `sqliteStorage` | function | One SQLite file, through Node's built-in driver. |
+| `Storage` | type | Something that keeps named files. |
+
+## src/client.ts
+
+| Name | Kind | What it is |
+|---|---|---|
+| `FormFillClient` | class | A FormFill server, reached over HTTP. |
+| `ServerRefused` | class | The server refused a request. |
+| `FormAnswer` | type | What the server answers about a form after a change. |
+| `FillAnswer` | type | What the server answers to a fill. |
 
 ## src/config.ts
 

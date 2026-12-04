@@ -8,7 +8,6 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, serverSettings } from "./config.js";
@@ -65,12 +64,13 @@ async function json(req: IncomingMessage): Promise<Record<string, unknown>> {
   return value as Record<string, unknown>;
 }
 
-/** Records as the page sends them: { kind: "csv" | "json", text, name }. */
+/** Records as the page sends them, { kind: "csv" | "json", text, name }, or as a program does, { rows: [{...}], name }. */
 function recordsFrom(v: unknown): RecordSet {
-  const o = (v ?? {}) as { kind?: string; text?: string; name?: string };
-  if (typeof o.text !== "string" || !o.text.trim()) throw new HttpError(400, "Choose a records file first.");
+  const o = (v ?? {}) as { kind?: string; text?: string; name?: string; rows?: unknown };
+  if (o.rows === undefined && (typeof o.text !== "string" || !o.text.trim())) throw new HttpError(400, "Choose a records file first.");
+  if (o.rows !== undefined && (!Array.isArray(o.rows) || !o.rows.length || o.rows.some((r) => !r || typeof r !== "object" || Array.isArray(r)))) throw new HttpError(400, "rows must be a list of records, each a set of field names and values.");
   const name = String(o.name ?? "records").replace(/[^\w. -]+/g, "").slice(0, 80) || "records";
-  try { return o.kind === "json" ? fromJsonValue(JSON.parse(o.text), name) : fromCsvText(o.text, name); }
+  try { return o.rows !== undefined ? fromJsonValue(o.rows, name) : o.kind === "json" ? fromJsonValue(JSON.parse(o.text!), name) : fromCsvText(o.text!, name); }
   catch (e) { throw new HttpError(400, e instanceof Error ? e.message : "Could not read those records."); }
 }
 
@@ -243,11 +243,10 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       return send(200, { report: filled.report, ...(pdfProblem ? { pdfProblem } : {}), missing: missingFields(form, set.records[i]).filter((m) => !(b.typed as Record<string, string> | undefined)?.[m.field]), files: { docx: `${base}.${filled.ext}`, kind: filled.ext, report: `${base}.report.md`, pdf: pdf ? `${base}.pdf` : null }, pdfEngine: docxPdfEngine() });
     }
     if (parts[3] === "out" && parts[4] && method === "GET") {
-      let path;
-      try { path = store.outPath(id, parts[4]); } catch { throw new HttpError(400, "Not a file name."); }
-      if (!existsSync(path)) throw new HttpError(404, "No such file.");
-      const type = path.endsWith(".pdf") ? "application/pdf" : path.endsWith(".md") ? "text/markdown; charset=utf-8" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-      return send(200, await readFile(path), type, { "content-disposition": `attachment; filename="${parts[4]}"` });
+      const made = await store.made(id, parts[4]).catch(() => { throw new HttpError(400, "Not a file name."); });
+      if (!made) throw new HttpError(404, "No such file.");
+      const type = parts[4].endsWith(".pdf") ? "application/pdf" : parts[4].endsWith(".md") ? "text/markdown; charset=utf-8" : parts[4].endsWith(".json") ? "application/json; charset=utf-8" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      return send(200, made, type, { "content-disposition": `attachment; filename="${parts[4]}"` });
     }
     throw new HttpError(404, "Not found.");
   };

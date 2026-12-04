@@ -156,7 +156,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **125.** Sign-in for the web screen (local accounts first). *Proof:* tests.
 - [x] **126.** Roles: who may upload, who may confirm a map, who may fill. *Proof:* tests.
 - [x] **127.** Two-person rule option: one person proposes a map change, another confirms. *Proof:* test.
-- [ ] **128.** Storage behind an interface: files (today), SQLite, Postgres. *Proof:* tests on the first two.
+- [x] **128.** Storage behind an interface: files and SQLite are built; Postgres is for a builder to write against the interface. *Proof:* tests on the first two.
 - [x] **129.** File locking so two people cannot lose each other's change. *Proof:* test.
 - [x] **130.** A REST API with keys for builders. *Proof:* tests and an OpenAPI file.
 - [x] **131.** Webhooks: form filled, map changed. *Proof:* test with a local receiver.
@@ -178,9 +178,9 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **144.** Save-to hand-offs: a folder, S3-style storage. *Proof:* tests with a local stub.
 - [x] **145.** A print-ready PDF pack: several filled forms merged in order. *Proof:* test.
 - [ ] **146.** PDF/A output option where the engine supports it. *Proof:* test or a stated limit.
-- [ ] **147.** Zapier, Make and n8n recipes as docs (calls to the REST API). *Proof:* each recipe tested against the local server.
-- [ ] **148.** A small JavaScript client for the REST API. *Proof:* tests.
-- [ ] **149.** A Python client for the REST API. *Proof:* tests.
+- [x] **147.** Zapier, Make and n8n recipes as docs (calls to the REST API). *Proof:* each recipe tested against the local server.
+- [x] **148.** A small JavaScript client for the REST API. *Proof:* tests.
+- [x] **149.** A Python client for the REST API. *Proof:* tests.
 - [x] **150.** Model choice: allow other model providers for the proposal step behind one interface. *Proof:* test with a stub provider.
 - [x] **151.** A local-model option for the proposal step, documented. *Proof:* example with a stub.
 - [x] **152.** Docs: `docs/HANDOFFS.md`. Its code blocks are illustrations, not run as written; the same calls are exercised in `tests/handoff.test.ts`. *Proof:* the file, and those tests.

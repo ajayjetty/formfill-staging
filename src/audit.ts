@@ -3,14 +3,12 @@
  * and when. It is only ever added to. Each line carries a fingerprint of the line before it, so a
  * line that is changed or taken out later is found by `verifyLog`.
  *
- * It is a plain file beside the forms (<dataDir>/log.jsonl). Nothing in FormFill rewrites it, and
+ * It is a plain file beside the forms (log.jsonl). Nothing in FormFill rewrites it, and
  * the web server has no route that changes it. It records names and what happened, never a record's
  * values.
  */
 import { createHash } from "node:crypto";
-import { appendFile, mkdir, readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
-import { dirname } from "node:path";
+import type { Storage } from "./storage.js";
 import type { Form } from "./model.js";
 import type { FillReport } from "./report.js";
 
@@ -43,30 +41,29 @@ export function mapHashOf(form: Pick<Form, "map" | "rules">): string {
 /** The record of what was done, kept in a file that is only ever added to, each line tied to the one before. */
 export class AuditLog {
   private queue: Promise<unknown> = Promise.resolve();
-  constructor(private readonly path: string) {}
+  constructor(private readonly files: Storage, private readonly name = "log.jsonl") {}
+
+  private async lines(): Promise<string[]> { return ((await this.files.read(this.name))?.toString("utf8") ?? "").split("\n").filter(Boolean); }
 
   /** Add one line. Lines are written one at a time, each tied to the one before. */
   add(entry: Omit<LogEntry, "at" | "prev"> & { at?: Date }): Promise<void> {
     const next = this.queue.then(async () => {
-      await mkdir(dirname(this.path), { recursive: true });
-      const lines = existsSync(this.path) ? (await readFile(this.path, "utf8")).split("\n").filter(Boolean) : [];
+      const lines = await this.lines();
       const { at, ...rest } = entry;
       const line = JSON.stringify({ at: (at ?? new Date()).toISOString(), ...rest, prev: lines.length ? lineHash(lines[lines.length - 1]) : "start" } satisfies LogEntry);
-      await appendFile(this.path, `${line}\n`);
+      await this.files.append(this.name, `${line}\n`);
     });
     this.queue = next.catch(() => undefined);
     return next;
   }
 
   async read(): Promise<LogEntry[]> {
-    if (!existsSync(this.path)) return [];
-    return (await readFile(this.path, "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l) as LogEntry);
+    return (await this.lines()).map((l) => JSON.parse(l) as LogEntry);
   }
 
   /** Whether the log is whole: every line still follows from the one before it. Says where it breaks. */
   async verify(): Promise<{ ok: boolean; lines: number; brokenAt?: number; why?: string }> {
-    if (!existsSync(this.path)) return { ok: true, lines: 0 };
-    const lines = (await readFile(this.path, "utf8")).split("\n").filter(Boolean);
+    const lines = await this.lines();
     let prev = "start";
     for (let i = 0; i < lines.length; i++) {
       let entry: LogEntry;

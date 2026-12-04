@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { Accounts, may } from "../src/auth.js";
 import { startServer } from "../src/server.js";
 import { Store } from "../src/store.js";
+import { folderStorage } from "../src/storage.js";
 import { docx, p } from "../examples/make-forms.js";
 
 // Test passwords are made here, at random, for accounts that exist only in a temp folder.
@@ -15,8 +16,8 @@ const file = docx(p("Name: ____"));
 const records = { kind: "csv", name: "p.csv", text: "name\nAda Example\n" };
 
 test("accounts: only a salted hash is stored, a wrong password and an unknown name get the same answer, and five wrong tries bring a pause", async () => {
-  const path = join(mkdtempSync(join(tmpdir(), "formfill-auth-")), "accounts.json");
-  const accounts = new Accounts(path);
+  const dir = mkdtempSync(join(tmpdir(), "formfill-auth-")), path = join(dir, "accounts.json");
+  const accounts = new Accounts(folderStorage(dir));
   assert.equal(await accounts.on(), false);
   const good = pw();
   await accounts.add("Ada", good, ["editor", "filler"]);

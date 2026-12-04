@@ -25,6 +25,7 @@
   "files": [
     "dist",
     "web",
+    "clients",
     "README.md",
     "LICENSE"
   ],
