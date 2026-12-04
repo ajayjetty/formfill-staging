@@ -171,6 +171,14 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 ## Rules for whoever continues
 
+**Half the laptop, one heavy job at a time (owner, permanent, 2026-12-04).** All lanes together use at most half the Mac's CPU, memory (8 GB) and power. Every build, test or script goes through the shared gate, which runs one heavy job on the whole Mac at a time:
+
+```bash
+"$HOME/Desktop/Claude Projects/OpenJetty-work/heavy-slots/run-heavy.sh" formfill-test nice -n 10 npm test
+```
+
+Test runners use one worker (`npm test` already runs with `--test-concurrency=1`). No parallel sub-agents.
+
 **GitHub Actions: back on, with a budget (owner, 2026-12-03; replaces the rule of 2026-11-30).** Actions runs on every push to `main` and on pull requests; other branches cost nothing. All projects share 2,000 minutes a month (November used 2,228; FormFill alone 695). So: run the checks on the laptop first (`npm run typecheck`, `npm test`, `sh scripts/scan.sh`, `npm run break-check`, one heavy job at a time, `nice -n 19`), commit and push work in progress to a branch other than `main`, and push to `main` or a pull request only when a step is finished. Before such a push, run `python3 "~/Desktop/Claude Projects/OpenJetty-plan/tools/actions-meter.py"`; at 1,800 minutes or more, stop pushing to `main` and pull requests and tell the desk. Pass this rule to any lane you start.
 
 Commit and push to the private repo after every step, so no work is ever lost (owner, 2026-11-27). Nothing goes public without the owner's yes. Private repo only. Made-up data only. No real names. No em dashes. One job at a time on the laptop. Website form filling (planned) never submits without the user's yes, never solves CAPTCHAs, never types passwords or payment details. Update this file, commit and push after every finished task.
