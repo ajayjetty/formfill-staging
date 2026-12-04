@@ -27,19 +27,19 @@ Everything is committed and pushed to the private repo `ajayjetty/formfill-stagi
 | Branch | Commit | What it holds | Proven on the laptop |
 |---|---|---|---|
 | `main` | this commit | The hand-test build, unchanged since 2026-11-27 apart from `STATUS.md` | 239 tests pass, 1 skipped (2026-11-27) |
-| `main-fixes` | `2b4820a` | 18 fixed defects, each red on `main`'s code before its fix; the broad real-model run recorded (127 of 131 blanks) with its misses traced | 263 tests pass, 1 skipped; 31 of 31 breaks |
-| `quote` | `23f6ffc` | Build 16: Quote, on `main-fixes`. The customer comes from the business's own records; every price from its rate card, never made up (a 300-case property test). `docs/QUOTE.md` | 271 pass, 1 skipped; 33 of 33 breaks (2026-12-04) |
-| `devtool` | `0335991` | Build 18: the form filler toolkit for developers, on `quote` (Quote's latest merged in). `inspect`, `fillWith`, `fillMany`, coded refusals, `formfill json`. `docs/DEVELOPERS.md` | 279 pass, 1 skipped; 36 of 36 breaks (2026-12-04) |
-| `v2` | `461f3a7` | The same first 16 fixes plus 5 from the V4 re-check (encodings, Excel dates, values Word cannot hold) not yet on the others | 265 pass, 1 skipped; 34 of 34 breaks |
+| `main-fixes` | `b23fd87` | 23 fixed defects (the 5 from `v2`'s V4 re-check joined on 2026-12-04), each red on `main`'s code before its fix; the broad real-model run recorded (127 of 131 blanks) with its misses traced | 268 pass, 1 skipped; 35 of 35 breaks (2026-12-04) |
+| `quote` | `45e60f8` | Build 16: Quote, on `main-fixes`. The customer comes from the business's own records; every price from its rate card, never made up (a 300-case property test). `docs/QUOTE.md` | 276 pass, 1 skipped; 37 of 37 breaks (2026-12-04) |
+| `devtool` | `6e9d3a4` | Build 18: the form filler toolkit for developers, on `quote` (Quote's latest merged in). `inspect`, `fillWith`, `fillMany`, coded refusals, `formfill json`. `docs/DEVELOPERS.md` | 284 pass, 1 skipped; 40 of 40 breaks (2026-12-04) |
+| `v2` | `461f3a7` | The same first 16 fixes plus 5 from the V4 re-check (encodings, Excel dates, values Word cannot hold). All are now on `main-fixes`, `quote` and `devtool`; nothing here is missing from them | 265 pass, 1 skipped; 34 of 34 breaks |
 | `status-wip` | `a749e97` | A backup of a `STATUS.md` change; can be deleted | |
 
 The one skipped test needs LibreOffice for PDF output.
 
 **Done and proven:** V1's build work and quality pass (see below and `QUALITY-AUDIT.md`); two real-model runs (8 cases, then the broad 44-request run); a ship review; re-checks of the V2, V3 and V4 code; builds 16 and 18.
 
-**Open:** V1's gate (the owner list below); the merges; moving `v2`'s five extra fixes onto `main-fixes`.
+**Open:** V1's gate (the owner list below); the merges into `main`, which wait for the owner.
 
-**Next, proposed:** merge `main-fixes`, then `quote`, then `devtool`, and bring over `v2`'s five fixes; let a model suggest rate codes for a quote (prices stay code, needs a paid run); publish the developer tool once FormFill is public.
+**Next, proposed:** merge `main-fixes`, then `quote`, then `devtool`; let a model suggest rate codes for a quote (prices stay code, needs a paid run); publish the developer tool once FormFill is public.
 
 **To resume on another account:**
 
