@@ -21,6 +21,7 @@ First cut of FormFill as a tool of its own.
 - A flat PDF with blanks printed sideways is refused. One bad record no longer stops a batch, and colliding names get files of their own.
 - Replacing a form keeps the old file. One damaged form no longer hides the others. Blank rows survive a save to CSV.
 - Never-fill rules see `userPassword` and agree between the reader and the typing code. A date box linked to today gets the local day.
+- A CSV in another encoding, or split by semicolons or tabs, is refused in words. Excel dates are dates, and an empty text no longer shifts the ones after it. A value Word cannot hold is flagged, not written.
 
 **Docs (2026-11-23)**
 - README rebuilt so anyone can start from it: who it is for, a screenshot, configuration, how it works, limits, roadmap. Issue form for feature ideas added.

@@ -39,6 +39,10 @@ const BREAKS = [
   { what: "a Word tick box linked to a plain field prints no in the box", file: "src/form.ts", find: "const yes = tickBox ? ticked(link, raw) : null;", put: "const yes: boolean | null = null;", test: "tests/broad.test.ts" },
   { what: "a quote line is priced although its code has no rate", file: "src/quote.ts", find: "if (!hits.length) { problems.push(", put: "if (false) { problems.push(", test: "tests/quote.test.ts" },
   { what: "tax is charged before the discount", file: "src/quote.ts", find: "const taxableAfter = taxableSubtotal - mulDiv(taxableSubtotal, discount!, 10000);", put: "const taxableAfter = taxableSubtotal;", test: "tests/quote.test.ts" },
+  { what: "a CSV with lost letters is filled on", file: "src/records.ts", find: "if (/[\\uFFFD\\u0000]/.test(src)) throw", put: "if (false) throw", test: "tests/v4.test.ts" },
+  { what: "an Excel date is written as a day count", file: "src/records.ts", find: "if (dateStyle[style] &&", put: "if (false &&", test: "tests/v4.test.ts" },
+  { what: "an Excel report names the wrong row", file: "src/records.ts", find: "`row ${filled[i + 1]?.line ?? i + 2}`", put: "`row ${i + 2}`", test: "tests/v4.test.ts" },
+  { what: "a value that makes a file Word cannot open is written", file: "src/form.ts", find: "if (UNPRINTABLE.test(shaped.value)) return", put: "if (false) return", test: "tests/v4.test.ts" },
 ];
 
 let failures = 0;
