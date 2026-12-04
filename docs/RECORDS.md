@@ -22,7 +22,7 @@ Runnable examples for the last two, with stand-ins so they need no database and 
 
 - **CSV:** quoted cells, commas and line breaks inside quotes, and doubled quotes are read. A column name used twice, or left empty, is refused.
 - **JSON:** nested objects become dotted fields (`address.city`). A list of plain values is joined with commas. A list of objects stays as it is, for repeating rows.
-- **Excel:** the first row is the field names. A cell Excel *shows* as a date is stored as a day count and is read as that number: keep dates as text in the sheet, or use CSV, when a form needs them.
+- **Excel:** the first row is the field names. A cell shown as a date is read as a day, 2027-01-15.
 - **API:** one request, with the headers you give. A key in the query string is never repeated in a report or an error.
 - **Databases:** SQLite is opened read-only. For others, use an account that can only read.
 

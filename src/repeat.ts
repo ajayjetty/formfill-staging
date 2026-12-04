@@ -11,7 +11,7 @@
  * list holds plain values. No model is asked, and nothing is guessed: a record with no such list keeps
  * the part as the form has it and the report flags it; an empty list removes the part.
  */
-import { escapeXml, mergeRuns, xmlForms, xmlToText } from "./docx.js";
+import { UNPRINTABLE, escapeXml, mergeRuns, xmlForms, xmlToText } from "./docx.js";
 
 const EACH_OPEN = /\[\[each:([A-Za-z0-9_.-]+)\]\]/;
 const EACH_CLOSE = /\[\[\/each\]\]/;
@@ -83,7 +83,7 @@ function copyFor(partXml: string, kind: Part["kind"], item: unknown, missing: Se
   const puts = new Map<string, string>();
   for (const { token, field } of tokens) {
     const value = field === "item" && (item === null || typeof item !== "object") ? item : item && typeof item === "object" ? (item as Record<string, unknown>)[field] : undefined;
-    if (value === undefined || value === null || String(value).trim() === "") { missing.add(field); continue; }
+    if (value === undefined || value === null || String(value).trim() === "" || UNPRINTABLE.test(String(value))) { missing.add(field); continue; }
     for (const held of xmlForms(token)) puts.set(held, escapeXml(String(value)));
   }
   if (puts.size) {
