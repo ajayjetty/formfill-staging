@@ -87,3 +87,5 @@ Two things that pass with a stated exception:
 - **A tick box in a PDF or on a page with a value that is neither yes nor no is flagged**, where it used to be left unticked.
 - **A model can take a date for today's.** In the broad run it linked "Date filed" to the date of the fill. Nothing in code catches that; read every date when you confirm.
 - **A model proposes no formats.** A date or an amount it links prints as the record has it until you set a format.
+- **A CSV must be UTF-8 (or UTF-16 with its mark) with commas.** Another encoding, semicolons or tabs are refused in words.
+- **Excel:** a time of day and how a number is shown (currency, leading zeros) are not read. Keep a postcode or a phone number as text in the sheet.
