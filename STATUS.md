@@ -20,7 +20,7 @@ Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19,
 - [HAND-TEST.md](HAND-TEST.md): five cases, about 15 minutes, each with its exact expected result as produced on this repository.
 - `npm run eval:broad`: the broadest real-model test, about 44 requests, for the desk to run with a key in `.env`. Checked with `--dry` (no key, no network); not yet run on a real model.
 
-## Resume here (2026-12-03, saved for an account switch)
+## Resume here (updated 2026-12-04)
 
 Everything is committed and pushed to the private repo `ajayjetty/formfill-staging`. Nothing is running. No branch is merged into `main`; that waits for the owner.
 
@@ -28,8 +28,8 @@ Everything is committed and pushed to the private repo `ajayjetty/formfill-stagi
 |---|---|---|---|
 | `main` | this commit | The hand-test build, unchanged since 2026-11-27 apart from `STATUS.md` | 239 tests pass, 1 skipped (2026-11-27) |
 | `main-fixes` | `2b4820a` | 18 fixed defects, each red on `main`'s code before its fix; the broad real-model run recorded (127 of 131 blanks) with its misses traced | 263 tests pass, 1 skipped; 31 of 31 breaks |
-| `quote` | `e79c065` | Build 16: Quote, on `main-fixes`. `docs/QUOTE.md` | 268 pass, 1 skipped; 33 of 33 breaks |
-| `devtool` | `d733687` | Build 18: the form filler tool for developers, on `quote`. `docs/DEVELOPERS.md` | 274 pass, 1 skipped; 34 of 34 breaks |
+| `quote` | `23f6ffc` | Build 16: Quote, on `main-fixes`. The customer comes from the business's own records; every price from its rate card, never made up (a 300-case property test). `docs/QUOTE.md` | 271 pass, 1 skipped; 33 of 33 breaks (2026-12-04) |
+| `devtool` | `0335991` | Build 18: the form filler toolkit for developers, on `quote` (Quote's latest merged in). `inspect`, `fillWith`, `fillMany`, coded refusals, `formfill json`. `docs/DEVELOPERS.md` | 279 pass, 1 skipped; 36 of 36 breaks (2026-12-04) |
 | `v2` | `461f3a7` | The same first 16 fixes plus 5 from the V4 re-check (encodings, Excel dates, values Word cannot hold) not yet on the others | 265 pass, 1 skipped; 34 of 34 breaks |
 | `status-wip` | `a749e97` | A backup of a `STATUS.md` change; can be deleted | |
 
