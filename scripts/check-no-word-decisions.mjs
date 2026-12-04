@@ -24,7 +24,7 @@ const REVIEWED = {
   "records.ts": [FORMAT, 40, "CSV, JSON, spreadsheet and FHIR structure; file extensions."],
   "clauses.ts": [FORMAT, 3, "A rule compares a field with a value the rule's author wrote: equal, greater, present. `includes` compares whole list items. Nothing searches the words of a value."],
   "report.ts": [FORMAT, 2, "Escaping a table cell."],
-  "pdf.ts": [FORMAT, 6, "File names and a URL's trailing slash."],
+  "pdf.ts": [FORMAT, 7, "File names and a URL's trailing slash."],
   "pdfform.ts": [FORMAT, 15, "A PDF field's kind and name; yes and no in a record's cell for a tick box (a fixed list of six spellings of yes and five of no, said in the docs)."],
   "flatpdf.ts": [FORMAT, 11, "The marks a page prints as a blank; letter widths."],
   "image.ts": [FORMAT, 7, "PNG and JPEG signatures; a data URI's shape."],

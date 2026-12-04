@@ -263,7 +263,7 @@ Filling never calls a model, with or without a key.
 
 ## PDF
 
-A PDF is made by a Word engine, so the form keeps its layout. Install [LibreOffice](https://www.libreoffice.org/), or point `GOTENBERG_URL` at a [Gotenberg](https://gotenberg.dev/) service, then add `--pdf` to `fill` or tick the box on the web screen. With neither set up, FormFill says so and makes no PDF.
+A PDF is made by a Word engine, so the form keeps its layout. Install [LibreOffice](https://www.libreoffice.org/), or point `GOTENBERG_URL` at a [Gotenberg](https://gotenberg.dev/) service, then add `--pdf` to `fill` or tick the box on the web screen. With neither set up, FormFill says so and makes no PDF. Use `--pdfa` instead of `--pdf` for a PDF/A-2b file, the kind made for keeping.
 
 ## Use cases
 

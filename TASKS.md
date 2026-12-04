@@ -177,7 +177,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **143.** Email hand-off through the builder's own mail function, never sent without a yes. *Proof:* test.
 - [x] **144.** Save-to hand-offs: a folder, S3-style storage. *Proof:* tests with a local stub.
 - [x] **145.** A print-ready PDF pack: several filled forms merged in order. *Proof:* test.
-- [ ] **146.** PDF/A output option where the engine supports it. *Proof:* test or a stated limit.
+- [x] **146.** PDF/A output option where the engine supports it. *Proof:* test or a stated limit.
 - [x] **147.** Zapier, Make and n8n recipes as docs (calls to the REST API). *Proof:* each recipe tested against the local server.
 - [x] **148.** A small JavaScript client for the REST API. *Proof:* tests.
 - [x] **149.** A Python client for the REST API. *Proof:* tests.

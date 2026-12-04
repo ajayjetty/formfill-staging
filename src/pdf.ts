@@ -47,10 +47,11 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function viaGotenberg(bytes: Buffer, fileName: string): Promise<Buffer> {
+async function viaGotenberg(bytes: Buffer, fileName: string, archive: boolean): Promise<Buffer> {
   const base = pdfSettings().gotenbergUrl!.replace(/\/+$/, "");
   const form = new FormData();
   form.append("files", new Blob([new Uint8Array(bytes)]), fileName);
+  if (archive) form.append("pdfa", "PDF/A-2b");
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), CONVERT_TIMEOUT_MS);
   try {
@@ -66,7 +67,7 @@ async function viaGotenberg(bytes: Buffer, fileName: string): Promise<Buffer> {
   }
 }
 
-async function viaSoffice(bytes: Buffer, fileName: string): Promise<Buffer | null> {
+async function viaSoffice(bytes: Buffer, fileName: string, archive: boolean): Promise<Buffer | null> {
   const bin = sofficePath();
   if (!bin) return null;
   return serial(async () => {
@@ -79,7 +80,7 @@ async function viaSoffice(bytes: Buffer, fileName: string): Promise<Buffer | nul
       const args = [
         "--headless", "--norestore", "--nologo", "--nodefault",
         `-env:UserInstallation=file:///${profile.replace(/\\/g, "/")}`,
-        "--convert-to", "pdf", "--outdir", dir, src,
+        "--convert-to", archive ? `pdf:writer_pdf_Export:${JSON.stringify({ SelectPdfVersion: { type: "long", value: "2" } })}` : "pdf", "--outdir", dir, src,
       ];
       await new Promise<void>((resolve, reject) => {
         execFile(bin, args, { timeout: CONVERT_TIMEOUT_MS, windowsHide: true }, (err, _out, stderr) => {
@@ -108,9 +109,14 @@ export class PdfFailed extends Error {
  * A PDF of a Word file, made by LibreOffice or a Gotenberg service. Null means one thing only: no
  * converter is set up. A converter that is set up and fails throws `PdfFailed`, so a failure is never
  * mistaken for "none set up".
+ *
+ * `archive` asks for PDF/A-2b, the kind made for keeping. A PDF that comes back without the mark of one
+ * is refused: FormFill checks the mark, and does not check the file against the standard itself.
  */
-export async function docxToPdf(bytes: Buffer, fileName = "document.docx"): Promise<Buffer | null> {
+export async function docxToPdf(bytes: Buffer, fileName = "document.docx", opts: { archive?: boolean } = {}): Promise<Buffer | null> {
+  const archive = !!opts.archive;
   if (!bytes?.length) throw new PdfFailed("there was no Word file to convert");
-  if (pdfSettings().gotenbergUrl) return viaGotenberg(bytes, fileName);
-  return viaSoffice(bytes, fileName);
+  const pdf = pdfSettings().gotenbergUrl ? await viaGotenberg(bytes, fileName, archive) : await viaSoffice(bytes, fileName, archive);
+  if (archive && pdf && !pdf.includes("pdfaid:part")) throw new PdfFailed("the converter made a plain PDF, not the PDF/A that was asked for");
+  return pdf;
 }

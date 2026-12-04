@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { confirmMap, fillForm, newForm, setLinks } from "../src/form.js";
 import { docxPdfEngine, docxToPdf } from "../src/pdf.js";
 import { propose as proposeStandIn } from "../examples/word-matcher.js";
@@ -54,5 +57,33 @@ test(`PDF: the three filled example forms convert with a real engine (${engine ?
   const signedPdf = await docxToPdf(signed.docx, "signed.docx");
   assert.ok(signedPdf && signedPdf.subarray(0, 5).toString("latin1") === "%PDF-", "a form with a picture converts");
   if (hasPdfToText) { writeFileSync("examples/out/signed.pdf", signedPdf); assert.match(execFileSync("pdftotext", ["examples/out/signed.pdf", "-"], { encoding: "utf8" }), /Name: Ada Example/); }
+  const kept = await docxToPdf(signed.docx, "kept.docx", { archive: true });
+  assert.match(kept!.toString("latin1"), /pdfaid:part(>|=")2/, "asked for PDF/A, the engine marks the file as PDF/A-2");
   console.log(`# PDF text compared with Word text for ${compared} of ${EXAMPLE_FORMS.length} forms${hasPdfToText ? "" : " (pdftotext is not installed here)"}`);
+});
+
+test("PDF/A: the archive kind is asked for, and a plain PDF sent back instead is refused, never passed off as one", { skip: process.platform === "win32" ? "the stand-in converter is a shell script" : false }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "formfill-pdfa-"));
+  const saved = { g: process.env.GOTENBERG_URL, s: process.env.SOFFICE_PATH };
+  // A stand-in for LibreOffice: writes down what it was asked, and makes a PDF marked as PDF/A only when asked for one.
+  const standIn = (body: string) => { const path = join(dir, "soffice"); writeFileSync(path, `#!/bin/sh\nfor a; do case "$a" in pdf*) kind="$a";; esac; prev="$last"; last="$a"; done\necho "$kind" > "${dir}/asked"\nout="\${last%.docx}.pdf"\n${body}\n`); chmodSync(path, 0o755); process.env.SOFFICE_PATH = path; };
+  let fields = "";
+  const gotenberg = createServer((req, res) => { const parts: Buffer[] = []; req.on("data", (c) => parts.push(c)).on("end", () => { fields = Buffer.concat(parts).toString("latin1"); res.end("%PDF-1.7 <pdfaid:part>2</pdfaid:part> %%EOF"); }); });
+  try {
+    delete process.env.GOTENBERG_URL;
+    standIn('echo "%PDF-1.7 plain %%EOF" > "$out"');
+    assert.ok(await docxToPdf(Buffer.from("x"), "a.docx"));
+    assert.equal(readFileSync(join(dir, "asked"), "utf8").trim(), "pdf");
+    await assert.rejects(docxToPdf(Buffer.from("x"), "a.docx", { archive: true }), /a plain PDF, not the PDF\/A that was asked for/);
+    assert.equal(readFileSync(join(dir, "asked"), "utf8").trim(), 'pdf:writer_pdf_Export:{"SelectPdfVersion":{"type":"long","value":"2"}}');
+    standIn('echo "%PDF-1.7 <pdfaid:part>2</pdfaid:part> %%EOF" > "$out"');
+    assert.ok(await docxToPdf(Buffer.from("x"), "a.docx", { archive: true }));
+    await new Promise<void>((r) => gotenberg.listen(0, "127.0.0.1", r));
+    process.env.GOTENBERG_URL = `http://127.0.0.1:${(gotenberg.address() as { port: number }).port}`;
+    assert.ok(await docxToPdf(Buffer.from("x"), "a.docx", { archive: true }));
+    assert.match(fields, /name="pdfa"\r\n\r\nPDF\/A-2b/);
+  } finally {
+    gotenberg.close();
+    for (const [key, was] of [["GOTENBERG_URL", saved.g], ["SOFFICE_PATH", saved.s]] as const) if (was === undefined) delete process.env[key]; else process.env[key] = was;
+  }
 });

@@ -46,7 +46,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 op: equals, notEquals, greaterThan, lessThan, exists, missing, includes (a list field holds the value)
   formfill rule <form> <clause> --clear         Remove the rules for a clause
   formfill confirm <form> [<records>]           Say yes to the map as shown. Needed once before filling
-  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB] [--pictures folder] [--flatten]
+  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf | --pdfa] [--preview] [--date-locale en-GB] [--pictures folder] [--flatten]
                                                 [--answers file.json | --ask] [--typed-by "Name"] [--save-answers]
                                                 with --all: [--only "field op value"] [--resume] [--zip batch.zip]
                                                 Fill the form. No model is called
@@ -553,11 +553,11 @@ async function main(): Promise<void> {
       await writeFile(`${base}.report.json`, `${JSON.stringify(report, null, 2)}\n`);
       await store.filled(form, `${set.source}, ${set.where(i)}`, report);
       let pdfSaid = "";
-      if (a.flags.pdf && ext === "docx") {
+      if ((a.flags.pdf || a.flags.pdfa) && ext === "docx") {
         try {
-          const pdf = await docxToPdf(made, `${basename(base)}.docx`);
+          const pdf = await docxToPdf(made, `${basename(base)}.docx`, { archive: !!a.flags.pdfa });
           if (pdf) await writeFile(`${base}.pdf`, pdf);
-          pdfSaid = pdf ? "  + PDF" : "  (no PDF: no converter is set up, see README)";
+          pdfSaid = pdf ? (a.flags.pdfa ? "  + PDF/A" : "  + PDF") : "  (no PDF: no converter is set up, see README)";
         } catch (e) { if (!(e instanceof PdfFailed)) throw e; pdfSaid = `  (${e.message})`; }
       }
       const stillMissing = missingFields(form, set.records[i]).filter((m) => !typed[m.field]?.trim());
