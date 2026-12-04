@@ -59,10 +59,23 @@ What this means for FormFill: both need the author to insert the tool's own fiel
 | Tool | What it does | Licence | Source |
 |---|---|---|---|
 | DocuSeal | Open-source signing. Its API creates a submission from a template and pre-fills field values per signer | AGPL-3.0 | [pre-fill guide](https://www.docuseal.com/guides/pre-fill-pdf-document-form-fields-with-api), [repo](https://github.com/docusealco/docuseal) |
-| Documenso | Open-source signing. Its v2 API pre-fills fields from a template; documents and templates are being replaced by "envelopes" | **Unknown** from this pass | [API docs](https://docs.documenso.com/docs/developers/api/templates) |
+| Documenso | Open-source signing. Its v2 API pre-fills fields from a template; documents and templates are being replaced by "envelopes" | AGPL-3.0 (read 2026-12-04) | [API docs](https://docs.documenso.com/docs/developers/api/templates) |
 | DocuSign, PandaDoc | Paid signing with templates and pre-fill | Proprietary | [PandaDoc overview](https://www.pandadoc.com/blog/document-automation-software/) |
 
 A filled form usually needs signing next. The hand-off is an API call that takes a finished file or field values.
+
+**Both APIs, read first-hand on 2026-12-04** ([DocuSeal](https://www.docuseal.com/docs/api), [Documenso](https://docs.documenso.com/docs/developers/api)):
+
+| | DocuSeal | Documenso |
+|---|---|---|
+| Send a finished PDF | `POST /submissions/pdf`, the file as base64 | `POST /envelope/create` with the file, then `POST /envelope/distribute` |
+| Sign-in | `X-Auth-Token` header | `Authorization` header, no "Bearer" |
+| Where people sign | Places given as numbers, or text tags printed in the file | Places given as percent of the page, or placeholders printed in the file |
+| Ask how it stands | `GET /submissions/{id}` | `GET /envelope/{id}` |
+| What the API costs | Pro plan, plus a price per document; a free sandbox for testing | On every plan, the free one included (5 documents a month) |
+| Licence | AGPL-3.0 with additional terms (the terms were not read) | AGPL-3.0 |
+
+Documenso's older v1 API is deprecated and is to be removed on 1 March 2027, so an adapter should use v2. **Unknown:** whether DocuSeal's places are in pixels or a share of the page. Its page says one and its example shows the other. No adapter is written: each needs a real exchange with an account to prove it.
 
 ## 5. Paid document generation
 
@@ -73,15 +86,17 @@ PandaDoc (documents, proposals, signing), Conga Composer (merges CRM and ERP dat
 | Area | The form-filling job | Library or standard that does it today | Proof |
 |---|---|---|---|
 | **Healthcare: prior authorization** | A provider's system sends a request and supporting documents to a payer and gets a decision back | HL7 Da Vinci PAS (request and response over FHIR), with CRD and DTR for coverage rules and documentation. Conformance tested with the Inferno PAS Test Kit | CMS rule CMS-0057-F requires impacted payers to run a Prior Authorization API from **1 January 2027**: [CMS rule page](https://www.cms.gov/priorities/burden-reduction/overview/interoperability/policies-regulations/cms-interoperability-prior-authorization-final-rule-cms-0057-f), [workflow](https://www.cms.gov/files/document/prior-authorization-api-workflow-cms-0057-f.pdf), [adopted guides](https://www.cms.gov/priorities/burden-reduction/overview/interoperability/implementation-guides-standards/application-programming-interfaces-apis-relevant-standards-implementation-guides-igs) |
-| **Healthcare: referrals** | A referral letter or form filled from the patient record | **Unknown**: not searched in this pass | none |
+| **Healthcare: referrals** | A referral letter or form filled from the patient record | HL7 BSeR: FHIR resources for a provider to place a referral and for the receiver to report the outcome | [BSeR v1.0.0](https://hl7.org/fhir/us/bser/) (read 2026-12-04) |
 | **HR: Form I-9** | Employer and employee complete the form within set days of hire; it may be electronic | Any system that meets 8 C.F.R. 274a.2(e) to (i): integrity, accuracy, an audit trail of who did what | [regulation](https://www.law.cornell.edu/cfr/text/8/274a.2), [SHRM](https://shrm.org/topics-tools/tools/toolkits/what-you-need-to-know-about-electronic-i9s), [DOJ fact sheet](https://www.justice.gov/crt/media/1329701/dl) |
 | **HR: onboarding packs** | Offer letters and contracts merged from a new-hire record, then sent for signature | ServiceNow HR document generation; Adobe Document Generation API; Gusto's HR document generator | [ServiceNow docs](https://www.servicenow.com/docs/r/SogDT~k7ktsbe1ZYegnaLg/WXsjAVHLpl0VnUMguGEkcg), [Adobe use case](https://developer.adobe.com/document-services/use-cases/page-content/content-publishing/employee-onboarding-materials/), [Gusto help](https://support.gusto.com/article/300824150000004/create-and-send-hr-documents-with-hr-document-generator) |
 | **Finance and insurance: ACORD forms** | Standard insurance applications and certificates, as fillable PDFs | ACORD's own forms programme (subscription needed to download). Vendors note the forms change yearly, which breaks automation | [ACORD forms](https://acord.org/forms-pages/acord-forms), [Accusoft note](https://www.accusoft.com/?p=9776) |
 | **Legal: court forms** | A person answers questions; the court's form comes out filled | docassemble with Suffolk LIT Lab's Assembly Line | [Assembly Line package](https://pypi.org/project/docassemble-assemblyline/), [State Justice Institute project](https://www.sji.gov/national-document-assembly-hosting-and-e-filing-initiative/) |
 | **Legal: bankruptcy** | Chapter 7 forms assembled for people without a lawyer | docassemble (Upsolve) | [LawNext](https://lawnext.com/2022/04/lawnext-podcast-jonathan-pyle-on-why-he-developed-docassemble-and-made-it-open-source.html) |
-| **Customer service** | Letters and confirmations filled from a case record | **Unknown**: not searched in this pass | none |
+| **Customer service** | Letters and confirmations filled from a case record | Dynamics 365 fills a Word template, after someone adds its content controls by hand. Zendesk puts ticket values into messages | [Dynamics 365](https://learn.microsoft.com/en-us/power-platform/admin/using-word-templates-dynamics-365), [Zendesk placeholders](https://support.zendesk.com/hc/en-us/articles/4408886858138) (read 2026-12-04) |
 
 Two things stand out. In regulated work the rule is often about the **record of what was done** (the I-9 audit trail, the PAS request and response), which is what FormFill's report is for. And several of these forms are **PDFs that change every year** (ACORD), where a map confirmed against one version must refuse the next; FormFill already refuses a file that differs from the one confirmed.
+
+**Prior authorization, what is and is not known (read 2026-12-04).** [Da Vinci PAS 2.2.1](https://hl7.org/fhir/us/davinci-pas/en/) covers submitting, checking, updating and cancelling a request over FHIR, with a mapping to the X12 278 transaction. The [CMS fact sheet](https://www.cms.gov/newsroom/fact-sheets/cms-interoperability-and-prior-authorization-final-rule-cms-0057-f) names PAS 2.0.1 and requires the API of Medicare Advantage, Medicaid and CHIP programs and their managed care plans, and plans sold on the federal exchanges. Payers not on that list are not required to have it. Decisions may still be told by portal, fax, email, mail or phone, and several provisions leave out drugs. **Which forms stay on paper is unknown:** no source read says so.
 
 ## 7. The gap list against FormFill
 
@@ -107,4 +122,4 @@ What others have and FormFill lacks:
 
 ## 8. Not checked in this pass
 
-The documentation of browser-use, Stagehand and Skyvern in depth. PDFBox's licence at its repository. PDFtk. Word content controls (no first-hand page found). Password-manager autofill. Healthcare referrals. Customer-service letters. Prices of any paid tool. Google Workspace merge add-ons from the marketplace. Each is a task in `TASKS.md`.
+The documentation of browser-use, Stagehand and Skyvern in depth. PDFBox's licence at its repository. PDFtk. Word content controls (no first-hand page found). Password-manager autofill. How Salesforce and Freshdesk make documents from a case. What Da Vinci DTR fills from the record (its pages could not be read). Prices of any paid tool. Google Workspace merge add-ons from the marketplace. Each is a task in `TASKS.md`.

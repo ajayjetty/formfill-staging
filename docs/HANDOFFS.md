@@ -33,7 +33,7 @@ const sent = await sendForSignature(service, { form, file: filled.file, fileName
 
 Refused: with no `approval`, or one made for a different file or different signers; when a signing place has no signer named; when the form has no signing places.
 
-Adapters for particular services (DocuSeal, Documenso) are planned and not written. Both are AGPL-licensed projects with their own APIs; an adapter would call their API and copy none of their code.
+Adapters for particular services (DocuSeal, Documenso) are not written: each needs a real exchange with an account to prove it. What their APIs ask for is in [STATE-OF-THE-ART.md](STATE-OF-THE-ART.md). Both are AGPL-licensed; an adapter would call their API and copy none of their code.
 
 ## By email, to a folder, to storage
 
@@ -71,7 +71,7 @@ It is sent the form's blanks and your field names, never record values, and its 
 
 ## Not built
 
-Adapters for named signing services; PDF/A output; ready-made recipes for automation tools; client libraries for other languages. The hand-offs above are library calls only: the command and the web screen do not offer them yet.
+Adapters for named signing services. The hand-offs above are library calls only: the command and the web screen do not offer them yet.
 
 ## What a yes is
 

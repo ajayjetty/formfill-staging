@@ -169,10 +169,10 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 ## August 2027: hand-offs
 
-- [ ] **138.** Research task: read the DocuSeal and Documenso API docs and licences first-hand. *Proof:* state-of-the-art file updated.
+- [x] **138.** Research task: read the DocuSeal and Documenso API docs and licences first-hand. *Proof:* state-of-the-art file updated.
 - [x] **139.** E-signature hand-off interface: send a filled file with signer details, get a status back. *Proof:* test with a stub signer.
-- [ ] **140.** DocuSeal adapter (calls its API; no AGPL code is copied in). *Proof:* test against a recorded exchange.
-- [ ] **141.** Documenso adapter. *Proof:* test against a recorded exchange.
+- [ ] **140.** BLOCKED on an account with the service, which the owner makes (its API is read, see `docs/STATE-OF-THE-ART.md`): DocuSeal adapter (calls its API; no AGPL code is copied in). *Proof:* test against a recorded exchange.
+- [ ] **141.** BLOCKED on an account with the service, which the owner makes (its API is read, see `docs/STATE-OF-THE-ART.md`): Documenso adapter. *Proof:* test against a recorded exchange.
 - [x] **142.** Signature places in the map: a signing blank can name who signs. *Proof:* test.
 - [x] **143.** Email hand-off through the builder's own mail function, never sent without a yes. *Proof:* test.
 - [x] **144.** Save-to hand-offs: a folder, S3-style storage. *Proof:* tests with a local stub.
@@ -189,7 +189,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 ## September 2027: industry packs, all made-up data
 
 - [x] **154.** Healthcare pack: a referral letter, a prior-authorization request form and a consent form, all made up. *Proof:* examples fill from a made-up patient list.
-- [ ] **155.** Research task: healthcare referrals and prior-authorization forms; what Da Vinci PAS covers and what stays on paper. *Proof:* file updated with links.
+- [x] **155.** Research task: healthcare referrals and prior-authorization forms; what Da Vinci PAS covers and what stays on paper. *Proof:* file updated with links.
 - [x] **156.** FHIR input: read a Patient and Coverage bundle (synthetic data) as a record. *Proof:* test on synthetic resources.
 - [x] **157.** A plain note with the healthcare examples that FormFill is not certified for anything and is not a payer's authorization interface. *Proof:* the note is in `docs/PACKS.md` and `docs/FOR-ENTERPRISES.md`.
 - [x] **158.** HR pack: offer letter, contract with optional clauses, new-starter form. *Proof:* examples fill.
@@ -198,7 +198,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **161.** Insurance pack: a certificate-style form in two yearly versions (made up, not ACORD's own): done as the flat PDF certificate in `docs/FLAT-PDFS.md`. *Proof:* the two versions fill and carry over in tests.
 - [x] **162.** Legal pack: an engagement letter, a court-style form, a notice with optional clauses. *Proof:* examples fill.
 - [x] **163.** Customer service pack: complaint reply, refund confirmation, account change letter. *Proof:* examples fill.
-- [ ] **164.** Research task: customer-service letters and case systems. *Proof:* file updated with links.
+- [x] **164.** Research task: customer-service letters and case systems. *Proof:* file updated with links.
 - [x] **165.** Education and public-sector pack: enrolment form, permit application. *Proof:* examples fill.
 - [x] **166.** Consumer pack: a personal set (job application, club membership, change of address). *Proof:* examples fill.
 - [x] **167.** A gallery page in the docs listing every example with its report. *Proof:* every link works in a test.
