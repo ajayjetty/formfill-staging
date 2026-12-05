@@ -15,6 +15,10 @@ Updated: 2026-11-22. Private staging repo: `ajayjetty/formfill-staging`. Nothing
 Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19, 20; all need the owner or a key) and 12 quality checks are not yet a pass (0 the build session can move, 11 wait for the owner, 1 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
 <!-- versions:end -->
 
+## Published files (owner, 2026-12-05)
+
+`README.md`, `METRICS.md` (every measured result, pass or fail against the rule written first), this file, and `CHANGELOG.md` are kept current in the same commit as each change. The newest work and its counts are on branch `next`.
+
 ## Hand test and the broad model test (2026-11-27)
 
 - [HAND-TEST.md](HAND-TEST.md): five cases, about 15 minutes, each with its exact expected result as produced on this repository.
