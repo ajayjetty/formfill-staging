@@ -2,7 +2,7 @@
 export type { Blank, FieldMap, Form, Link, RecordRow, RecordSet } from "./model.js";
 export { readBlanks, checkFile, clauseTexts, zipTooBig, UNPACK_LIMITS, newForm, setLinks, setRules, mapProblems, confirmMap, fillForm, fitValue, asLink, type FillInput, type Filled } from "./form.js";
 export { proposeMap, proposeWith, type Proposer, proposeStandIn, proposeWithAnthropic, proposalRequest, readProposal, type Proposal } from "./propose.js";
-export { fromCsvText, fromCsvFile, fromJsonValue, fromJsonFile, fromApi, fromQuery, fromSqlite, fromSqliteTable, csvWithValues, jsonWithValues, joinRecordSets, fromXlsxFile, fromFhirBundle, pickRecord, parseCsv, type ApiSource } from "./records.js";
+export { fromCsvText, fromCsvFile, eachCsvRecord, fromJsonValue, fromJsonFile, fromApi, fromQuery, fromSqlite, fromSqliteTable, csvWithValues, jsonWithValues, joinRecordSets, fromXlsxFile, fromFhirBundle, pickRecord, parseCsv, type ApiSource } from "./records.js";
 export { decideClauses, evaluateCondition, type ClauseRule, type ClauseCondition, type ClauseDecision } from "./clauses.js";
 export { buildReport, reportMarkdown, type FillReport, type ReportRow, type ClauseRow, type RowState } from "./report.js";
 export { docxToPdf, docxPdfEngine, PdfFailed } from "./pdf.js";

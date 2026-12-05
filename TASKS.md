@@ -215,7 +215,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **175.** Web screen accessibility, first pass: every control named, changes announced, the PDF page view reachable by keyboard. No screen reader has been used and contrast has not been measured. *Proof:* `tests/page.test.ts` runs the real page and checks these; `docs/ACCESSIBILITY.md` lists what was not checked.
 - [x] **176.** Phone-width pass on every screen, including the page view. *Proof:* screenshots in `docs/proof/`.
 - [x] **177.** Speed: a 200-page form and a 10,000-row CSV, measured. *Proof:* numbers recorded in `docs/PERFORMANCE.md` from a real run.
-- [ ] **178.** Stream large CSV files instead of reading them whole. *Proof:* test with a large file.
+- [x] **178.** Stream large CSV files instead of reading them whole. *Proof:* test with a large file.
 - [x] **179.** Memory and time limits on uploads, with a zip-bomb test. *Proof:* tests.
 - [x] **180.** Fuzz the Word reader with broken files. *Proof:* no crash across the fuzz run.
 - [x] **181.** Fuzz the PDF reader with broken files. *Proof:* no crash across the fuzz run.

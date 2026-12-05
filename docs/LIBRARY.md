@@ -54,6 +54,7 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 |---|---|---|
 | `fromCsvText` | function | Records from CSV text. |
 | `fromCsvFile` | function | Records from a CSV file. |
+| `eachCsvRecord` | function | The records of a CSV file one at a time, each with its row number, for a file too large to hold. |
 | `fromJsonValue` | function | Records from a parsed JSON value. |
 | `fromJsonFile` | function | Records from a JSON file. |
 | `fromApi` | function | Records from an API call that answers with JSON. |

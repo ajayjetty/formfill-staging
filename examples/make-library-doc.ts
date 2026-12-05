@@ -16,7 +16,7 @@ for (const m of index.matchAll(/export (type )?\{([^}]*)\} from "\.\/([\w]+)\.js
     const name = raw.replace(/^type /, "").split(" as ").pop()!.trim();
     const own = raw.replace(/^type /, "").split(" as ")[0].trim();
     // The comment straight above the declaration of this name.
-    const decl = new RegExp(`(?:/\\*\\*((?:(?!\\*/)[\\s\\S])*)\\*/\\s*)?export (?:async )?(?:function|const|class|type|interface) ${own}\\b`).exec(source);
+    const decl = new RegExp(`(?:/\\*\\*((?:(?!\\*/)[\\s\\S])*)\\*/\\s*)?export (?:async )?(?:function\\*?|const|class|type|interface) ${own}\\b`).exec(source);
     const comment = (decl?.[1] ?? "").split("\n").map((l) => l.replace(/^\s*\*? ?/, "")).join(" ").replace(/\s+/g, " ").trim();
     const says = comment ? (/^(.*?[.:])(?: |$)/.exec(comment)?.[1] ?? comment).replace(/:$/, ".") : "";
     entries.push({ name, from, kind: isType ? "type" : typeof (lib as Record<string, unknown>)[name] === "function" ? (/^[A-Z]/.test(name) ? "class" : "function") : "value", says });

@@ -21,6 +21,7 @@ Runnable examples for the last two, with stand-ins so they need no database and 
 **Notes on each**
 
 - **CSV:** quoted cells, commas and line breaks inside quotes, and doubled quotes are read. A column name used twice, or left empty, is refused.
+- **A very large CSV:** a program can take its records one at a time with `for await (const { record, where } of eachCsvRecord(path))`, which never holds more than the piece being read.
 - **JSON:** nested objects become dotted fields (`address.city`). A list of plain values is joined with commas. A list of objects stays as it is, for repeating rows.
 - **Excel:** the first row is the field names. A cell shown as a date is read as a day, 2027-01-15.
 - **API:** one request, with the headers you give. A key in the query string is never repeated in a report or an error.

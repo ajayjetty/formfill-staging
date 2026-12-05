@@ -30,7 +30,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 - **A real model has been run once**, on 2026-11-22, on eight small made-up forms: 30 of 31 blanks right. It left "borrower address" for a person where `street_address` was expected. Accuracy on real forms is unknown. If the model declines or fails you get a plain error and can link by hand.
 - **No form saved by Microsoft Word or Google Docs is tested yet.** The tests cover the three example forms built by this project's own code, and twelve made-up forms in `examples/corpus/` saved as `.docx` by a different writer (macOS `textutil`). That writer drops tables, so tables are tested only on this project's own files. The engine was used on real forms before it was lifted, but none is in this repository.
 - **Filled files were checked by reading their text back**, with the project's own reader and with macOS `textutil`. They were not opened in Microsoft Word on the build machine.
-- **Speed has been measured once**, on generated files: see `docs/PERFORMANCE.md`. A long form saved by Word, PDF forms, and files of millions of rows have not been measured. A CSV is read whole into memory. A CSV row with more cells than the first row has columns is refused, not trimmed.
+- **Speed has been measured once**, on generated files: see `docs/PERFORMANCE.md`. A long form saved by Word, PDF forms, and files of millions of rows have not been measured. A CSV file is read a piece at a time, but the command and `fromCsvFile` hold all its records; `eachCsvRecord` gives them one at a time. A CSV row with more cells than the first row has columns is refused, not trimmed.
 
 ## The web screen and storage
 
