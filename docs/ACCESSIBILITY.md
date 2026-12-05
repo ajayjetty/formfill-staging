@@ -18,10 +18,11 @@ What has been done, what was checked, and what has not. This is a first pass, no
 
 - `tests/page.test.ts` runs the real page against a real server in a simulated browser, uses it as a person would, and fails if any select or text box on screen has no name, if a button has no words, if the announced regions are not marked, or if a blank on the PDF page view cannot be reached and chosen with the keyboard. (It found one unnamed control that an earlier, weaker check had passed.)
 - The page was looked at in a real browser at desktop and phone width while it was built. The simulated browser does no layout, so nothing here checks how it looks.
+- `scripts/phone-pictures.ts` opens every screen at 375 pixels in a real Chrome, saves a picture of each in `docs/proof/`, and fails if anything runs off the side or is under 44 pixels high. Run by hand on 2026-12-04; it found a page too wide for long blanks and a password box too small, both fixed.
 
 ## Not checked
 
 - Nobody has used it with a real screen reader yet.
 - Colour contrast has not been measured with a tool.
 - The PDF page view is a drawing: its words are there for a screen reader, but a blank is added by tapping a place on the page, which has no keyboard way yet. The command does everything the page view does.
-- Only English.
+- English and Spanish only; the Spanish has not been read by a native speaker.

@@ -213,7 +213,7 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 - [x] **173.** CJK forms: read and fill, with the font limits stated. *Proof:* tests.
 - [x] **174.** Translate the web screen's wording: a strings file and two languages. *Proof:* test: no hard-coded wording left.
 - [x] **175.** Web screen accessibility, first pass: every control named, changes announced, the PDF page view reachable by keyboard. No screen reader has been used and contrast has not been measured. *Proof:* `tests/page.test.ts` runs the real page and checks these; `docs/ACCESSIBILITY.md` lists what was not checked.
-- [ ] **176.** Phone-width pass on every screen, including the page view. *Proof:* screenshots in `docs/proof/`.
+- [x] **176.** Phone-width pass on every screen, including the page view. *Proof:* screenshots in `docs/proof/`.
 - [x] **177.** Speed: a 200-page form and a 10,000-row CSV, measured. *Proof:* numbers recorded in `docs/PERFORMANCE.md` from a real run.
 - [ ] **178.** Stream large CSV files instead of reading them whole. *Proof:* test with a large file.
 - [x] **179.** Memory and time limits on uploads, with a zip-bomb test. *Proof:* tests.
