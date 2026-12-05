@@ -44,3 +44,7 @@ No outside user has reported a bug yet, because nothing is released. These were 
 | 2026-11-29 | An Excel date went in as a day count such as 46402, and reports named the wrong row | `tests/v4.test.ts`: "Excel: a date cell is a day, not a count" |
 | 2026-11-29 | An empty Excel shared text shifted every later text to the wrong cell | `tests/v4.test.ts`: "Excel: an empty shared text does not shift the others" |
 | 2026-11-29 | A control character in a value made a Word file that cannot open | `tests/v4.test.ts`: "a value Word cannot hold is not written and is flagged" |
+| 2026-12-04 | Two people saving a form at the same moment lost one change; two forms of one name overwrote each other | `tests/hardening.test.ts`: "two people saving one form" |
+| 2026-12-04 | A hand-off asked for twice at the same moment went out twice | `tests/hardening.test.ts`: "a file sent twice at the same moment" |
+| 2026-12-04 | A small file with its closing tags missing held the server | `tests/hardening.test.ts`: "files and pages built to hold the reader" |
+| 2026-12-04 | On a phone, a long printed blank pushed the page off the side | `scripts/phone-pictures.ts` (run by hand) |

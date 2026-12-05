@@ -61,10 +61,13 @@ export class Store {
    */
   ledger(): { has(key: string): Promise<boolean>; add(key: string): Promise<void> } {
     return {
-      has: async (key) => (await this.log.read()).some((e) => e.what === "form.handed" && (e.detail ?? "").includes(`hand-off ${key}`)),
-      add: async () => undefined, // the line written by `handed` is the record
+      has: async (key) => this.handedOn.has(key) || (await this.log.read()).some((e) => e.what === "form.handed" && (e.detail ?? "").includes(`hand-off ${key}`)),
+      // The line written by `handed` is the record; until it is written, this is.
+      add: async (key) => { this.handedOn.add(key); },
     };
   }
+
+  private readonly handedOn = new Set<string>();
 
   /** Where to send word when a form is filled or a map changes, if anywhere. Set by whoever starts the store. */
   webhook: { url: string; secret?: string } | null = null;
@@ -112,32 +115,40 @@ export class Store {
     return view;
   }
 
+  /** Changes to forms wait their turn, for every view of this store, so two made at the same moment cannot both start from the same copy. */
+  private readonly turns = { last: Promise.resolve() as Promise<unknown> };
+  private inTurn<T>(change: () => Promise<T>): Promise<T> {
+    const done = this.turns.last.then(change);
+    this.turns.last = done.catch(() => undefined);
+    return done;
+  }
+
   /** An id is only ever a plain slug, so it can never reach outside the forms. */
   private dir(id: string): string {
     if (!SAFE_ID.test(id)) throw new Error(`"${id}" is not a form id.`);
     return `forms/${id}`;
   }
 
-  async add(file: Buffer, name: string, fileName?: string): Promise<Form> {
+  add(file: Buffer, name: string, fileName?: string): Promise<Form> { return this.inTurn(async () => {
     let form = await readForm(file, name, fileName);
     for (let n = 2; await this.files.has(this.dir(form.id)); n++) form = { ...form, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
     await this.files.write(`${this.dir(form.id)}/${form.kind === "pdf" ? "form.pdf" : "form.docx"}`, file);
     await this.write(form);
     await this.note("form.added", form, `${form.fileName}, ${form.blanks.length} blanks`);
     return form;
-  }
+  }); }
 
   /** Keep a form that has no file of its own (a form on a website): only what was read and its map are stored. */
-  async addForm(form: Form): Promise<Form> {
+  addForm(form: Form): Promise<Form> { return this.inTurn(async () => {
     let kept = form;
     for (let n = 2; await this.files.has(this.dir(kept.id)); n++) kept = { ...kept, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
     await this.write(kept);
     await this.note("form.added", kept, `${kept.fileName}, ${kept.blanks.length} blanks`);
     return kept;
-  }
+  }); }
 
   /** Put a new version of a form's file in place of the old one, carrying over the links that still fit. The map then needs a new yes. */
-  async replace(id: string, file: Buffer, fileName?: string): Promise<CarryOver> {
+  replace(id: string, file: Buffer, fileName?: string): Promise<CarryOver> { return this.inTurn(async () => {
     const old = await this.get(id);
     const fresh = await readForm(file, old.name, fileName ?? old.fileName);
     if ((fresh.kind ?? "docx") !== (old.kind ?? "docx")) throw new Error("The new version is a different kind of file (Word or PDF) from the old one. Add it as a new form.");
@@ -153,14 +164,14 @@ export class Store {
     await this.write(result.form);
     await this.note("form.replaced", result.form, `was ${old.fileHash.slice(0, 12)}; ${result.carried.length} links carried, ${result.toLink.length} to link`);
     return result;
-  }
+  }); }
 
   private async write(form: Form): Promise<void> {
     await this.files.write(`${this.dir(form.id)}/form.json`, `${JSON.stringify(form, null, 2)}\n`);
   }
 
   /** Keep a form as it now stands. A changed map, and a yes, are each written to the log. */
-  async save(form: Form): Promise<Form> {
+  save(form: Form): Promise<Form> { return this.inTurn(async () => {
     const now = await this.files.read(`${this.dir(form.id)}/form.json`);
     const before = now ? (JSON.parse(now.toString("utf8")) as Form) : null;
     // The copy being saved must be the newest one: if someone else saved since it was read, this save is refused, not merged.
@@ -176,7 +187,7 @@ export class Store {
     if (mapChanged) await this.note("map.changed", form, `${linkChanges(before!, form)}; ` + `${Object.keys(form.map).length} of ${form.blanks.length} blanks linked${form.proposedBy ? `; proposed by ${form.proposedBy}` : ""}${blanksChanged ? "; blanks changed by hand" : ""}`);
     if (nowConfirmed) await this.note("map.confirmed", form);
     return form;
-  }
+  }); }
 
   async get(id: string): Promise<Form> {
     const kept = await this.files.read(`${this.dir(id)}/form.json`);
@@ -212,13 +223,13 @@ export class Store {
    * Take a form off the list. Nothing is deleted: the form, its file, its map and its filled files are
    * moved aside whole, and `restore` brings them back. The log says who removed it.
    */
-  async remove(id: string): Promise<string> {
+  remove(id: string): Promise<string> { return this.inTurn(async () => {
     const form = await this.get(id);
     const name = `${id}--${new Date().toISOString().replace(/[:.]/g, "-")}`;
     await this.files.move(this.dir(id), `removed/${name}`);
     await this.note("form.removed", form, `moved aside as removed/${name}; nothing was deleted`);
     return name;
-  }
+  }); }
 
   /** The forms that were removed and can be brought back, newest first. */
   async removed(): Promise<Array<{ name: string; id: string; removedAt: string }>> {
@@ -226,7 +237,7 @@ export class Store {
   }
 
   /** Bring a removed form back, as it was. Refused when a form of that id is on file again. */
-  async restore(name: string): Promise<Form> {
+  restore(name: string): Promise<Form> { return this.inTurn(async () => {
     if (!/^[a-z0-9][a-z0-9-]*--[0-9TZ-]+$/.test(name)) throw new Error(`"${name}" is not the name of a removed form.`);
     const from = `removed/${name}`;
     const id = name.split("--")[0];
@@ -236,7 +247,7 @@ export class Store {
     const form = await this.get(id);
     await this.note("form.restored", form, `brought back from removed/${name}`);
     return form;
-  }
+  }); }
 
   /**
    * Remove filled files and reports older than a number of days, for every form. The forms, their maps

@@ -15,7 +15,7 @@ import { UNPRINTABLE, escapeXml, mergeRuns, xmlForms, xmlToText } from "./docx.j
 
 const EACH_OPEN = /\[\[each:([A-Za-z0-9_.-]+)\]\]/;
 const EACH_CLOSE = /\[\[\/each\]\]/;
-const ROW = /<w:tr\b[\s\S]*?<\/w:tr>/g;
+const ROW = /<w:tr\b(?:[^>]*[^/>])?>[\s\S]*?<\/w:tr>/g;
 const PARA = /<w:p\b(?:[^>]*[^/>])?>[\s\S]*?<\/w:p>/g;
 const PLACEHOLDER = /\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}|\{\s*([A-Za-z0-9_.-]+)\s*\}/g;
 

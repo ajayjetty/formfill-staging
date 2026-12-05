@@ -5,6 +5,7 @@
  * and one record and writes the values in (no model either). The only model call anywhere is the
  * proposal of the map (propose.ts), and a person confirms that before any fill is allowed.
  */
+import { wholeXml } from "./markup.js";
 import { mapHashOf } from "./audit.js";
 import { fileHashOf } from "./hash.js";
 import PizZip from "pizzip";
@@ -195,7 +196,10 @@ export function notADocx(file: Buffer): string | null {
   if (tooBig) return tooBig;
   let zip;
   try { zip = new PizZip(file); } catch { return `That file is damaged or is not a Word .docx file. ${only}`; }
-  if (zip.file("word/document.xml")) return null;
+  if (zip.file("word/document.xml")) {
+    const broken = zip.file(/^word\/(?:document|(?:header|footer)\d*|footnotes|endnotes)\.xml$/).find((part) => { try { return !wholeXml(part.asText()); } catch { return true; } }); // a part that will not unpack is damaged too
+    return broken ? "That Word file is damaged: part of its text is cut short or out of order. Open it in Word and save a clean copy." : null;
+  }
   if (zip.file("mimetype")?.asText().includes("opendocument")) return `That file is an OpenDocument (.odt) file. ${only} Open it in your editor and save a copy as Word (.docx).`;
   if (zip.file("xl/workbook.xml")) return `That file is a spreadsheet. ${only}`;
   if (zip.file("ppt/presentation.xml")) return `That file is a slide deck. ${only}`;

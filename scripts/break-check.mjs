@@ -50,6 +50,9 @@ const BREAKS = [
   { what: "removing a form from a SQLite store takes a form with a longer name too", file: "src/storage.ts", find: "[`${folder}/`, `${folder}0`]", put: "[folder, `${folder}~`]", test: "tests/storage.test.ts" },
   { what: "a piece of the screen's wording is not translated", file: "web/index.html", find: 'tr("Not confirmed yet")', put: '"Not confirmed yet"', test: "tests/page.test.ts" },
   { what: "wide underscores on a Japanese form are not seen as blanks", file: "src/docx.ts", find: "|[_＿]{3,}/g", put: "|_{3,}/g", test: "tests/languages.test.ts" },
+  { what: "two people saving at the same moment lose one change", file: "src/store.ts", find: "const done = this.turns.last.then(change);", put: "const done = change();", test: "tests/hardening.test.ts" },
+  { what: "a file asked for twice at the same moment is sent twice", file: "src/handoff.ts", find: "  if (underWay.has(key)) throw new AlreadySent(what, to);", put: "", test: "tests/hardening.test.ts" },
+  { what: "a server others can reach answers with no account left", file: "src/server.ts", find: "if (!authOn && !isLocal(host))", put: "if (false)", test: "tests/hardening.test.ts" },
 ];
 
 let failures = 0;

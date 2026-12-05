@@ -67,6 +67,9 @@ async function viaGotenberg(bytes: Buffer, fileName: string, archive: boolean): 
   }
 }
 
+/** LibreOffice's settings folder: made new for this program, so nobody else on a shared machine can have put macros in it first. */
+let profile: Promise<string> | undefined;
+
 async function viaSoffice(bytes: Buffer, fileName: string, archive: boolean): Promise<Buffer | null> {
   const bin = sofficePath();
   if (!bin) return null;
@@ -76,10 +79,10 @@ async function viaSoffice(bytes: Buffer, fileName: string, archive: boolean): Pr
       const safe = fileName.replace(/[^\w.-]+/g, "-").replace(/\.docx$/i, "") + ".docx";
       const src = join(dir, safe);
       await writeFile(src, bytes);
-      const profile = join(tmpdir(), "docx-pdf-profile");
+      const own = await (profile ??= mkdtemp(join(tmpdir(), "docx-pdf-profile-")));
       const args = [
         "--headless", "--norestore", "--nologo", "--nodefault",
-        `-env:UserInstallation=file:///${profile.replace(/\\/g, "/")}`,
+        `-env:UserInstallation=file:///${own.replace(/\\/g, "/")}`,
         "--convert-to", archive ? `pdf:writer_pdf_Export:${JSON.stringify({ SelectPdfVersion: { type: "long", value: "2" } })}` : "pdf", "--outdir", dir, src,
       ];
       await new Promise<void>((resolve, reject) => {

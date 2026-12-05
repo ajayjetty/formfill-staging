@@ -183,10 +183,10 @@ async function main(): Promise<void> {
   store.request = randomUUID();
 
   if (cmd === "web") {
-    const { startServer } = await import("./server.js");
+    const { isLocal, startServer } = await import("./server.js");
     const port = Number(str(a.flags.port)) || c.port;
     const host = serverSettings().host;
-    const local = host === "127.0.0.1" || host === "localhost" || host === "::1";
+    const local = isLocal(host);
     // Listening beyond this machine with no sign-in would hand every form and filled file to anyone who can reach it.
     if (!local && !(await store.accounts.on()) && !(await store.keys.on())) throw new Error(`FORMFILL_HOST is ${host}, which other machines can reach, and there is no account and no key. Add one first: formfill user add <name> --roles admin`);
     await startServer({ port, store, host });

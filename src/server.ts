@@ -79,6 +79,10 @@ function recordsFrom(v: unknown): RecordSet {
   catch (e) { throw new HttpError(400, e instanceof Error ? e.message : "Could not read those records."); }
 }
 
+/** Whether an address can be reached from this machine only. */
+export const isLocal = (host: string): boolean => host === "127.0.0.1" || host === "localhost" || host === "::1";
+
+/** The web screen and the routes behind it. With no `host` it answers this machine only. */
 export async function startServer(opts: { port: number; store: Store; host?: string }): Promise<Server> {
   const { store: base, port } = opts;
   const settings = serverSettings();
@@ -101,6 +105,8 @@ export async function startServer(opts: { port: number; store: Store; host?: str
 
     // Sign-in is on as soon as one account exists. Then every request but the page itself, the state and the sign-in needs a session.
     const authOn = (await base.accounts.on()) || (await base.keys.on());
+    // Checked on every request, not only at the start: the last account can be removed while the server runs.
+    if (!authOn && !isLocal(host)) throw new HttpError(403, "This server can be reached from other machines and has no account and no key, so it answers nobody. Add an account first.");
     const token = /(?:^|;\s*)formfill_session=([A-Za-z0-9_-]+)/.exec(String(req.headers.cookie ?? ""))?.[1];
     // A program sends a key; a person's browser sends a session cookie.
     const bearer = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ""))?.[1];
@@ -111,8 +117,10 @@ export async function startServer(opts: { port: number; store: Store; host?: str
     const store = base.as(account?.name ?? "web screen", requestId);
     const need = (role: Role) => { if (authOn && (!account || !may(account, role))) throw new HttpError(403, `Your account may not do this. It needs the "${role}" role.`); };
 
-    const url = new URL(req.url ?? "/", `http://${host}:${port}`);
-    const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    // The server's own address plays no part in reading the path, so any address may be listened on.
+    let url: URL, parts: string[];
+    try { url = new URL(req.url ?? "/", "http://localhost"); parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent); }
+    catch { throw new HttpError(400, "That address cannot be read."); }
     const method = req.method ?? "GET";
 
     if (method === "GET" && url.pathname === "/") {

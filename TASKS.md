@@ -228,8 +228,8 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 
 - [x] **186.** Write the library reference (`docs/LIBRARY.md`) from the code, every exported name with a sentence (the freeze of the API itself waits for 1.0). *Proof:* a test fails if the page and the exports disagree.
 - [ ] **187.** A stability promise: what will not change within 1.x. *Proof:* in the README.
-- [ ] **188.** Outside security review, or a written self-review if none is arranged. *Proof:* report in `docs/`.
-- [ ] **189.** Fix every finding marked high. *Proof:* each has a test.
+- [x] **188.** Outside security review, or a written self-review if none is arranged. *Proof:* report in `docs/`.
+- [x] **189.** Fix every finding marked high. *Proof:* each has a test.
 - [x] **190.** Dependency and licence audit, with an SBOM file. *Proof:* file generated in CI.
 - [ ] **191.** Upgrade guide from 0.x. *Proof:* file exists and its steps are tested.
 - [ ] **192.** Every item in `KNOWN_ISSUES.md` is either fixed, or kept with a reason. *Proof:* file updated.

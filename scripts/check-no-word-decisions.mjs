@@ -31,6 +31,7 @@ const REVIEWED = {
   "inpage.ts": [MEANING, 13, "The never-fill rules read a field's name and label for words like password, card number, passport. They only ever REFUSE a field, never fill one."],
   "web.ts": [MEANING, 51, "HTML markup (format), and the same never-fill word rules as inpage.ts, plus CAPTCHA and sign-in detection by words in the page. They only ever refuse or stop."],
   "propose.ts": [FORMAT, 9, "The stand-in compares a blank's name with a column's name whole, apart from case and punctuation. No word is read for meaning. The word matcher moved out of the product to examples/word-matcher.ts."],
+  "markup.ts": [FORMAT, 13, "The tags of Word XML and of a web page."],
   "storage.ts": [FORMAT, 1, "A file name split at its slashes."],
   "client.ts": [FORMAT, 1, "A slash at the end of a server address."],
   "store.ts": [FORMAT, 19, "Safe form ids and file names."],

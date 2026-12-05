@@ -229,10 +229,10 @@ export function formBytes(buffer: Buffer): Buffer {
   const xml = part.asText();
   const cellText = (cell: string) => Array.from(cell.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g) as Iterable<RegExpMatchArray>).map((m) => m[1]).join("").trim();
   let changed = false;
-  const out = xml.replace(/<w:tr\b[\s\S]*?<\/w:tr>/g, (row) => {
+  const out = xml.replace(/<w:tr\b(?:[^>]*[^/>])?>[\s\S]*?<\/w:tr>/g, (row) => {
     // Only the cell straight after a cell with text is a value cell: a second empty cell in a row is a spacer.
     let afterText = false;
-    return row.replace(/<w:tc\b[\s\S]*?<\/w:tc>/g, (cell) => {
+    return row.replace(/<w:tc\b(?:[^>]*[^/>])?>[\s\S]*?<\/w:tc>/g, (cell) => {
       if (cellText(cell)) { afterText = true; return cell; }
       const valueCell = afterText;
       afterText = false;
@@ -259,9 +259,11 @@ export function printedBlanks(text: string): Array<{ token: string; part: string
   const once = (t: string) => placesInText(text, t).length === 1;
   const hasWords = (t: string) => NOT_A_SIGN.test(t.replace(PRINTED_BLANK, ""));
   const out: Array<{ token: string; part: string; rowLabel: string }> = [];
-  lines.forEach((line, n) => {
+  let lastWords = ""; // the nearest line above that says anything
+  lines.forEach((line) => {
     const runs = Array.from(line.matchAll(PRINTED_BLANK) as Iterable<RegExpMatchArray>).map((m) => ({ at: m.index!, run: m[0] }));
-    const above = lines.slice(0, n).reverse().find((l) => l.trim()) ?? "";
+    const above = lastWords;
+    if (line.trim()) lastWords = line;
     runs.forEach((r, k) => {
       const from = k ? runs[k - 1].at + runs[k - 1].run.length : 0;
       const to = k + 1 < runs.length ? runs[k + 1].at : line.length;
