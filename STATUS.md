@@ -15,18 +15,52 @@ Updated: 2026-11-22. Private staging repo: `ajayjetty/formfill-staging`. Nothing
 Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19, 20; all need the owner or a key) and 12 quality checks are not yet a pass (0 the build session can move, 12 wait for the owner, 0 wait for a key). No task of a later version is worked on until it passes. Ticks in later versions are early: the code stays, the ticks do not count until re-verified at that version. See [VERSIONS.md](VERSIONS.md).
 <!-- versions:end -->
 
+## Published files (owner, 2026-12-05)
+
+`README.md` (what it does, how to run it, test counts), `METRICS.md` (every measured result, pass or fail against the rule written first), this file, and `CHANGELOG.md` (what is new) are kept current in the same commit as each change.
+
 ## Hand test and the broad model test (2026-11-27)
 
 - [HAND-TEST.md](HAND-TEST.md): five cases, about 15 minutes, each with its exact expected result as produced on this repository.
-- `npm run eval:broad`: the broadest real-model test, about 44 requests, for the desk to run with a key in `.env`. Checked with `--dry` (no key, no network); run on a real model on 2026-11-30.
+- `npm run eval:broad`: the broadest real-model test, about 44 requests, for the desk to run with a key in `.env`. Checked with `--dry` (no key, no network); not yet run on a real model.
 
-## Newer work on branch `v2` (2026-11-29)
+## Resume here (updated 2026-12-04)
 
-`main` is kept as the hand-test build. Branch `v2` holds 16 fixed defects found by re-checking the early V2 and V3 code (wrong money and date reading, a `userPassword` box not refused, a replaced form writing over the old file, and more). Read `STATUS.md` on that branch. It is not merged; that is a choice for the desk or the owner.
+Everything is committed and pushed to the private repo `ajayjetty/formfill-staging`. Nothing is running. No branch is merged into `main`; that waits for the owner.
 
-## The broad real-model run (2026-11-30)
+| Branch | Commit | What it holds | Proven on the laptop |
+|---|---|---|---|
+| `main` | this commit | The hand-test build, unchanged since 2026-11-27 apart from `STATUS.md` | 239 tests pass, 1 skipped (2026-11-27) |
+| `main-fixes` | `b23fd87` | 23 fixed defects (the 5 from `v2`'s V4 re-check joined on 2026-12-04), each red on `main`'s code before its fix; the broad real-model run recorded (127 of 131 blanks) with its misses traced | 268 pass, 1 skipped; 35 of 35 breaks (2026-12-04) |
+| `quote` | `45e60f8` | Build 16: Quote, on `main-fixes`. The customer comes from the business's own records; every price from its rate card, never made up (a 300-case property test). `docs/QUOTE.md` | 276 pass, 1 skipped; 37 of 37 breaks (2026-12-04) |
+| `devtool` | `6e9d3a4` | Build 18: the form filler toolkit for developers, on `quote` (Quote's latest merged in). `inspect`, `fillWith`, `fillMany`, coded refusals, `formfill json`. `docs/DEVELOPERS.md` | 284 pass, 1 skipped; 40 of 40 breaks (2026-12-04) |
+| `next` | `b25a046` | Everything on `devtool`, plus 18 free tasks of V3 and V4 and a security self-review (`docs/SECURITY-REVIEW.md`). **Five serious faults are fixed here and only here**: two saves at the same moment losing one, two forms of one name overwriting each other, a file sent twice, small damaged files holding the server, a network server open once its last account is gone | 303 pass, 1 skipped; 47 of 47 breaks (2026-12-04) |
+| `v2` | `461f3a7` | The same first 16 fixes plus 5 from the V4 re-check (encodings, Excel dates, values Word cannot hold). All are now on `main-fixes`, `quote` and `devtool`; nothing here is missing from them | 265 pass, 1 skipped; 34 of 34 breaks |
+| `status-wip` | `a749e97` | A backup of a `STATUS.md` change; can be deleted | |
 
-One run on `claude-opus-5-5` on branch `main-fixes`: **127 of 131 blanks, 16 of 20 forms, 8 of 8 cases right and the same three times, no made-up field, no rule broken**; 46,385 tokens in, 13,553 out. Of the four misses: one was our pack's error (fixed), one is the model's own ("Date filed" as today), two are fair readings. Two faults fixed, each with a test that was red first. Details: [evals/README.md](evals/README.md). The run kept the model's notes, which is what check D7 waited for; D7 is not marked passed, because a person has not reviewed them.
+The one skipped test needs LibreOffice for PDF output.
+
+**Done and proven:** V1's build work and quality pass (see below and `QUALITY-AUDIT.md`); two real-model runs (8 cases, then the broad 44-request run); a ship review; re-checks of the V2, V3 and V4 code; builds 16 and 18.
+
+**Open:** V1's gate (the owner list below); the merges into `main`, which wait for the owner.
+
+**Next, proposed:** merge `next`, which holds `main-fixes`, `quote` and `devtool` whole; or only `main-fixes`, if the hand test should stay small; let a model suggest rate codes for a quote (prices stay code, needs a paid run); publish the developer tool once FormFill is public.
+
+**To resume on another account:**
+
+```bash
+git clone https://github.com/ajayjetty/formfill-staging.git formfill && cd formfill
+```
+
+```bash
+git checkout next && sh setup.sh
+```
+
+```bash
+nice -n 19 npm run typecheck && nice -n 19 npm test && sh scripts/scan.sh && nice -n 19 npm run break-check
+```
+
+Then read this file, `VERSIONS.md`, `QUALITY-AUDIT.md`, `KNOWN_ISSUES.md` and `HAND-TEST.md`. The same table is on every branch's `STATUS.md` only from here on; older branches' copies are as they were.
 
 ## Owner list for V1
 
@@ -37,7 +71,7 @@ Everything left in V1 that only the owner can do.
 3. **Name sweep:** the word list kept outside the repo (H4, C5).
 4. **A yes to install and run** `gitleaks` (H1) and an accessibility checker (M1).
 5. **Agree** the ten checks set aside as not applying and that a data folder on disk is by design (A7).
-6. **A price per token**, if the owner wants cost in money (J3). **Read the model's notes** in the broad run (D7).
+6. **A price per token**, if the owner wants cost in money (J3). **One more approved paid run** that keeps the model's notes (D7).
 7. **Read** `KNOWN_ISSUES.md` (N3) and the launch post (task 16). Open the 9 outside links a script could not check (L5; `npm run check:links` lists them).
 8. **Keep or change:** `sweep` truly deletes old filled files; a webhook goes out with no yes per message.
 9. **At the first release, which is the owner's yes:** K2 and K5 can then pass.
@@ -138,22 +172,18 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 - Ticked: 161 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 129, 130, 131, 132, 133, 134, 137, 139, 142, 143, 144, 145, 150, 151, 152, 153, 154, 156, 157, 158, 159, 160, 161, 162, 163, 165, 166, 167, 168, 170, 171, 175, 177, 179, 180, 181, 182, 183, 184, 185, 186, 190, 196).
 - Waiting on the owner (or blocked behind an owner task) before this point: 16, 19, 20, 27, 72, 97, 98, 104.
-- Next task for a build session: none in V1. Tasks of V2 and later wait for V1's gate (see `VERSIONS.md`); their early ticks do not count yet.
-
-## Branch `quote` (2026-12-03): roadmap build 16
-
-Built off `main-fixes`, not merged. The customer's details come from the business's own records by `customer_id` (a job that disagrees with them is refused), and a quote holds for `valid_days`. `formfill quote` and `priceQuote` price a job from the business's own rate card and fill a quote form with it; see `docs/QUOTE.md`. Laptop checks on this branch (2026-12-04): `npm run typecheck` clean, `npm test` 271 pass and 1 skipped, `sh scripts/scan.sh` clean, `npm run break-check` 33 of 33 caught, `npm run check:unused` 0 unused.
-
-## Branch `devtool` (2026-12-04): roadmap build 18
-
-Built on `quote` (Quote's latest is merged in), not merged anywhere else. The form filler toolkit for developers: `inspect`, `fillWith` and `fillMany`, refusals with stable codes (`FormFillError`), and `formfill json` (actions `inspect`, `fill`, `fill_many`) for any language, with a Python example the tests run. See `docs/DEVELOPERS.md`. Laptop checks on this branch (2026-12-04): `npm run typecheck` clean, `npm test` 279 pass and 1 skipped (PDF output, needs LibreOffice), `sh scripts/scan.sh` clean, `npm run break-check` 36 of 36 caught, `npm run check:unused` 0 unused. Free tests only: no model is called. A fuzz test sends 400 malformed JSON requests; each gets a coded answer. `scripts/pack-check.sh` was not run: it installs from the network.
-
-**Proposed next items** (for the desk):
-
-1. Merge order when the owner says: `main-fixes`, then `quote`, then `devtool` (each builds on the one before). `v2` holds five more fixes to bring over.
-2. Quote: let a model suggest which rate codes a job needs from a plain description, with the person confirming; prices stay code. Needs a paid run to prove.
-3. Developer tool: publish as its own npm package entry once FormFill is public (owner's yes).
+- Next task for a build session: none free in any version (2026-12-04). What is open on `next` waits for the owner, an account with a signing service, CI on `main`, or 1.0 being near. None in V1. Tasks of V2 and later wait for V1's gate (see `VERSIONS.md`); their early ticks do not count yet.
 
 ## Rules for whoever continues
+
+**Half the laptop, one heavy job at a time (owner, permanent, 2026-12-04).** All lanes together use at most half the Mac's CPU, memory (8 GB) and power. Every build, test or script goes through the shared gate, which runs one heavy job on the whole Mac at a time:
+
+```bash
+"$HOME/Desktop/Claude Projects/OpenJetty-work/heavy-slots/run-heavy.sh" formfill-test nice -n 10 npm test
+```
+
+Test runners use one worker (`npm test` already runs with `--test-concurrency=1`). No parallel sub-agents.
+
+**GitHub Actions: back on, with a budget (owner, 2026-12-03; replaces the rule of 2026-11-30).** Actions runs on every push to `main` and on pull requests; other branches cost nothing. All projects share 2,000 minutes a month (November used 2,228; FormFill alone 695). So: run the checks on the laptop first (`npm run typecheck`, `npm test`, `sh scripts/scan.sh`, `npm run break-check`, one heavy job at a time, `nice -n 19`), commit and push work in progress to a branch other than `main`, and push to `main` or a pull request only when a step is finished. Before such a push, run `python3 "~/Desktop/Claude Projects/OpenJetty-plan/tools/actions-meter.py"`; at 1,800 minutes or more, stop pushing to `main` and pull requests and tell the desk. Pass this rule to any lane you start.
 
 Commit and push to the private repo after every step, so no work is ever lost (owner, 2026-11-27). Nothing goes public without the owner's yes. Private repo only. Made-up data only. No real names. No em dashes. One job at a time on the laptop. Website form filling (planned) never submits without the user's yes, never solves CAPTCHAs, never types passwords or payment details. Update this file, commit and push after every finished task.

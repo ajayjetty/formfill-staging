@@ -319,7 +319,7 @@ After `npm run build` the same command is `node dist/cli.js`, or `formfill` when
 npm test
 ```
 
-No key and no outside service needed. See [MANUAL_TEST.md](MANUAL_TEST.md) for a hand test, and [QUALITY-AUDIT.md](QUALITY-AUDIT.md) for what each test proves.
+No key and no outside service needed. On 2026-12-04: 303 tests pass and 1 is skipped (a real PDF conversion, which needs LibreOffice), and the code broken on purpose in 47 places turns a named test red each time (`npm run break-check`). Every measured result is in [METRICS.md](METRICS.md). See [MANUAL_TEST.md](MANUAL_TEST.md) for a hand test, and [QUALITY-AUDIT.md](QUALITY-AUDIT.md) for what each test proves.
 
 ## Limits and known issues
 
