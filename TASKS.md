@@ -227,17 +227,17 @@ Everything built before 21 November 2026 is the baseline and is listed in `STATU
 ## November 2027: 1.0
 
 - [x] **186.** Write the library reference (`docs/LIBRARY.md`) from the code, every exported name with a sentence (the freeze of the API itself waits for 1.0). *Proof:* a test fails if the page and the exports disagree.
-- [ ] **187.** A stability promise: what will not change within 1.x. *Proof:* in the README.
+- [x] **187.** A stability promise: what will not change within 1.x. *Proof:* in the README.
 - [x] **188.** Outside security review, or a written self-review if none is arranged. *Proof:* report in `docs/`.
 - [x] **189.** Fix every finding marked high. *Proof:* each has a test.
 - [x] **190.** Dependency and licence audit, with an SBOM file. *Proof:* file generated in CI.
-- [ ] **191.** Upgrade guide from 0.x. *Proof:* file exists and its steps are tested.
-- [ ] **192.** Every item in `KNOWN_ISSUES.md` is either fixed, or kept with a reason. *Proof:* file updated.
-- [ ] **193.** A docs site built from `docs/`. *Proof:* builds in CI.
-- [ ] **194.** A recorded demo script (the steps, for the owner to record). *Proof:* file exists.
-- [ ] **195.** Compare again with the state of the art and update the file. *Proof:* file updated with dated links.
+- [ ] **191.** WAITS for 1.0 to be near, so it describes what is really released: Upgrade guide from 0.x. *Proof:* file exists and its steps are tested.
+- [ ] **192.** WAITS for 1.0 to be near, so it describes what is really released: Every item in `KNOWN_ISSUES.md` is either fixed, or kept with a reason. *Proof:* file updated.
+- [ ] **193.** WAITS for this branch to reach `main`, where CI runs (`npm run site` is written and its test passes): a docs site built from `docs/`. *Proof:* builds in CI.
+- [x] **194.** A recorded demo script (the steps, for the owner to record). *Proof:* file exists.
+- [x] **195.** Compare again with the state of the art and update the file. *Proof:* file updated with dated links.
 - [x] **196.** Contributor guide refresh, issue templates, a good-first-issues list. *Proof:* files exist.
 - [ ] **197.** OWNER: final hand test of Word, PDF and web forms. *Proof:* owner's yes.
-- [ ] **198.** Release notes and the 1.0 post draft in the owner's voice. *Proof:* files exist.
+- [ ] **198.** WAITS for 1.0 to be near, so it describes what is really released: Release notes and the 1.0 post draft in the owner's voice. *Proof:* files exist.
 - [ ] **199.** OWNER: publish decision for 1.0. *Proof:* owner's yes.
-- [ ] **200.** Write the next 12-month roadmap from what was learned. *Proof:* `ROADMAP.md` updated.
+- [ ] **200.** WAITS for 1.0 to be near, so it describes what is really released: Write the next 12-month roadmap from what was learned. *Proof:* `ROADMAP.md` updated.

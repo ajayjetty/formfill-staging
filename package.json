@@ -52,6 +52,7 @@
     "notices": "node scripts/notices.mjs",
     "packs": "tsx examples/packs.ts",
     "measure": "tsx examples/measure.ts",
+    "site": "node scripts/site.mjs",
     "docs:packs": "tsx examples/make-packs-doc.ts",
     "docs:posts": "tsx examples/make-pack-posts.ts",
     "docs:library": "tsx examples/make-library-doc.ts",

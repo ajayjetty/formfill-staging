@@ -10,3 +10,4 @@ scratch/
 extension/inpage.js
 tests/.readme-snippet-*.ts
 examples/quote/out/
+site/

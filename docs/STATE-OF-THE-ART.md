@@ -102,23 +102,24 @@ Two things stand out. In regulated work the rule is often about the **record of 
 
 What FormFill has today that the sources above do not show: blanks found from an untouched Word form's layout; a map a person confirms once; fills with no model call; a per-blank report of source; refusal of a changed form file.
 
-What others have and FormFill lacks:
+**Nearest neighbours, searched again on 2026-12-04.** From search results and their own pages' summaries; none was installed or run.
 
-1. **PDF forms.** AcroForm filling is standard elsewhere (pdf-lib, pypdf). FormFill fills none.
-2. **Flat PDFs** (no fields): nobody found does it openly; FormFill does not either.
-3. **Website forms.** browser-use, Stagehand and Skyvern drive browsers. FormFill does not touch a browser.
-4. **PDF output that works out of the box.** FormFill needs LibreOffice or Gotenberg and has not proven a conversion.
-5. **Guided questions for missing values.** docassemble asks the person; FormFill only reports a blank as missing.
-6. **Loops and tables.** docxtemplater and docx-templates repeat a row per item; FormFill fills one value per blank.
-7. **Images and signatures in the file.** docxtemplater (paid module) and the signing tools place images; FormFill places text only.
-8. **Value formatting.** Dates, money and numbers go in as typed.
-9. **E-signature hand-off.** DocuSeal and Documenso take pre-filled fields by API; FormFill stops at the file.
-10. **Headers, footers and text boxes** in Word are not read.
-11. **An audit trail** fit for regulated use (who confirmed which map, who filled what, when) beyond the single report.
-12. **Many languages.** The stand-in proposer reads English labels only.
-13. **Hosted or team use.** The web screen is for one person on one machine.
-14. **Healthcare standards.** No FHIR input or output.
-15. **Spreadsheets and slides** as forms.
+| Tool | What it does that is close | What differs |
+|---|---|---|
+| [Lovstudio fill-form](https://skillselion.com/skills/lovstudio/fill-form-skill/lovstudio%3Afill-form) | Finds the value cells beside labels in an untouched Word form, and fills them | Table cells only, as described; takes JSON |
+| [CommonForms](https://github.com/jbarrow/commonforms) ([paper](https://arxiv.org/html/2509.16506v1)) | Finds the blanks of a flat PDF with a trained model, and makes it a fillable PDF | Finds fields; does not fill them from records. It can see boxes that FormFill's reading of printed lines cannot |
+| [AcroMELD](https://pypi.org/project/acromeld/) | The same job, with a model that runs on an ordinary computer | As above |
+| [acroforge](https://pypi.org/project/acroforge/) | Finds, fills and flattens PDF fields with no model | Its own page says it misses fields and invents some |
+
+No tool was found that does all of it: an untouched form, a map a person confirms once, many records, and a report of where each value came from. A search cannot show that none exists.
+
+What others have and FormFill lacks, as of 2026-12-04 (the first list, of 2026-11-20, had fifteen; eleven are built since):
+
+1. **Finding blanks on a scan or a drawn PDF form.** CommonForms and AcroMELD do it with a model. FormFill reads printed lines and needs text in the file.
+2. **PDF output with nothing to install.** FormFill needs LibreOffice or Gotenberg.
+3. **A signing service built in.** The hand-off is there; adapters for DocuSeal and Documenso wait for an account with each.
+4. **A hosted service.** FormFill runs on your own machine or server.
+5. **Spreadsheets and slides** as forms.
 
 ## 8. Not checked in this pass
 

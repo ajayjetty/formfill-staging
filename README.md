@@ -338,6 +338,15 @@ FormFill moves one version at a time, and each must pass a written gate before t
 
 Some later code exists already. It does not count as done until it is re-verified at its version. Month by month: [ROADMAP.md](ROADMAP.md).
 
+## What will not change within 1.x
+
+From version 1.0 (not before), and until a 2.0:
+
+- A data folder written by any 1.x version is read by every later one. Stored forms, maps and the log only gain things.
+- A form, a map and a record that gave a filled file go on giving the same words in the same blanks, unless that was a fault; the changelog then says so.
+- The names in [docs/LIBRARY.md](docs/LIBRARY.md), the commands, the server's routes and the refusal codes keep working. The wording of messages may change.
+- The rules stay: a person confirms the map, a fill asks no model, an empty value stays visible, and nothing is submitted or sent without a person's yes.
+
 ## Contributing and security
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/GOOD-FIRST-ISSUES.md](docs/GOOD-FIRST-ISSUES.md). Report a security problem privately: [SECURITY.md](SECURITY.md). Everyone takes part under the [Code of Conduct](CODE_OF_CONDUCT.md). What changed: [CHANGELOG.md](CHANGELOG.md). Maintainer: Ajay, hello@openjetty.ai.

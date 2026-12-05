@@ -254,6 +254,7 @@ Written by `npm run evidence -- --write`. A tick with no row here cannot pass CI
 | 111 | One zip of a batch: files, reports and the summary | test "one zip holds every filled file" in `tests/batch.test.ts` | a test or a CI job |
 | 112 | Resume a batch after a stop | test "a batch can be resumed, and narrowed" in `tests/batch.test.ts` | a test or a CI job |
 | 113 | Record filters: fill only the rows that match a rule | test "a batch can be resumed, and narrowed" in `tests/batch.test.ts` | a test or a CI job |
+| 114 | Field transforms in the map: join fields, and take part of a field (a first name from a full name, the last fo... | test "part of a field: the first word" in `tests/v3.test.ts` | a test or a CI job |
 | 115 | Computed values with a stated formula (a total, a date plus days) | test "values worked out from the record" in `tests/form.test.ts` | a test or a CI job |
 | 116 | A record made from several sources joined on a key | test "records from two sources are joined on a key" in `tests/batch.test.ts`; test "RECORDS.md: its commands run" in `tests/walkthrough.test.ts` | a test or a CI job |
 | 117 | More sources: Excel sheets | test "an Excel sheet is read" in `tests/batch.test.ts` | a test or a CI job |
@@ -267,6 +268,7 @@ Written by `npm run evidence -- --write`. A tick with no row here cannot pass CI
 | 125 | Sign-in for the web screen (local accounts first) | test "accounts: only a salted hash is stored" in `tests/auth.test.ts`; test "the web screen needs a sign-in" in `tests/auth.test.ts`; test "the page with accounts" in `tests/page.test.ts` | a test or a CI job |
 | 126 | Roles: who may upload, who may confirm a map, who may fill | test "each role does only its own work" in `tests/auth.test.ts` | a test or a CI job |
 | 127 | Two-person rule option: one person proposes a map change, another confirms | test "the two-person rule" in `tests/auth.test.ts` | a test or a CI job |
+| 128 | Storage behind an interface: files and SQLite are built; Postgres is for a builder to write against the interf... | test "are kept and read back" in `tests/storage.test.ts` | a test or a CI job |
 | 129 | File locking so two people cannot lose each other's change | test "two people cannot lose each other's change" in `tests/audit.test.ts` | a test or a CI job |
 | 130 | A REST API with keys for builders | test "a program's key: shown once" in `tests/auth.test.ts`; `docs/openapi.json` | a test or a CI job |
 | 131 | Webhooks: form filled, map changed | test "another program is told when a form is filled" in `tests/audit.test.ts` | a test or a CI job |
@@ -274,16 +276,22 @@ Written by `npm run evidence -- --write`. A tick with no row here cannot pass CI
 | 133 | Docker image and compose file (not run on the build laptop; proven in CI run 44944180556) | CI job `docker`; `Dockerfile` | a test or a CI job |
 | 134 | Docs: `docs/DEPLOY.md` and `docs/AUDIT.md`. Every command in AUDIT.md runs in a test. In DEPLOY.md the image b... | test "AUDIT.md: the log is written as the page says" in `tests/walkthrough.test.ts`; test "AUDIT.md: what its log table shows" in `tests/walkthrough.test.ts`; CI job `docker`; `docs/DEPLOY.md` | a test or a CI job |
 | 137 | Blog draft: "Who filled this, and from what" | `docs/blog/who-filled-this.md` | a file exists (a draft, a decision, a note) |
+| 138 | Research task: read the DocuSeal and Documenso API docs and licences first-hand | `docs/STATE-OF-THE-ART.md` | a file exists (a draft, a decision, a note) |
 | 139 | E-signature hand-off interface: send a filled file with signer details, get a status back | test "sending for signature needs a person's yes" in `tests/handoff.test.ts` | a test or a CI job |
 | 142 | Signature places in the map: a signing blank can name who signs | test "signing places name who signs" in `tests/handoff.test.ts` | a test or a CI job |
 | 143 | Email hand-off through the builder's own mail function, never sent without a yes | test "email and storage hand-offs go through the builder's own functions" in `tests/handoff.test.ts` | a test or a CI job |
 | 144 | Save-to hand-offs: a folder, S3-style storage | test "email and storage hand-offs go through the builder's own functions" in `tests/handoff.test.ts` | a test or a CI job |
 | 145 | A print-ready PDF pack: several filled forms merged in order | test "several filled PDFs become one pack" in `tests/handoff.test.ts` | a test or a CI job |
+| 146 | PDF/A output option where the engine supports it | test "a plain PDF sent back instead is refused" in `tests/pdf.test.ts` | a test or a CI job |
+| 147 | Zapier, Make and n8n recipes as docs (calls to the REST API) | test "recipe's two requests fill a form" in `tests/client.test.ts` | a test or a CI job |
+| 148 | A small JavaScript client for the REST API | test "the JavaScript client" in `tests/client.test.ts` | a test or a CI job |
+| 149 | A Python client for the REST API | test "the Python client" in `tests/client.test.ts` | a test or a CI job |
 | 150 | Model choice: allow other model providers for the proposal step behind one interface | test "a proposer of your own" in `tests/handoff.test.ts` | a test or a CI job |
 | 151 | A local-model option for the proposal step, documented | test "a proposer of your own" in `tests/handoff.test.ts`; `docs/HANDOFFS.md` | a test or a CI job |
 | 152 | Docs: `docs/HANDOFFS.md`. Its code blocks are illustrations, not run as written; the same calls are exercised ... | `docs/HANDOFFS.md`; test "sending for signature needs a person's yes" in `tests/handoff.test.ts` | a test or a CI job |
 | 153 | Blog draft: "From a row to a signed PDF" | `docs/blog/from-a-row-to-a-signed-pdf.md` | a file exists (a draft, a decision, a note) |
 | 154 | Healthcare pack: a referral letter, a prior-authorization request form and a consent form, all made up | test "fills from its record with nothing left to explain" in `tests/packs.test.ts`; test "the clauses go the way the record says" in `tests/packs.test.ts` | a test or a CI job |
+| 155 | Research task: healthcare referrals and prior-authorization forms; what Da Vinci PAS covers and what stays on ... | `docs/STATE-OF-THE-ART.md` | a file exists (a draft, a decision, a note) |
 | 156 | FHIR input: read a Patient and Coverage bundle (synthetic data) as a record | test "a FHIR bundle of synthetic data" in `tests/batch.test.ts` | a test or a CI job |
 | 157 | A plain note with the healthcare examples that FormFill is not certified for anything and is not a payer's aut... | test "the gallery page lists every pack" in `tests/packs.test.ts`; `docs/PACKS.md` | a test or a CI job |
 | 158 | HR pack: offer letter, contract with optional clauses, new-starter form | test "fills from its record with nothing left to explain" in `tests/packs.test.ts` | a test or a CI job |
@@ -292,14 +300,20 @@ Written by `npm run evidence -- --write`. A tick with no row here cannot pass CI
 | 161 | Insurance pack: a certificate-style form in two yearly versions (made up, not ACORD's own): done as the flat P... | test "next year's form: links carry over" in `tests/pdfform.test.ts` | a test or a CI job |
 | 162 | Legal pack: an engagement letter, a court-style form, a notice with optional clauses | test "fills from its record with nothing left to explain" in `tests/packs.test.ts` | a test or a CI job |
 | 163 | Customer service pack: complaint reply, refund confirmation, account change letter | test "fills from its record with nothing left to explain" in `tests/packs.test.ts` | a test or a CI job |
+| 164 | Research task: customer-service letters and case systems | `docs/STATE-OF-THE-ART.md` | a file exists (a draft, a decision, a note) |
 | 165 | Education and public-sector pack: enrolment form, permit application | test "fills from its record with nothing left to explain" in `tests/packs.test.ts` | a test or a CI job |
 | 166 | Consumer pack: a personal set (job application, club membership, change of address) | test "fills from its record with nothing left to explain" in `tests/packs.test.ts` | a test or a CI job |
 | 167 | A gallery page in the docs listing every example with its report | test "the gallery page lists every pack" in `tests/packs.test.ts` | a test or a CI job |
 | 168 | Use-case pages for each pack, with the enterprise and the consumer angle | test "the gallery page lists every pack" in `tests/packs.test.ts`; `docs/PACKS.md` | a test or a CI job |
 | 170 | Blog drafts: one per pack (six files) | test "each pack has a draft post" in `tests/packs.test.ts` | a test or a CI job |
 | 171 | Stand-in proposer for Spanish, French, German, Portuguese and Hindi labels | test "Spanish, French, German, Portuguese or Hindi" in `tests/propose.test.ts` | a test or a CI job |
+| 172 | Right-to-left forms (Arabic, Hebrew): read and fill | test "Arabic and Hebrew" in `tests/languages.test.ts` | a test or a CI job |
+| 173 | CJK forms: read and fill, with the font limits stated | test "Japanese, Chinese and Korean" in `tests/languages.test.ts` | a test or a CI job |
+| 174 | Translate the web screen's wording: a strings file and two languages | test "no wording on the page is hard-coded" in `tests/page.test.ts`; test "a person picks Spanish" in `tests/page.test.ts` | a test or a CI job |
 | 175 | Web screen accessibility, first pass: every control named, changes announced, the PDF page view reachable by k... | test "used as a person uses it" in `tests/page.test.ts`; test "the page view of a PDF" in `tests/page.test.ts`; `docs/ACCESSIBILITY.md` | a test or a CI job |
+| 176 | Phone-width pass on every screen, including the page view | `docs/proof/phone-2-map.png`; `scripts/phone-pictures.ts` | a file exists (a draft, a decision, a note) |
 | 177 | Speed: a 200-page form and a 10,000-row CSV, measured | `docs/PERFORMANCE.md`; `examples/measure.ts` | a file exists (a draft, a decision, a note) |
+| 178 | Stream large CSV files instead of reading them whole | test "a large CSV is read one record at a time" in `tests/records.test.ts`; test "wherever a piece ends" in `tests/records.test.ts` | a test or a CI job |
 | 179 | Memory and time limits on uploads, with a zip-bomb test | test "built to swell on unpacking is refused" in `tests/hardening.test.ts` | a test or a CI job |
 | 180 | Fuzz the Word reader with broken files | test "three hundred damaged Word files" in `tests/hardening.test.ts`; test "damaged Word XML inside a sound zip" in `tests/hardening.test.ts` | a test or a CI job |
 | 181 | Fuzz the PDF reader with broken files | test "two hundred damaged PDFs" in `tests/hardening.test.ts` | a test or a CI job |
@@ -308,6 +322,11 @@ Written by `npm run evidence -- --write`. A tick with no row here cannot pass CI
 | 184 | Docs: `docs/LANGUAGES.md` and `docs/ACCESSIBILITY.md` | `docs/LANGUAGES.md`; `docs/ACCESSIBILITY.md` | a file exists (a draft, a decision, a note) |
 | 185 | Blog draft: "Forms are not only in English" | `docs/blog/forms-are-not-only-in-english.md` | a file exists (a draft, a decision, a note) |
 | 186 | Write the library reference (`docs/LIBRARY.md`) from the code, every exported name with a sentence (the freeze... | test "the library reference lists every exported name" in `tests/docs.test.ts` | a test or a CI job |
+| 187 | A stability promise: what will not change within 1.x | `README.md` | a file exists (a draft, a decision, a note) |
+| 188 | Outside security review, or a written self-review if none is arranged | `docs/SECURITY-REVIEW.md` | a file exists (a draft, a decision, a note) |
+| 189 | Fix every finding marked high | test "two people saving one form" in `tests/hardening.test.ts`; test "a file sent twice" in `tests/hardening.test.ts`; test "files and pages built to hold" in `tests/hardening.test.ts`; test "answers nobody once its last account is gone" in `tests/hardening.test.ts` | a test or a CI job |
 | 190 | Dependency and licence audit, with an SBOM file | CI job `test`; the licence list in the README was read from `npm sbom` on 2026-11-21 | a test or a CI job |
+| 194 | A recorded demo script (the steps, for the owner to record) | `docs/DEMO-SCRIPT.md` | a file exists (a draft, a decision, a note) |
+| 195 | Compare again with the state of the art and update the file | `docs/STATE-OF-THE-ART.md` | a file exists (a draft, a decision, a note) |
 | 196 | Contributor guide refresh, issue templates, a good-first-issues list | `.github/ISSUE_TEMPLATE/form-not-read-right.md`; `docs/GOOD-FIRST-ISSUES.md`; `.github/PULL_REQUEST_TEMPLATE.md` | a file exists (a draft, a decision, a note) |
 <!-- evidence:end -->

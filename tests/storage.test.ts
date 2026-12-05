@@ -16,7 +16,8 @@ const KINDS: Record<string, (dir: string) => Promise<Storage & { close?(): void 
   "one SQLite file": (dir) => sqliteStorage(join(dir, "deep", "forms.db")),
 };
 
-for (const [kind, open] of Object.entries(KINDS)) test(`a store in ${kind}: forms, maps, versions, filled files, the log, accounts and keys are kept and read back`, async () => {
+async function wholeStore(kind: keyof typeof KINDS): Promise<void> {
+  const open = KINDS[kind]!;
   const dir = mkdtempSync(join(tmpdir(), "formfill-storage-"));
   let files = await open(dir);
   const store = new Store(files).as("Ada");
@@ -66,4 +67,7 @@ for (const [kind, open] of Object.entries(KINDS)) test(`a store in ${kind}: form
   assert.deepEqual(await again.log.verify(), { ok: true, lines: 9 });
   files.close?.();
   assert.equal(existsSync(join(dir, "forms")), kind === "a folder", "the SQLite store keeps nothing beside its one file");
-});
+}
+
+test("a store in a folder: forms, maps, versions, filled files, the log, accounts and keys are kept and read back", () => wholeStore("a folder"));
+test("a store in one SQLite file: the same things are kept and read back, with nothing beside the one file", () => wholeStore("one SQLite file"));

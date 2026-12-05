@@ -26,6 +26,18 @@ First cut of FormFill as a tool of its own.
 - Never-fill rules see `userPassword` and agree between the reader and the typing code. A date box linked to today gets the local day.
 - A CSV in another encoding, or split by semicolons or tabs, is refused in words. Excel dates are dates, and an empty text no longer shifts the ones after it. A value Word cannot hold is flagged, not written.
 
+**Added (2026-12-04, branch `next`)**
+- A blank can take part of a field: the first or last words or letters.
+- Forms can be kept in one SQLite file, or in a storage of your own.
+- Clients for JavaScript and Python, and recipes for Zapier, Make and n8n. The server takes records as plain JSON.
+- PDF/A output. Right-to-left, Chinese, Japanese and Korean forms. The web screen in Spanish. Large CSV files read a piece at a time.
+
+**Fixed (2026-12-04, branch `next`)**
+- Changes to a form take turns: two saves at the same moment no longer lose one, and two forms of one name no longer overwrite each other.
+- A hand-off asked for twice at the same moment goes once.
+- A damaged Word file is refused, and a page or form built to hold the reader no longer does.
+- A server others can reach answers nobody once its last account is gone. It can listen on any address.
+
 **Docs (2026-11-23)**
 - README rebuilt so anyone can start from it: who it is for, a screenshot, configuration, how it works, limits, roadmap. Issue form for feature ideas added.
 
