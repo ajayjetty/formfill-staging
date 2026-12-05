@@ -30,6 +30,7 @@ Everything is committed and pushed to the private repo `ajayjetty/formfill-stagi
 | `main-fixes` | `b23fd87` | 23 fixed defects (the 5 from `v2`'s V4 re-check joined on 2026-12-04), each red on `main`'s code before its fix; the broad real-model run recorded (127 of 131 blanks) with its misses traced | 268 pass, 1 skipped; 35 of 35 breaks (2026-12-04) |
 | `quote` | `45e60f8` | Build 16: Quote, on `main-fixes`. The customer comes from the business's own records; every price from its rate card, never made up (a 300-case property test). `docs/QUOTE.md` | 276 pass, 1 skipped; 37 of 37 breaks (2026-12-04) |
 | `devtool` | `6e9d3a4` | Build 18: the form filler toolkit for developers, on `quote` (Quote's latest merged in). `inspect`, `fillWith`, `fillMany`, coded refusals, `formfill json`. `docs/DEVELOPERS.md` | 284 pass, 1 skipped; 40 of 40 breaks (2026-12-04) |
+| `next` | `b25a046` | Everything on `devtool`, plus 18 free tasks of V3 and V4 and a security self-review (`docs/SECURITY-REVIEW.md`). **Five serious faults are fixed here and only here**: two saves at the same moment losing one, two forms of one name overwriting each other, a file sent twice, small damaged files holding the server, a network server open once its last account is gone | 303 pass, 1 skipped; 47 of 47 breaks (2026-12-04) |
 | `v2` | `461f3a7` | The same first 16 fixes plus 5 from the V4 re-check (encodings, Excel dates, values Word cannot hold). All are now on `main-fixes`, `quote` and `devtool`; nothing here is missing from them | 265 pass, 1 skipped; 34 of 34 breaks |
 | `status-wip` | `a749e97` | A backup of a `STATUS.md` change; can be deleted | |
 
@@ -39,7 +40,7 @@ The one skipped test needs LibreOffice for PDF output.
 
 **Open:** V1's gate (the owner list below); the merges into `main`, which wait for the owner.
 
-**Next, proposed:** merge `main-fixes`, then `quote`, then `devtool`; let a model suggest rate codes for a quote (prices stay code, needs a paid run); publish the developer tool once FormFill is public.
+**Next, proposed:** merge `next`, which holds `main-fixes`, `quote` and `devtool` whole; or only `main-fixes`, if the hand test should stay small; let a model suggest rate codes for a quote (prices stay code, needs a paid run); publish the developer tool once FormFill is public.
 
 **To resume on another account:**
 
@@ -48,7 +49,7 @@ git clone https://github.com/ajayjetty/formfill-staging.git formfill && cd formf
 ```
 
 ```bash
-git checkout devtool && sh setup.sh
+git checkout next && sh setup.sh
 ```
 
 ```bash
@@ -167,7 +168,7 @@ Installs, builds and runs the demo (three made-up forms from a made-up CSV, no k
 
 - Ticked: 161 of 200 (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 129, 130, 131, 132, 133, 134, 137, 139, 142, 143, 144, 145, 150, 151, 152, 153, 154, 156, 157, 158, 159, 160, 161, 162, 163, 165, 166, 167, 168, 170, 171, 175, 177, 179, 180, 181, 182, 183, 184, 185, 186, 190, 196).
 - Waiting on the owner (or blocked behind an owner task) before this point: 16, 19, 20, 27, 72, 97, 98, 104.
-- Next task for a build session: none in V1. Tasks of V2 and later wait for V1's gate (see `VERSIONS.md`); their early ticks do not count yet.
+- Next task for a build session: none free in any version (2026-12-04). What is open on `next` waits for the owner, an account with a signing service, CI on `main`, or 1.0 being near. None in V1. Tasks of V2 and later wait for V1's gate (see `VERSIONS.md`); their early ticks do not count yet.
 
 ## Rules for whoever continues
 
