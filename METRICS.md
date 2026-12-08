@@ -20,7 +20,23 @@ Every figure here has a run behind it. Rules are written before the run they jud
 
 The 3 failures of 2026-12-07 are not in the quote code. The branch's commit acd206f (12-06, owner: roadmaps stay private) removed `ROADMAP.md` and `TASKS.md`, and three repo-wide tests still read them: test 26 (README links to `ROADMAP.md`), test 76 (ticked tasks in `TASKS.md` have evidence) and test 183 (every link between the repo's pages resolves; a page links to `ROADMAP.md`). Each fails with "no such file". Rule items 1, 3, 4 and 5 hold.
 
-## Real-model check (not run; needs the controller and Ajay's yes)
+## Real-model check: result (2026-12-07, run by the controller)
+
+| Item | Measured |
+|---|---|
+| Model | `claude-opus-5-5`, 1 request (log.jsonl: request 014921b9-2f67-4c20-bdbb-8961614f73e8) |
+| Tokens | 1,392 in, 509 out, 6.25 s (from the run's own log) |
+| Cost | $0.0157 (1,392 x $4 + 509 x $20 per million tokens); estimate was under $0.03 |
+| Rule item 1: data blanks linked | 17 of 17. The 12 single blanks (quote number, quote date, customer, site address, job, subtotal, discount percent, discount, tax percent, tax, total, valid until) each linked to the field of the same name; the 5 line fields (description, quantity, unit, price, amount) are one repeating row over `lines`. The rule text said "16" but its own list names 17; all 17 are linked |
+| Rule item 2: acceptance line | left for signing, no data linked |
+| Rule item 3: filled quote | map confirmed and filled with no model call (on a copy of the run's data folder). Every price is the rate card's (45.00, 65.00, 89.50, 12.75, 30.00), every quantity the job's, every amount the product; subtotal $287.50, discount (0%) $0.00, tax (8.25%) $21.24 on the taxable $257.50, total $308.74. No figure that is not in `rates.csv`, `job.json` or worked from them |
+| Verdict | **pass** |
+
+The model also wrote 4 notes for the person confirming (quote date against today, stored amounts against the lines, valid until against valid days, signature left blank). Notes are advice only; they change nothing filled.
+
+**Found during the check, not part of its rule:** the quote's date is the UTC day (`src/quote.ts:112`). The run was made on 2026-12-07 at 17:42 Pacific and the filled quote says "December 8, 2026", valid until "January 7, 2027". Any quote made in the US after 16:00 Pacific (19:00 Eastern) carries the next day's date and a validity a day too long. Open; the fix waits for the controller's word.
+
+## Real-model check: plan (written before the run)
 
 The quote's prices never come from a model. The one model call in the quote flow is `propose`: it reads the business's quote form and links each blank to a field of the priced quote. This check measures that call on the example quote form.
 
