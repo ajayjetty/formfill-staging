@@ -24,10 +24,32 @@ Every measured result, with its date, the data used, the baseline and pass or fa
 
 Fail on any one: the test fails, and the failure is listed here as measured.
 
-**Result:** not run yet.
+**Result (2026-12-07, laptop, branch commit `93214cd`, Node 22.20.0, Python 3.9.6): PASS.**
+
+| Check | Measured | Rule |
+|---|---|---|
+| Build and pack | exit 0; `formfill-0.1.0.tgz`, 159,427 bytes, 78 files | pass |
+| Offline install | exit 0, `added 19 packages`, no network error | pass |
+| Resolves from the install | `formfill` and `formfill/tool` resolve to `app/node_modules/formfill/dist/` | pass |
+| A. TypeScript library | exit 0; 7 blanks listed; "Filled 6 blanks, each with its source. 1 blank left for hand or signature."; `.docx` starts `PK` | pass |
+| B. Python through `formfill json` | exit 0; same 7 blanks and headline; `.docx` starts `PK` | pass |
+| C. `fill_many` from the shell | exit 0; `ok: true`; 2 results, both `ok: true`, both files start `PK` | pass |
+
+Notes, as measured:
+- The offline install worked because the 19 dependency packages were already in this Mac's npm cache. A developer with an empty cache needs the network once for them.
+- One check in the run script failed on its own wording: `require.resolve("formfill/package.json")` is refused because the package's `exports` does not list `package.json`. The resolution was then checked with `import.meta.resolve` (row above). Not a toolkit fault; noted because it was part of the run.
+- To build in the worktree, `node_modules` is a link to the FormFill folder's own install (lockfile identical to `main`).
 
 ## Free test suite rerun
 
 **Rule:** `npm run typecheck` clean and `npm test` with 0 failures. Baseline: 279 pass, 1 skipped (PDF output, needs LibreOffice), laptop, `devtool`, 2026-12-04.
 
-**Result:** not run yet.
+**Result (2026-12-07, laptop, commit `93214cd`): FAIL.** Typecheck clean. `npm test`: 285 tests, 281 pass, **3 fail**, 1 skipped (the same PDF test).
+
+| Failing test | Cause |
+|---|---|
+| `tests/claims.test.ts`: README, every file it links to exists | README links to `ROADMAP.md` |
+| `tests/evidence.test.ts`: every ticked task in TASKS.md has evidence | `TASKS.md` is gone |
+| `tests/quality.test.ts` L5: every link between the repo's pages points at a file | a page links to `ROADMAP.md` |
+
+All three come from commit `e9f33a0` ("roadmaps stay private"), which removed `ROADMAP.md` and `TASKS.md` but left the links and the tests that read them. No toolkit test failed (`tests/tool.test.ts` all pass). Fix not made yet: it means removing those links and retiring or repointing the TASKS.md test, which is beyond this test and is with the orchestrator to approve.

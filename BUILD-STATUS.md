@@ -18,6 +18,8 @@ What it does not do: it calls no model on its own in these paths, it is not on n
 | Part | State |
 |---|---|
 | Built | Yes, on `devtool` (commits `d733687`, `0335991`) |
+| Clean-install test (2026-12-07) | PASS: packed, installed offline into an empty folder, 3 examples run from the installed package. See METRICS.md |
+| Free suite rerun (2026-12-07) | 281 pass, 3 fail, 1 skipped. The 3 are links to the removed ROADMAP.md and TASKS.md, not the toolkit. See METRICS.md |
 | AI or real-data test | Not run for the toolkit. Free tests only. |
 | Hand test | Not run |
 | Open or closed | Open |
