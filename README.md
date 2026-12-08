@@ -11,7 +11,7 @@ You upload a form you already use: a letter, a contract, an application, as a Wo
 
 **How far to trust it today:** each bullet on this page is mapped to a test, a CI job or a file in [quality/CLAIMS.md](quality/CLAIMS.md). Not yet proven: no form saved by Microsoft Word or Google Docs has been tested, a real model has been run only once, on eight made-up forms (30 of 31 blanks right), and nobody outside the build has used it. FormFill is at 0.1.0, unreleased. See [Limits](#limits-and-known-issues).
 
-**Forms it fills today:** Word files (`.docx`), PDF forms that have fields, and PDFs with printed lines and no fields (where the lines are text). **Not yet:** a scanned form (unless you supply your own OCR), an old `.doc` file, or filling a form on a website in a real browser. A web form can be read, mapped and planned, and the code that types a plan into a page exists, but that code has only been run in a simulated page (see [ROADMAP.md](ROADMAP.md)). The full list of limits is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+**Forms it fills today:** Word files (`.docx`), PDF forms that have fields, and PDFs with printed lines and no fields (where the lines are text). **Not yet:** a scanned form (unless you supply your own OCR), an old `.doc` file, or filling a form on a website in a real browser. A web form can be read, mapped and planned, and the code that types a plan into a page exists, but that code has only been run in a simulated page (this is on the roadmap). The full list of limits is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ![The FormFill web screen: a loan agreement's blanks linked to record fields, confirmed and filled, with a report of where each value came from](docs/img/web-screen.png)
 
@@ -272,7 +272,7 @@ A PDF is made by a Word engine, so the form keeps its layout. Install [LibreOffi
 - **Applications and intake forms.** A form with a table of labelled cells, filled from what you already hold.
 - **Anything you must be able to stand behind.** The report shows a reviewer where every value came from before the form goes out.
 
-Priced quotes from your own rate card, every price traced to its row: [docs/QUOTE.md](docs/QUOTE.md). Twenty made-up forms across seven kinds of work, each shown before and after: [docs/PACKS.md](docs/PACKS.md). Worked examples for letters, contracts and applications: [docs/USE-CASES.md](docs/USE-CASES.md). How blanks are found, style by style: [docs/HOW-BLANKS-ARE-FOUND.md](docs/HOW-BLANKS-ARE-FOUND.md). Where this is going: [ROADMAP.md](ROADMAP.md).
+Priced quotes from your own rate card, every price traced to its row: [docs/QUOTE.md](docs/QUOTE.md). Twenty made-up forms across seven kinds of work, each shown before and after: [docs/PACKS.md](docs/PACKS.md). Worked examples for letters, contracts and applications: [docs/USE-CASES.md](docs/USE-CASES.md). How blanks are found, style by style: [docs/HOW-BLANKS-ARE-FOUND.md](docs/HOW-BLANKS-ARE-FOUND.md).
 
 ## For builders
 
@@ -336,7 +336,7 @@ FormFill moves one version at a time, and each must pass a written gate before t
 | V3 | April to August 2027 | Website forms with a yes, batches, audit, hand-offs | Waits for V2 |
 | V4 (`1.0`) | September to November 2027 | Industry packs, scale, a stability promise | Waits for V3 |
 
-Some later code exists already. It does not count as done until it is re-verified at its version. Month by month: [ROADMAP.md](ROADMAP.md).
+Some later code exists already. It does not count as done until it is re-verified at its version. The month-by-month plan is kept private.
 
 ## What will not change within 1.x
 

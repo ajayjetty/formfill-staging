@@ -1,4 +1,6 @@
-// The evidence behind every ticked task in TASKS.md, checked by machine.
+// The evidence behind every ticked task, checked by machine. The task list itself is in the private plan
+// (scripts/plan.mjs): where it is on this machine, every tick is checked against it; where it is not, every
+// piece of evidence listed here must still resolve.
 //   node scripts/evidence.mjs          prints what is missing, exits 1 if a ticked task has no evidence that resolves
 //   node scripts/evidence.mjs --write  also rewrites the evidence table in QUALITY-AUDIT.md
 //
@@ -8,6 +10,7 @@
 //   "ci:job"                  a CI job that must be in .github/workflows/ci.yml (its last result is in QUALITY-AUDIT.md)
 //   "hand:what"               something a person looked at once; weaker, and said to be weaker
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { planFile } from "./plan.mjs";
 
 const T = (file, words) => `tests/${file}.test.ts::${words}`;
 export const EVIDENCE = {
@@ -195,9 +198,11 @@ export const EVIDENCE = {
 
 const KIND = (e) => (e.startsWith("tests/") ? "test" : e.split(":")[0]);
 export function check() {
-  const tasks = readFileSync("TASKS.md", "utf8");
+  const plan = planFile("TASKS.md");
+  const tasks = plan ? readFileSync(plan, "utf8") : null;
   const ci = existsSync(".github/workflows/ci.yml") ? readFileSync(".github/workflows/ci.yml", "utf8") : "";
-  const ticked = [...tasks.matchAll(/^- \[x\] \*\*(\d+)\.\*\* (.*?)\. \*Proof:\*/gm)].map((m) => ({ n: Number(m[1]), text: m[2] }));
+  const ticked = tasks ? [...tasks.matchAll(/^- \[x\] \*\*(\d+)\.\*\* (.*?)\. \*Proof:\*/gm)].map((m) => ({ n: Number(m[1]), text: m[2] }))
+    : Object.keys(EVIDENCE).map((n) => ({ n: Number(n), text: `task ${n}` }));
   const problems = [];
   const rows = [];
   for (const t of ticked) {
@@ -212,13 +217,14 @@ export function check() {
     const kinds = new Set(evidence.map(KIND));
     rows.push({ ...t, evidence, strength: kinds.has("test") || kinds.has("ci") ? "a test or a CI job" : kinds.has("file") ? "a file exists (a draft, a decision, a note)" : "looked at once by hand" });
   }
-  for (const n of Object.keys(EVIDENCE)) if (!ticked.some((t) => t.n === Number(n))) problems.push(`task ${n} has evidence listed but is not ticked`);
-  return { ticked, rows, problems };
+  if (tasks) for (const n of Object.keys(EVIDENCE)) if (!ticked.some((t) => t.n === Number(n))) problems.push(`task ${n} has evidence listed but is not ticked`);
+  return { ticked, rows, problems, plan: !!tasks };
 }
 
 if (process.argv[1]?.endsWith("evidence.mjs")) {
   const { rows, problems, ticked } = check();
   for (const p of problems) console.error(p);
+  if (!check().plan) console.log("The task list is in the private plan, not on this machine: each listed piece of evidence was checked, not the ticks.");
   if (process.argv.includes("--write")) {
     const show = (e) => (e.startsWith("tests/") ? `test "${e.split("::")[1]}" in \`${e.split("::")[0]}\`` : e.startsWith("file:") ? `\`${e.slice(5)}\`` : e.startsWith("ci:") ? `CI job \`${e.slice(3)}\`` : e.slice(5));
     const table = ["| Task | What | Evidence | Strongest kind |", "|---|---|---|---|", ...rows.map((r) => `| ${r.n} | ${r.text.replace(/\|/g, "\\|").slice(0, 110)}${r.text.length > 110 ? "..." : ""} | ${r.evidence.map(show).join("; ").replace(/\|/g, "\\|")} | ${r.strength} |`)].join("\n");

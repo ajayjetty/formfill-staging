@@ -21,7 +21,7 @@ A lot of code for later versions was written early, in hours, before this order.
 | **V4** (September to November 2027) | 154 to 200 | 39 of 47 | no: early, re-verify at this version | 3 | 50 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
 <!-- progress:end -->
 
-The table and the gate status below are written by `npm run versions -- --write` from [TASKS.md](TASKS.md) and [quality/EVIDENCE.md](quality/EVIDENCE.md). CI fails when they are out of date.
+The table and the gate status below are written by `npm run versions -- --write` from the task list (kept in the private plan) and [quality/EVIDENCE.md](quality/EVIDENCE.md). CI fails when they are out of date.
 
 ## V1: fill a real Word form from one command
 

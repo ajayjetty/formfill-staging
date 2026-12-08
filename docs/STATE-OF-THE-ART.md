@@ -123,4 +123,4 @@ What others have and FormFill lacks, as of 2026-12-04 (the first list, of 2026-1
 
 ## 8. Not checked in this pass
 
-The documentation of browser-use, Stagehand and Skyvern in depth. PDFBox's licence at its repository. PDFtk. Word content controls (no first-hand page found). Password-manager autofill. How Salesforce and Freshdesk make documents from a case. What Da Vinci DTR fills from the record (its pages could not be read). Prices of any paid tool. Google Workspace merge add-ons from the marketplace. Each is a task in `TASKS.md`.
+The documentation of browser-use, Stagehand and Skyvern in depth. PDFBox's licence at its repository. PDFtk. Word content controls (no first-hand page found). Password-manager autofill. How Salesforce and Freshdesk make documents from a case. What Da Vinci DTR fills from the record (its pages could not be read). Prices of any paid tool. Google Workspace merge add-ons from the marketplace. Each is on the private roadmap.

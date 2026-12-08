@@ -35,4 +35,4 @@ A `Form` is plain JSON: keep it in your own database. A record source is anythin
 
 ## What it will not do for you
 
-It does not design forms, read values out of filled forms, or send anything anywhere. See `KNOWN_ISSUES.md` for the limits, and `ROADMAP.md` for PDF and website forms, which are planned and not built.
+It does not design forms, read values out of filled forms, or send anything anywhere. See `KNOWN_ISSUES.md` for the limits.
