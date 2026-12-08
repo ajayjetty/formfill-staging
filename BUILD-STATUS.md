@@ -27,7 +27,8 @@ What it does not do: choose which codes a job needs (the business does), track r
 | Merged | No. `quote` is not merged into FormFill `main` |
 | Pass rules | Written 2026-12-07 in `METRICS.md`, before any run: one for the free checks, one for the real-model check |
 | Real-model check | Command, model (`claude-opus-5-5`, one request) and estimate (under $0.03, from 52 measured earlier calls) in `METRICS.md`; not run, waits for the controller |
-| Open | Free-check rerun held: memory at 59% used on 12-07, over the 30 to 40% cap. Packages are linked from the FormFill checkout (same lock file), so the rerun needs no download |
+| Free-check rerun (12-07, 3bf2a6a) | Fail by the written rule: 273 pass, 3 fail, 1 skipped. All 8 quote tests pass; typecheck clean; 37 of 37 breaks; scan clean; 0 unused. The 3 failures are repo-wide tests that still read `ROADMAP.md` and `TASKS.md`, removed by acd206f on 12-06 |
+| Open | Removing those references touches 12 files outside the quote (README, 6 docs, 3 scripts, 2 tests); waits for the controller's word. Packages are linked from the FormFill checkout (same lock file) |
 
 ## How to run the tests
 

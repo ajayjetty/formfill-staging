@@ -16,6 +16,9 @@ Every figure here has a run behind it. Rules are written before the run they jud
 | Date | Commit | Data | Result | Pass or fail |
 |---|---|---|---|---|
 | 2026-12-04 | 23f6ffc..45e60f8 | made-up examples in `examples/quote/` | 271 pass, 1 skipped; 33 of 33 breaks; scan clean; 0 unused (branch record, not rerun here) | pass (recorded) |
+| 2026-12-07 | 3bf2a6a | made-up examples in `examples/quote/` | typecheck clean (2 s); `npm test` 277: 273 pass, 3 fail, 1 skipped (35 s); all 8 quote tests pass; 37 of 37 breaks caught (20 s); scan clean, 218 files; 0 of 36 files unused. Run through run-heavy.sh, nice 15, 1 worker | **fail** (rule item 2) |
+
+The 3 failures of 2026-12-07 are not in the quote code. The branch's commit acd206f (12-06, owner: roadmaps stay private) removed `ROADMAP.md` and `TASKS.md`, and three repo-wide tests still read them: test 26 (README links to `ROADMAP.md`), test 76 (ticked tasks in `TASKS.md` have evidence) and test 183 (every link between the repo's pages resolves; a page links to `ROADMAP.md`). Each fails with "no such file". Rule items 1, 3, 4 and 5 hold.
 
 ## Real-model check (not run; needs the controller and Ajay's yes)
 
