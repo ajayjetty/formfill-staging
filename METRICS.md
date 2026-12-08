@@ -34,7 +34,9 @@ The 3 failures of 2026-12-07 are not in the quote code. The branch's commit acd2
 
 The model also wrote 4 notes for the person confirming (quote date against today, stored amounts against the lines, valid until against valid days, signature left blank). Notes are advice only; they change nothing filled.
 
-**Found during the check, not part of its rule:** the quote's date is the UTC day (`src/quote.ts:112`). The run was made on 2026-12-07 at 17:42 Pacific and the filled quote says "December 8, 2026", valid until "January 7, 2027". Any quote made in the US after 16:00 Pacific (19:00 Eastern) carries the next day's date and a validity a day too long. Open; the fix waits for the controller's word.
+**Found during the check, not part of its rule:** the quote's date is the UTC day (`src/quote.ts:112`). The run was made on 2026-12-07 at 17:42 Pacific and the filled quote says "December 8, 2026", valid until "January 7, 2027". Any quote made in the US after 16:00 Pacific (19:00 Eastern) carries the next day's date and a validity a day too long.
+
+**Fixed 2026-12-07** (controller's yes): the date is the business's own calendar day (the machine's time zone, `TZ`). Test written first and seen to fail, then passing after the fix: "a quote is dated by the business's local day" (17:42 on 7 December in Los Angeles gives December 7, valid until January 6, 2027; 05:00 on 8 December in Tokyo gives December 8). After the fix: typecheck clean; quote tests 9 of 9; `npm test` 278: 274 pass, 3 fail (the same 3 repo-wide failures, with the FormFill lane), 1 skipped; 37 of 37 breaks caught; scan clean; 0 unused. No paid re-run: the model call does not touch the date.
 
 ## Real-model check: plan (written before the run)
 

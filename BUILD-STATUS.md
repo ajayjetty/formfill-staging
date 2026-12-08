@@ -27,7 +27,7 @@ What it does not do: choose which codes a job needs (the business does), track r
 | Merged | No. `quote` is not merged into FormFill `main` |
 | Pass rules | Written 2026-12-07 in `METRICS.md`, before any run: one for the free checks, one for the real-model check |
 | Real-model check (12-07) | Pass by its written rule: `claude-opus-5-5`, 1 request, $0.0157; 17 of 17 data blanks linked, signature line left for signing, filled quote total $308.74 with every figure from the rate card or job. Details in `METRICS.md` |
-| Date defect (found 12-07) | The quote's date is the UTC day (`src/quote.ts:112`): made at 17:42 Pacific on 12-07, it is dated December 8. Open, waits for the controller |
+| Date defect (found 12-07) | The quote's date is the UTC day (`src/quote.ts:112`): made at 17:42 Pacific on 12-07, it was dated December 8. Fixed 12-07: the business's own calendar day, with a test (quote tests now 9 of 9) |
 | Free-check rerun (12-07, 3bf2a6a) | Fail by the written rule: 273 pass, 3 fail, 1 skipped. All 8 quote tests pass; typecheck clean; 37 of 37 breaks; scan clean; 0 unused. The 3 failures are repo-wide tests that still read `ROADMAP.md` and `TASKS.md`, removed by acd206f on 12-06 |
 | Open | The 3 repo-wide failures are with the FormFill lane (controller, 12-07). Packages are linked from the FormFill checkout (same lock file) |
 

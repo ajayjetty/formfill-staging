@@ -109,7 +109,8 @@ export function quoteRecord(q: Quote, job: RecordRow, opts: { locale?: string; t
   const day = (d: Date) => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(d);
   const days = job.valid_days === undefined || job.valid_days === null || String(job.valid_days).trim() === "" ? null : String(job.valid_days).trim();
   if (days !== null && !/^\d{1,4}$/.test(days)) throw new Error(`"${days}" is not a whole number of days for how long the quote holds.`);
-  const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12));
+  // The business's own calendar day (the machine's time zone, set by TZ), held at noon UTC so adding days never crosses a clock change.
+  const start = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate(), 12));
   return {
     ...job,
     quote_date: day(start),

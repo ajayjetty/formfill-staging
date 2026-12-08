@@ -100,6 +100,21 @@ test("a quote holds for the days the job says, counted from the day it is made, 
   assert.equal(quoteRecord(q, {}).valid_until, undefined, "no validity given, none is made up");
 });
 
+test("a quote is dated by the business's local day, not the UTC day: an evening quote in California and a morning one in Tokyo", () => {
+  const q = priceQuote({ lines: [{ code: "LAB", quantity: "1" }], rates: RATES, currency: "USD" });
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = "America/Los_Angeles"; // 17:42 on 7 December there is 01:42 on 8 December UTC
+    let r = quoteRecord(q, { valid_days: "30" }, { today: new Date("2026-12-08T01:42:00Z") });
+    assert.deepEqual([r.quote_date, r.valid_until], ["December 7, 2026", "January 6, 2027"]);
+    process.env.TZ = "Asia/Tokyo"; // 05:00 on 8 December there is 20:00 on 7 December UTC
+    r = quoteRecord(q, { valid_days: "30" }, { today: new Date("2026-12-07T20:00:00Z") });
+    assert.deepEqual([r.quote_date, r.valid_until], ["December 8, 2026", "January 7, 2027"]);
+  } finally {
+    if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+  }
+});
+
 test("property: for 300 made-up rate cards and jobs, every figure is the rate card's or worked from it exactly, and none is made up", () => {
   let seed = 20261204;
   const rand = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };

@@ -64,5 +64,5 @@ const record = quoteRecord(q, { customer: "Ada Example" }); // fill any quote fo
 - One currency and one tax rate per quote. Tax is charged on the taxable lines after the discount, rounded once, to the cent, half away from zero.
 - A price may have two decimals at most, and a quantity three.
 - The rate card is read as it is: a rate that has changed since a quote was made is not tracked. Keep the filled quote and its report.
-- The quote's date is the day it is made, and `valid_until` is that day plus `valid_days`.
+- The quote's date is the day it is made, in the time zone of the machine running FormFill, and `valid_until` is that day plus `valid_days`. On a server kept in UTC, set `TZ` to the business's zone (for example `TZ=America/Los_Angeles`).
 - Choosing which codes a job needs is yours. A model could suggest them in a later version; it would still not set a price.
