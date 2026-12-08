@@ -66,7 +66,6 @@ Over the next year: PDF forms, then forms on websites.
 
 The website part has one rule I will not bend: **it fills, it shows you, and it waits.** Nothing is ever submitted without your yes. It will not solve a CAPTCHA, and it will not type a password or card details. If a form filler can press submit on its own, sooner or later it will press it on the wrong thing.
 
-The plan, month by month, is in `ROADMAP.md`, with the 200 tasks behind it in `TASKS.md`.
 
 ## Who this is for
 
