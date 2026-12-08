@@ -47,5 +47,5 @@ No cost in money is given, because no price is on file. Multiply the tokens by y
 - Reading and filling are plain code with no model call, so the time is the file work alone.
 - The long form was built by the test's own code. A long form saved by Word has more markup per paragraph and will be slower; that has not been measured.
 - Writing files to disk, making PDFs, and PDF forms are not in these numbers. A PDF conversion by LibreOffice takes far longer than a fill.
-- A CSV is read whole into memory. At these sizes that costs little; a file of millions of rows has not been tried.
+- A CSV file is read a piece at a time; a 400,000-row file was read one record at a time holding under 15 MB (`tests/records.test.ts`, 2026-12-04). Its speed was not measured.
 - One run on one machine is one data point.

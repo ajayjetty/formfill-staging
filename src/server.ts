@@ -8,7 +8,6 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, serverSettings } from "./config.js";
@@ -27,7 +26,12 @@ import { StaleForm, type Store } from "./store.js";
 
 const MAX_BODY = 25 * 1024 * 1024;
 const OPS: readonly string[] = ["equals", "notEquals", "greaterThan", "lessThan", "exists", "missing", "includes"];
-const PAGE = join(dirname(fileURLToPath(import.meta.url)), "..", "web", "index.html");
+const WEB = join(dirname(fileURLToPath(import.meta.url)), "..", "web");
+/** The page with its words in other languages put into it. "<" is escaped, so no wording can end the page's script. */
+async function page(): Promise<string> {
+  const words = JSON.stringify(JSON.parse(await readFile(join(WEB, "strings.json"), "utf8"))).replaceAll("<", "\\u003c");
+  return (await readFile(join(WEB, "index.html"), "utf8")).replace("const STRINGS = {};", () => `const STRINGS = ${words};`);
+}
 
 /** Values a person typed for fields a record lacks. One that is too long is refused whole: it is never cut short. */
 function typedValues(b: Record<string, unknown>): { typed?: Record<string, string>; typedBy?: string } {
@@ -65,15 +69,20 @@ async function json(req: IncomingMessage): Promise<Record<string, unknown>> {
   return value as Record<string, unknown>;
 }
 
-/** Records as the page sends them: { kind: "csv" | "json", text, name }. */
+/** Records as the page sends them, { kind: "csv" | "json", text, name }, or as a program does, { rows: [{...}], name }. */
 function recordsFrom(v: unknown): RecordSet {
-  const o = (v ?? {}) as { kind?: string; text?: string; name?: string };
-  if (typeof o.text !== "string" || !o.text.trim()) throw new HttpError(400, "Choose a records file first.");
+  const o = (v ?? {}) as { kind?: string; text?: string; name?: string; rows?: unknown };
+  if (o.rows === undefined && (typeof o.text !== "string" || !o.text.trim())) throw new HttpError(400, "Choose a records file first.");
+  if (o.rows !== undefined && (!Array.isArray(o.rows) || !o.rows.length || o.rows.some((r) => !r || typeof r !== "object" || Array.isArray(r)))) throw new HttpError(400, "rows must be a list of records, each a set of field names and values.");
   const name = String(o.name ?? "records").replace(/[^\w. -]+/g, "").slice(0, 80) || "records";
-  try { return o.kind === "json" ? fromJsonValue(JSON.parse(o.text), name) : fromCsvText(o.text, name); }
+  try { return o.rows !== undefined ? fromJsonValue(o.rows, name) : o.kind === "json" ? fromJsonValue(JSON.parse(o.text!), name) : fromCsvText(o.text!, name); }
   catch (e) { throw new HttpError(400, e instanceof Error ? e.message : "Could not read those records."); }
 }
 
+/** Whether an address can be reached from this machine only. */
+export const isLocal = (host: string): boolean => host === "127.0.0.1" || host === "localhost" || host === "::1";
+
+/** The web screen and the routes behind it. With no `host` it answers this machine only. */
 export async function startServer(opts: { port: number; store: Store; host?: string }): Promise<Server> {
   const { store: base, port } = opts;
   const settings = serverSettings();
@@ -96,6 +105,8 @@ export async function startServer(opts: { port: number; store: Store; host?: str
 
     // Sign-in is on as soon as one account exists. Then every request but the page itself, the state and the sign-in needs a session.
     const authOn = (await base.accounts.on()) || (await base.keys.on());
+    // Checked on every request, not only at the start: the last account can be removed while the server runs.
+    if (!authOn && !isLocal(host)) throw new HttpError(403, "This server can be reached from other machines and has no account and no key, so it answers nobody. Add an account first.");
     const token = /(?:^|;\s*)formfill_session=([A-Za-z0-9_-]+)/.exec(String(req.headers.cookie ?? ""))?.[1];
     // A program sends a key; a person's browser sends a session cookie.
     const bearer = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ""))?.[1];
@@ -106,12 +117,14 @@ export async function startServer(opts: { port: number; store: Store; host?: str
     const store = base.as(account?.name ?? "web screen", requestId);
     const need = (role: Role) => { if (authOn && (!account || !may(account, role))) throw new HttpError(403, `Your account may not do this. It needs the "${role}" role.`); };
 
-    const url = new URL(req.url ?? "/", `http://${host}:${port}`);
-    const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    // The server's own address plays no part in reading the path, so any address may be listened on.
+    let url: URL, parts: string[];
+    try { url = new URL(req.url ?? "/", "http://localhost"); parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent); }
+    catch { throw new HttpError(400, "That address cannot be read."); }
     const method = req.method ?? "GET";
 
     if (method === "GET" && url.pathname === "/") {
-      return send(200, await readFile(PAGE), "text/html; charset=utf-8", { "content-security-policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'" });
+      return send(200, await page(), "text/html; charset=utf-8", { "content-security-policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'" });
     }
     if (parts[0] !== "api") throw new HttpError(404, "Not found.");
 
@@ -243,11 +256,10 @@ export async function startServer(opts: { port: number; store: Store; host?: str
       return send(200, { report: filled.report, ...(pdfProblem ? { pdfProblem } : {}), missing: missingFields(form, set.records[i]).filter((m) => !(b.typed as Record<string, string> | undefined)?.[m.field]), files: { docx: `${base}.${filled.ext}`, kind: filled.ext, report: `${base}.report.md`, pdf: pdf ? `${base}.pdf` : null }, pdfEngine: docxPdfEngine() });
     }
     if (parts[3] === "out" && parts[4] && method === "GET") {
-      let path;
-      try { path = store.outPath(id, parts[4]); } catch { throw new HttpError(400, "Not a file name."); }
-      if (!existsSync(path)) throw new HttpError(404, "No such file.");
-      const type = path.endsWith(".pdf") ? "application/pdf" : path.endsWith(".md") ? "text/markdown; charset=utf-8" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-      return send(200, await readFile(path), type, { "content-disposition": `attachment; filename="${parts[4]}"` });
+      const made = await store.made(id, parts[4]).catch(() => { throw new HttpError(400, "Not a file name."); });
+      if (!made) throw new HttpError(404, "No such file.");
+      const type = parts[4].endsWith(".pdf") ? "application/pdf" : parts[4].endsWith(".md") ? "text/markdown; charset=utf-8" : parts[4].endsWith(".json") ? "application/json; charset=utf-8" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      return send(200, made, type, { "content-disposition": `attachment; filename="${parts[4]}"` });
     }
     throw new HttpError(404, "Not found.");
   };

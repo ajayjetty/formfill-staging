@@ -40,7 +40,7 @@ One place: `proposeWithAnthropic` in `src/propose.ts`. It is the only file that 
 
 ## Where things are kept
 
-`src/store.ts` is the only code that writes a form to disk. Everything is plain files in one data folder:
+`src/store.ts` is the only code that writes a form. It writes named files to a `Storage` (`src/storage.ts`): a plain folder unless told otherwise.
 
 ```text
 <data folder>/forms/<id>/form.docx or form.pdf   the form as uploaded
@@ -51,7 +51,7 @@ One place: `proposeWithAnthropic` in `src/propose.ts`. It is the only file that 
 <data folder>/accounts.json, keys.json           sign-in accounts and program keys, as hashes (src/auth.ts)
 ```
 
-There is no database. One data folder is one organisation's forms: there is no wall between accounts inside it.
+`new Store(await sqliteStorage("forms.db"))` keeps the same names in one SQLite file instead; the command always uses the folder. A builder can meet `Storage` with a store of their own, Postgres for one; none is written or tested here. One data folder is one organisation's forms: there is no wall between accounts inside it.
 
 ## Settings
 

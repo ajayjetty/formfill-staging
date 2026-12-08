@@ -29,5 +29,9 @@ One row per bullet of [README.md](../README.md). A proof is a named test (its fi
 | The same form, map, record and date give the sam | tests/claims.test.ts: "README: "the same form, map, record and date give the same document, byte for byte"" |
 | A fill refuses a form file that differs from the | tests/form.test.ts: "a fill refuses a file that is not the one the map was confirmed on"<br>tests/form.test.ts: "a map cannot be confirmed while a blank is unlinked" |
 | Read SECURITY.md before putting it in front of u | file SECURITY.md<br>tests/auth.test.ts: "with accounts, the web screen needs a sign-in"<br>tests/server.test.ts: "the server only answers this machine's own page" |
+| A data folder written by any 1.x version is read | tests/quality.test.ts: "K1: a data folder saved on 2026-11-21 is still read" |
+| A form, a map and a record that gave a filled fi | tests/tool.test.ts: "fillWith fills from your map with no model, and the same request gives the same bytes"<br>NOT PROVEN: across versions, as there is no 1.0 yet |
+| The names in docs/LIBRARY.md, the commands, the | tests/docs.test.ts: "the library reference lists every exported name"<br>NOT PROVEN: across versions, as there is no 1.0 yet |
+| The rules stay: a person confirms the map, a fil | tests/form.test.ts: "changing the map or the rules clears the earlier yes"<br>tests/quality.test.ts: "A2: the boundaries are kept by a check"<br>tests/quality.test.ts: "F4: a yes is for one file going to one place" |
 
 The README's longer sections are checked whole rather than by bullet: its walk-through is run command by command and its printed output compared (`tests/claims.test.ts`), every file it links to must exist, and the pages it points to are run the same way (`tests/walkthrough.test.ts`).

@@ -6,7 +6,7 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 
 - **Word `.docx` forms and PDF forms with fields.** Flat PDFs (no fields) are filled only where their blanks are printed as text: see `docs/FLAT-PDFS.md`. No scans, no XFA forms, no old `.doc` files, no Google Docs (export to `.docx` first). Forms on websites can be read, mapped and planned; the code that types a plan into a page has run only in a simulated page, and the browser extension has never been loaded in a browser. See `docs/WEB-FORMS.md` (static HTML only from the command, tested on a made-up site only). FormFill never submits a page. PDF limits are listed in `docs/PDF-FORMS.md`: field names rather than printed labels, Western European letters only, no clauses, repeats or pictures, and no PDF made by another program tested yet.
 - **A blank is found only if it is printed as one**: underscores, `[ ]`, `( )` holding spaces, a name in `< >` or `{ }`, or an empty table cell beside a label. A bare label with nothing after it ("Use:"), or a name in round brackets ("(Start Date)"), is not found. Retype it as a line of underscores or a `{name}`.
-- **Body, headers, footers, footnotes and endnotes.** Blanks in text boxes, shapes and comments are not found or filled. Optional clauses work in the body only.
+- **Body, headers, footers, footnotes and endnotes.** Blanks in text boxes are found on made-up markup (no Word-saved file tested); those in other shapes and comments are not found or filled. Optional clauses work in the body only.
 - **Values go in as the record has them unless the link asks for a format** (a long, short or ISO date; money in a currency; a number with set decimals; capitals or lower case). A date like "03/04/2027" is not read, because it could be either order: it goes in as written and is flagged. A value that repeats what the form prints around the blank ("$" before it, "days" after it) drops the repeat, and the report says so.
 - **Clause rules are plain.** A rule holds when all its conditions hold, or, set to "any", when one does (the "any" setting is in the library and the form file; the command and the screen write "all" rules, and two rules for one clause act as "either"). `includes` tests a list field for a whole item; there is no search inside words. A clause may sit inside another and goes when the outer one goes.
 - **Clause markers are typed into the Word file by you.** Nothing guesses which paragraphs are optional.
@@ -26,10 +26,11 @@ What FormFill does not do, or has not been proven to do. Stated plainly so nobod
 ## Not yet proven
 
 - **PDF output is proven with LibreOffice on Linux only**, in this repository's CI, on the three example forms. It has not been run on macOS or Windows, or with Gotenberg. Nobody has yet looked at the PDFs by eye. A font your machine lacks will be swapped and lines can move.
+- **PDF/A has been asked of stand-in converters only.** FormFill checks that the file comes back marked as PDF/A; it does not check it against the standard. No real converter has been run with `--pdfa` yet.
 - **A real model has been run once**, on 2026-11-22, on eight small made-up forms: 30 of 31 blanks right. It left "borrower address" for a person where `street_address` was expected. Accuracy on real forms is unknown. If the model declines or fails you get a plain error and can link by hand.
 - **No form saved by Microsoft Word or Google Docs is tested yet.** The tests cover the three example forms built by this project's own code, and twelve made-up forms in `examples/corpus/` saved as `.docx` by a different writer (macOS `textutil`). That writer drops tables, so tables are tested only on this project's own files. The engine was used on real forms before it was lifted, but none is in this repository.
 - **Filled files were checked by reading their text back**, with the project's own reader and with macOS `textutil`. They were not opened in Microsoft Word on the build machine.
-- **Speed has been measured once**, on generated files: see `docs/PERFORMANCE.md`. A long form saved by Word, PDF forms, and files of millions of rows have not been measured. A CSV is read whole into memory. A CSV row with more cells than the first row has columns is refused, not trimmed.
+- **Speed has been measured once**, on generated files: see `docs/PERFORMANCE.md`. A long form saved by Word, PDF forms, and files of millions of rows have not been measured. A CSV file is read a piece at a time, but the command and `fromCsvFile` hold all its records; `eachCsvRecord` gives them one at a time. A CSV row with more cells than the first row has columns is refused, not trimmed.
 
 ## The web screen and storage
 
@@ -78,6 +79,14 @@ Two things that pass with a stated exception:
 ## Row numbers in CSV files
 
 - **`--row N` and the row a report names are different numbers.** `--row 1` is the first record, which a report calls "row 2" (the header is row 1). A blank line or a cell spanning lines widens the gap. Pick by value with `--where field=value` when it matters.
-- **Saving typed values back to a CSV drops blank lines**, so the row numbers of later records can change after a save.
 - **Only the first row with too many cells is named** when a CSV is refused.
 
+## Found while re-checking V2
+
+- **Numbers are read only as 1234.5 or 1,234.50**, with a sign, brackets or a currency mark. A number written another way (1.234,56) goes in as the record has it and is flagged.
+- **A flat PDF with any blank printed sideways is refused whole.**
+- **A tick box in a PDF or on a page with a value that is neither yes nor no is flagged**, where it used to be left unticked.
+- **A model can take a date for today's.** In the broad run it linked "Date filed" to the date of the fill. Nothing in code catches that; read every date when you confirm.
+- **A model proposes no formats.** A date or an amount it links prints as the record has it until you set a format.
+- **A CSV must be UTF-8 (or UTF-16 with its mark) with commas.** Another encoding, semicolons or tabs are refused in words.
+- **Excel:** a time of day and how a number is shown (currency, leading zeros) are not read. Keep a postcode or a phone number as text in the sheet.

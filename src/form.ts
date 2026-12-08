@@ -5,16 +5,18 @@
  * and one record and writes the values in (no model either). The only model call anywhere is the
  * proposal of the map (propose.ts), and a person confirms that before any fill is allowed.
  */
+import { wholeXml } from "./markup.js";
 import { mapHashOf } from "./audit.js";
 import { fileHashOf } from "./hash.js";
 import PizZip from "pizzip";
 import { decideClauses, type ClauseRule } from "./clauses.js";
-import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, sideParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming } from "./docx.js";
+import { EMPTY_CELL_LINE, applyClauseBlocks, blanksIn, fillDocx, fillLetterheadPart, findClauseBlocks, formBytes, sideParts, placesInText, printedBlanks, textOf, xmlToText, type BlankNaming, PRINTED_BLANK, UNPRINTABLE } from "./docx.js";
 import type { Blank, FieldMap, Form, Link, RecordRow } from "./model.js";
 import { asFormat, formatSaid, formatValue } from "./format.js";
-import { fieldsOfLink, valueOf } from "./values.js";
+import { fieldsOfLink, valueOf, ticked } from "./values.js";
 import { pictureFromDataUri, placePictures, readPicture, type Picture } from "./image.js";
 import { withWordFieldsAsBlanks } from "./wordfields.js";
+import { boxesBack, boxesOut, withOneCopyOfTextBoxes } from "./textbox.js";
 import { withChangesAccepted } from "./tracked.js";
 import { expandRepeats, findRepeats, withoutRepeats, type Repeat } from "./repeat.js";
 import { buildReport, type ClauseRow, type FillReport, type ReportRow } from "./report.js";
@@ -43,7 +45,7 @@ function withoutMarkers(text: string): { text: string; clausesAt: (pos: number) 
   return { text: out, clausesAt: (pos) => spans.find((s) => pos >= s.from && pos < s.to)?.clauses ?? [] };
 }
 
-const tidy = (s: string) => s.replace(/[_\s]+/g, " ").trim();
+const tidy = (s: string) => s.replace(/[_＿\s]+/g, " ").trim();
 
 const DOC = "word/document.xml";
 const bodyXml = (file: Buffer): string => new PizZip(file).file(DOC)?.asText() ?? "";
@@ -54,14 +56,17 @@ function withBodyXml(file: Buffer, xml: string): Buffer {
 }
 
 /** The form as it is read and filled: Word's own fields written as printed blanks, and empty value cells given a line. */
-const prepared = (file: Buffer): Buffer => formBytes(withWordFieldsAsBlanks(withChangesAccepted(file).file));
+const prepared = (file: Buffer): Buffer => {
+  const ready = formBytes(withWordFieldsAsBlanks(withOneCopyOfTextBoxes(withChangesAccepted(file).file)));
+  const body = bodyXml(ready), out = boxesOut(body);
+  return out === body ? ready : withBodyXml(ready, out);
+};
 
 /** The blanks of one text (the body, or one header or footer), without ids. */
 function blanksOfText(text: string, clausesAt: (pos: number) => string[]): Array<Omit<Blank, "id">> {
   const lines = text.split("\n");
   const lineStarts: number[] = [];
   lines.reduce((n, l) => { lineStarts.push(n); return n + l.length + 1; }, 0);
-  const BLANK_RUN = /<<[^<>\n]{1,60}>>|<[^<>\s][^<>\n]{0,59}>|\{\{[^{}\n]{1,60}\}\}|\{[^{}\n]{1,60}\}|\[[ _\u00a0]+\]|\([ _\u00a0]{3,}\)|_{3,}/g;
   const hasWords = (t: string) => /[\p{L}\p{N}]/u.test(t);
   return printedBlanks(text).map((p): Omit<Blank, "id"> => {
     const places = placesInText(text, p.token);
@@ -76,11 +81,11 @@ function blanksOfText(text: string, clausesAt: (pos: number) => string[]): Array
     const clause = enclosing[enclosing.length - 1];
     // The words that name this blank: its own name; else a caption printed straight after it ("____ (phone)"), led by the
     // words that open its line; else the words between the blank before it and itself; else the words left of or above it.
-    const earlier = Array.from(line.slice(0, at).matchAll(BLANK_RUN));
+    const earlier = Array.from(line.slice(0, at).matchAll(PRINTED_BLANK));
     const lastEarlier = earlier[earlier.length - 1];
-    const between = tidy(line.slice(lastEarlier ? lastEarlier.index! + lastEarlier[0].length : 0, at)).replace(/^\([^()]*\)\s*/, "").replace(/^[\s,;.:)]+/, "").replace(/[:\s]+$/, "");
-    const opening = tidy(line.slice(0, earlier[0]?.index ?? at)).replace(/[:\s]+$/, "");
-    const caption = /^\s*\(([^()]+)\)/.exec(line.slice(at + p.part.length))?.[1]?.trim();
+    const between = tidy(line.slice(lastEarlier ? lastEarlier.index! + lastEarlier[0].length : 0, at)).replace(/^[(（][^()（）]*[)）]\s*/, "").replace(/^[\s,;.:)、。，；：）]+/, "").replace(/[:：\s]+$/, "");
+    const opening = tidy(line.slice(0, earlier[0]?.index ?? at)).replace(/[:：\s]+$/, "");
+    const caption = /^\s*[(（]([^()（）]+)[)）]/.exec(line.slice(at + p.part.length))?.[1]?.trim();
     const label = tidy(named ?? "") || (caption ? `${hasWords(opening) ? `${opening} ` : ""}(${caption})` : hasWords(between) ? between : tidy(p.rowLabel)) || "Blank";
     const cut = (t: string, n: number, fromEnd: boolean) => { const w = t.trim().split(/\s+/).filter(Boolean); return (fromEnd ? w.slice(-n) : w.slice(0, n)).join(" "); };
     return {
@@ -191,7 +196,10 @@ export function notADocx(file: Buffer): string | null {
   if (tooBig) return tooBig;
   let zip;
   try { zip = new PizZip(file); } catch { return `That file is damaged or is not a Word .docx file. ${only}`; }
-  if (zip.file("word/document.xml")) return null;
+  if (zip.file("word/document.xml")) {
+    const broken = zip.file(/^word\/(?:document|(?:header|footer)\d*|footnotes|endnotes)\.xml$/).find((part) => { try { return !wholeXml(part.asText()); } catch { return true; } }); // a part that will not unpack is damaged too
+    return broken ? "That Word file is damaged: part of its text is cut short or out of order. Open it in Word and save a clean copy." : null;
+  }
   if (zip.file("mimetype")?.asText().includes("opendocument")) return `That file is an OpenDocument (.odt) file. ${only} Open it in your editor and save a copy as Word (.docx).`;
   if (zip.file("xl/workbook.xml")) return `That file is a spreadsheet. ${only}`;
   if (zip.file("ppt/presentation.xml")) return `That file is a slide deck. ${only}`;
@@ -220,7 +228,8 @@ export function newForm(file: Buffer, name: string, fileName = "form.docx"): For
   return { id, name, fileName, fileHash: fileHashOf(file), blanks, clauses, ...(repeats.length ? { repeats } : {}), ...(choices.length ? { choices } : {}), ...(Object.keys(clauseParents).length ? { clauseParents } : {}), ...(withChangesAccepted(file).had ? { trackedChanges: true } : {}), map: {}, rules: [], proposedBy: null, confirmedAt: null, createdAt: new Date().toISOString() };
 }
 
-const LINK_KINDS = ["record", "tick", "image", "join", "sum", "dateplus", "today", "fixed", "by_hand", "signing", "ignore"];
+/** Every kind of link a map can hold. */
+export const LINK_KINDS = ["record", "tick", "image", "join", "sum", "part", "dateplus", "today", "fixed", "by_hand", "signing", "ignore"];
 
 /** A link as given by a person, a file or a model, checked. Null for anything that is not one. */
 export function asLink(v: unknown): Link | null {
@@ -245,6 +254,11 @@ export function asLink(v: unknown): Link | null {
     if (list.length < 2 || list.length > 12) return null;
     if (o.fill === "join") return { fill: "join", fields: list, ...(typeof o.with === "string" ? { with: o.with.slice(0, 10) } : {}) };
     return { fill: "sum", fields: list, ...(typeof o.currency === "string" && /^[A-Za-z]{3}$/.test(o.currency) ? { currency: o.currency.toUpperCase() } : {}) };
+  }
+  if (o.fill === "part") {
+    const count = o.count === undefined ? 1 : Number(o.count);
+    if (typeof o.field !== "string" || !o.field.trim() || !Number.isInteger(count) || count < 1) return null;
+    return (o.take === "first" || o.take === "last") && (o.of === "words" || o.of === "letters") ? { fill: "part", field: o.field.trim(), take: o.take, count, of: o.of } : null;
   }
   if (o.fill === "dateplus") {
     const days = Number(o.days);
@@ -427,16 +441,17 @@ export function fillForm(input: FillInput): Filled {
       return row;
     }
     if (link.fill === "tick") {
-      const has = String(record[link.field] ?? "").trim();
-      const from = `${input.recordFrom}, field "${link.field}"`;
-      const box = /^([\[(])[ _\u00a0]+([\])])$/.exec(b.part);
+      const got = valueOf(link, record, { recordFrom: input.recordFrom, today, locale, typed: input.typed, typedBy: input.typedBy, typedAt: input.today });
+      const has = got.raw.trim(), from = got.from;
+      const box = /^([\[(［（])[ _＿\u00a0\u3000]+([\])］）])$/.exec(b.part);
       if (!box) return { ...base, state: "not_placed", value: null, source: from, note: "Not written: this blank is not a tick box.", problem: true };
       if (!has) return { ...base, state: "missing", value: null, source: `${from} is empty, so the box could not be decided.`, problem: true };
-      const yes = link.equals ? has.toLowerCase() === link.equals.toLowerCase() : ["yes", "y", "true", "x", "1"].includes(has.toLowerCase());
+      const yes = ticked(link, has);
+      if (yes === null) return { ...base, state: "not_placed", value: null, source: from, note: `Not written: "${has}" is not a yes or a no. Link the box with a tick rule that names the value.`, problem: true };
       if (!yes) return { ...base, state: "left", value: null, source: `${from} is "${has}"; the box is ticked ${link.equals ? `when it is "${link.equals}"` : "when it says yes"}. Left unticked.`, problem: false };
-      const ticked = `${box[1]}x${box[2]}`;
-      const row: ReportRow = { ...base, state: "filled", value: ticked, source: `${from} is "${has}"`, problem: false };
-      values[b.token] = ticked; naming[b.token] = { part: b.part };
+      const mark = `${box[1]}x${box[2]}`;
+      const row: ReportRow = { ...base, state: "filled", value: mark, source: `${from} is "${has}"`, problem: false };
+      values[b.token] = mark; naming[b.token] = { part: b.part };
       pending.set(b.id, row);
       return row;
     }
@@ -449,12 +464,27 @@ export function fillForm(input: FillInput): Filled {
     const raw = got.raw;
     const source = got.from;
     if (!raw.trim()) return { ...base, state: "missing", value: null, source: `${source} is empty.`, problem: true };
+    // A one-space box beside words is a tick box when the record says a plain yes or no, whichever way it was linked. A wide box, or any other value, takes the words.
+    const tickBox = link.fill === "record" && !link.format && /^(?:\[[ \u00a0\u3000]\]|［[ \u00a0\u3000]］)$/.test(b.part);
+    const yes = tickBox ? ticked(link, raw) : null;
+    if (yes === false) return { ...base, state: "left", value: null, source: `${source} is "${raw.trim()}". Left unticked.`, problem: false };
+    if (tickBox && yes) {
+      const mark = b.part.startsWith("［") ? "［x］" : "[x]";
+      const row: ReportRow = { ...base, state: "filled", value: mark, source: `${source} is "${raw.trim()}"`, problem: false };
+      if (b.where) for (const part of b.where) ((partValues[part] ??= {})[b.token] = mark);
+      else { values[b.token] = mark; naming[b.token] = { part: b.part }; }
+      pending.set(b.id, row);
+      return row;
+    }
     const shaped = link.fill === "record" && link.format ? formatValue(raw, link.format, locale) : { value: raw };
+    if (UNPRINTABLE.test(shaped.value)) return { ...base, state: "not_placed", value: null, source, note: "Not written: the value holds a control character or half a letter, which would make a file Word cannot open.", problem: true };
     const fit = fitValue(shaped.value, b);
     const said = [link.fill === "record" && link.format && !shaped.failed ? `written ${formatSaid(link.format)}; the record has "${raw.trim()}"` : "", shaped.failed ?? "", fit.note ?? ""].filter(Boolean).join("; ");
+    // Wide brackets around a space are part of the sentence (age（　　）), so they stay around the value.
+    const written = b.part.startsWith("（") ? `（${fit.value}）` : fit.value;
     const row: ReportRow = { ...base, state: "filled", value: fit.value, source, ...(said ? { note: said } : {}), problem: !!shaped.failed };
-    if (b.where) for (const part of b.where) ((partValues[part] ??= {})[b.token] = fit.value);
-    else { values[b.token] = fit.value; naming[b.token] = { part: b.part }; }
+    if (b.where) for (const part of b.where) ((partValues[part] ??= {})[b.token] = written);
+    else { values[b.token] = written; naming[b.token] = { part: b.part }; }
     pending.set(b.id, row);
     return row;
   });
@@ -464,6 +494,7 @@ export function fillForm(input: FillInput): Filled {
   const result = fillDocx(expanded ? withBodyXml(ready, expanded.xml) : ready, values, include, form.blanks.filter((b) => !b.where).map((b) => b.token), undefined, naming);
   let filledFile = cleared.size ? withoutClearedMarks(result.buffer) : result.buffer;
   if (Object.keys(pictureMarks).length) filledFile = placePictures(filledFile, pictureMarks).buffer;
+  if (bodyXml(filledFile).includes("<!--ffbox")) filledFile = withBodyXml(filledFile, boxesBack(bodyXml(filledFile)));
   const filledIn: Record<string, string[]> = {};
   for (const [part, vals] of Object.entries(partValues)) {
     const partNaming = Object.fromEntries(form.blanks.filter((b) => b.where?.includes(part) && vals[b.token] !== undefined).map((b) => [b.token, { part: b.part }]));

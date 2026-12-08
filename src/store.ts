@@ -1,19 +1,18 @@
 /**
- * Forms on file, kept as plain files in one folder:
+ * Forms on file, kept as named files in one folder, or in any other `Storage` (one SQLite file):
  *
  *   <dataDir>/forms/<id>/form.docx    the form as uploaded (form.pdf for a fillable PDF)
  *   <dataDir>/forms/<id>/form.json    what was read from it, the map, the rules, the yes
  *   <dataDir>/forms/<id>/out/         filled files and their reports
  */
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import { createHmac } from "node:crypto";
-import { join } from "node:path";
 import type { Form } from "./model.js";
 import { readForm } from "./any.js";
+import { LINK_KINDS } from "./form.js";
 import { carryOver, type CarryOver } from "./versions.js";
 import { AuditLog, mapHashOf, type LogEntry } from "./audit.js";
 import { Accounts, ApiKeys } from "./auth.js";
+import { folderStorage, type Storage } from "./storage.js";
 
 /** Thrown when a form is saved from a copy that is older than the one on file. */
 export class StaleForm extends Error {
@@ -21,7 +20,7 @@ export class StaleForm extends Error {
 }
 
 const linkWords = (l: Form["map"][string] | undefined): string =>
-  !l ? "not linked" : l.fill === "record" || l.fill === "tick" || l.fill === "image" || l.fill === "dateplus" ? `${l.fill} ${l.field}` : l.fill === "join" || l.fill === "sum" ? `${l.fill} ${l.fields.join("+")}` : l.fill === "fixed" ? "fixed text" : l.fill;
+  !l ? "not linked" : l.fill === "record" || l.fill === "tick" || l.fill === "image" || l.fill === "dateplus" || l.fill === "part" ? `${l.fill} ${l.field}` : l.fill === "join" || l.fill === "sum" ? `${l.fill} ${l.fields.join("+")}` : l.fill === "fixed" ? "fixed text" : l.fill;
 
 /** What changed in a map, blank by blank, from what to what: for the log. Links and rules only; never a record's values. */
 function linkChanges(before: Form, after: Form): string {
@@ -34,7 +33,7 @@ function linkChanges(before: Form, after: Form): string {
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 
-/** Forms on file as plain files in one folder, with the log, the accounts and the keys beside them. */
+/** Forms on file, in one folder or another storage, with the log, the accounts and the keys beside them. */
 export class Store {
   /** The record of what was done with these forms. Only ever added to. */
   readonly log: AuditLog;
@@ -62,10 +61,13 @@ export class Store {
    */
   ledger(): { has(key: string): Promise<boolean>; add(key: string): Promise<void> } {
     return {
-      has: async (key) => (await this.log.read()).some((e) => e.what === "form.handed" && (e.detail ?? "").includes(`hand-off ${key}`)),
-      add: async () => undefined, // the line written by `handed` is the record
+      has: async (key) => this.handedOn.has(key) || (await this.log.read()).some((e) => e.what === "form.handed" && (e.detail ?? "").includes(`hand-off ${key}`)),
+      // The line written by `handed` is the record; until it is written, this is.
+      add: async (key) => { this.handedOn.add(key); },
     };
   }
+
+  private readonly handedOn = new Set<string>();
 
   /** Where to send word when a form is filled or a map changes, if anywhere. Set by whoever starts the store. */
   webhook: { url: string; secret?: string } | null = null;
@@ -96,7 +98,14 @@ export class Store {
   readonly accounts: Accounts;
   /** Keys for programs that call the web server. */
   readonly keys: ApiKeys;
-  constructor(private readonly dataDir: string) { this.log = new AuditLog(join(dataDir, "log.jsonl")); this.accounts = new Accounts(join(dataDir, "accounts.json")); this.keys = new ApiKeys(join(dataDir, "keys.json")); }
+  private readonly files: Storage;
+  /** Give a folder's path, or a storage of another kind. */
+  constructor(where: string | Storage) {
+    this.files = typeof where === "string" ? folderStorage(where) : where;
+    this.log = new AuditLog(this.files);
+    this.accounts = new Accounts(this.files);
+    this.keys = new ApiKeys(this.files);
+  }
 
   /** The same store, acting as one named person: what they do is logged under their name, with the id of the request that asked when one is given. */
   as(who: string, request?: string): Store {
@@ -106,52 +115,65 @@ export class Store {
     return view;
   }
 
-  /** An id is only ever a plain slug, so it can never reach outside the data folder. */
-  private dir(id: string): string {
-    if (!SAFE_ID.test(id)) throw new Error(`"${id}" is not a form id.`);
-    return join(this.dataDir, "forms", id);
+  /** Changes to forms wait their turn, for every view of this store, so two made at the same moment cannot both start from the same copy. */
+  private readonly turns = { last: Promise.resolve() as Promise<unknown> };
+  private inTurn<T>(change: () => Promise<T>): Promise<T> {
+    const done = this.turns.last.then(change);
+    this.turns.last = done.catch(() => undefined);
+    return done;
   }
 
-  async add(file: Buffer, name: string, fileName?: string): Promise<Form> {
+  /** An id is only ever a plain slug, so it can never reach outside the forms. */
+  private dir(id: string): string {
+    if (!SAFE_ID.test(id)) throw new Error(`"${id}" is not a form id.`);
+    return `forms/${id}`;
+  }
+
+  add(file: Buffer, name: string, fileName?: string): Promise<Form> { return this.inTurn(async () => {
     let form = await readForm(file, name, fileName);
-    for (let n = 2; existsSync(this.dir(form.id)); n++) form = { ...form, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
-    await mkdir(this.dir(form.id), { recursive: true });
-    await writeFile(join(this.dir(form.id), form.kind === "pdf" ? "form.pdf" : "form.docx"), file);
+    for (let n = 2; await this.files.has(this.dir(form.id)); n++) form = { ...form, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
+    await this.files.write(`${this.dir(form.id)}/${form.kind === "pdf" ? "form.pdf" : "form.docx"}`, file);
     await this.write(form);
     await this.note("form.added", form, `${form.fileName}, ${form.blanks.length} blanks`);
     return form;
-  }
+  }); }
 
   /** Keep a form that has no file of its own (a form on a website): only what was read and its map are stored. */
-  async addForm(form: Form): Promise<Form> {
+  addForm(form: Form): Promise<Form> { return this.inTurn(async () => {
     let kept = form;
-    for (let n = 2; existsSync(this.dir(kept.id)); n++) kept = { ...kept, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
-    await mkdir(this.dir(kept.id), { recursive: true });
+    for (let n = 2; await this.files.has(this.dir(kept.id)); n++) kept = { ...kept, id: `${form.id.replace(/-\d+$/, "")}-${n}` };
     await this.write(kept);
     await this.note("form.added", kept, `${kept.fileName}, ${kept.blanks.length} blanks`);
     return kept;
-  }
+  }); }
 
   /** Put a new version of a form's file in place of the old one, carrying over the links that still fit. The map then needs a new yes. */
-  async replace(id: string, file: Buffer, fileName?: string): Promise<CarryOver> {
+  replace(id: string, file: Buffer, fileName?: string): Promise<CarryOver> { return this.inTurn(async () => {
     const old = await this.get(id);
     const fresh = await readForm(file, old.name, fileName ?? old.fileName);
     if ((fresh.kind ?? "docx") !== (old.kind ?? "docx")) throw new Error("The new version is a different kind of file (Word or PDF) from the old one. Add it as a new form.");
     const result = carryOver(old, fresh);
-    await writeFile(join(this.dir(id), old.kind === "pdf" ? "form.pdf" : "form.docx"), file);
+    // The old file and its map are kept beside the form: a new version never writes over the old one.
+    const ext = old.kind === "pdf" ? "pdf" : "docx";
+    const kept = `${this.dir(id)}/versions/${new Date().toISOString().replace(/[:.]/g, "-")}-${old.fileHash.slice(0, 12)}`;
+    await this.files.write(`${kept}/form.${ext}`, await this.file(id));
+    await this.files.write(`${kept}/form.json`, `${JSON.stringify(old, null, 2)}\n`);
+    // The count of saves goes on from the old version's, so a save from a copy read before the swap is refused.
+    result.form = { ...result.form, rev: (old.rev ?? 0) + 1 };
+    await this.files.write(`${this.dir(id)}/form.${ext}`, file);
     await this.write(result.form);
     await this.note("form.replaced", result.form, `was ${old.fileHash.slice(0, 12)}; ${result.carried.length} links carried, ${result.toLink.length} to link`);
     return result;
-  }
+  }); }
 
   private async write(form: Form): Promise<void> {
-    await writeFile(join(this.dir(form.id), "form.json"), `${JSON.stringify(form, null, 2)}\n`);
+    await this.files.write(`${this.dir(form.id)}/form.json`, `${JSON.stringify(form, null, 2)}\n`);
   }
 
   /** Keep a form as it now stands. A changed map, and a yes, are each written to the log. */
-  async save(form: Form): Promise<Form> {
-    const path = join(this.dir(form.id), "form.json");
-    const before = existsSync(path) ? (JSON.parse(await readFile(path, "utf8")) as Form) : null;
+  save(form: Form): Promise<Form> { return this.inTurn(async () => {
+    const now = await this.files.read(`${this.dir(form.id)}/form.json`);
+    const before = now ? (JSON.parse(now.toString("utf8")) as Form) : null;
     // The copy being saved must be the newest one: if someone else saved since it was read, this save is refused, not merged.
     if (before && (before.rev ?? 0) !== (form.rev ?? 0)) throw new StaleForm(form.name);
     form = { ...form, rev: (form.rev ?? 0) + 1 };
@@ -165,59 +187,67 @@ export class Store {
     if (mapChanged) await this.note("map.changed", form, `${linkChanges(before!, form)}; ` + `${Object.keys(form.map).length} of ${form.blanks.length} blanks linked${form.proposedBy ? `; proposed by ${form.proposedBy}` : ""}${blanksChanged ? "; blanks changed by hand" : ""}`);
     if (nowConfirmed) await this.note("map.confirmed", form);
     return form;
-  }
+  }); }
 
   async get(id: string): Promise<Form> {
-    const path = join(this.dir(id), "form.json");
-    if (!existsSync(path)) throw new Error(`There is no form "${id}" on file.`);
-    return storedForm(JSON.parse(await readFile(path, "utf8")), id);
+    const kept = await this.files.read(`${this.dir(id)}/form.json`);
+    if (!kept) throw new Error(`There is no form "${id}" on file.`);
+    return storedForm(JSON.parse(kept.toString("utf8")), id);
   }
 
-  file(id: string): Promise<Buffer> {
-    const pdf = join(this.dir(id), "form.pdf");
-    return readFile(existsSync(pdf) ? pdf : join(this.dir(id), "form.docx"));
+  async file(id: string): Promise<Buffer> {
+    const kept = (await this.files.read(`${this.dir(id)}/form.pdf`)) ?? (await this.files.read(`${this.dir(id)}/form.docx`));
+    if (!kept) throw new Error(`There is no file kept for the form "${id}".`);
+    return kept;
+  }
+
+  /** The ids of every form on file, readable or not, in order. */
+  private async ids(): Promise<string[]> {
+    return (await this.files.list("forms")).filter((e) => e.folder && SAFE_ID.test(e.name)).map((e) => e.name);
   }
 
   async list(): Promise<Form[]> {
-    const root = join(this.dataDir, "forms");
-    if (!existsSync(root)) return [];
-    const ids = (await readdir(root, { withFileTypes: true })).filter((d) => d.isDirectory() && SAFE_ID.test(d.name)).map((d) => d.name);
-    return Promise.all(ids.sort().map((id) => this.get(id)));
+    // One damaged form must not hide the others. It is said on standard error and by `unreadable`; asking for it by name still fails in words.
+    const read = await Promise.all((await this.ids()).map((id) => this.get(id).catch((e: unknown) => { console.error(`[forms] ${e instanceof Error ? e.message : String(e)}`); return null; })));
+    return read.filter((f): f is Form => f !== null);
+  }
+
+  /** Forms on disk that cannot be read, each with why. */
+  async unreadable(): Promise<Array<{ id: string; why: string }>> {
+    const out: Array<{ id: string; why: string }> = [];
+    for (const id of await this.ids()) await this.get(id).catch((e: unknown) => out.push({ id, why: e instanceof Error ? e.message : String(e) }));
+    return out;
   }
 
   /**
    * Take a form off the list. Nothing is deleted: the form, its file, its map and its filled files are
    * moved aside whole, and `restore` brings them back. The log says who removed it.
    */
-  async remove(id: string): Promise<string> {
+  remove(id: string): Promise<string> { return this.inTurn(async () => {
     const form = await this.get(id);
-    const aside = join(this.dataDir, "removed");
-    await mkdir(aside, { recursive: true });
     const name = `${id}--${new Date().toISOString().replace(/[:.]/g, "-")}`;
-    await rename(this.dir(id), join(aside, name));
+    await this.files.move(this.dir(id), `removed/${name}`);
     await this.note("form.removed", form, `moved aside as removed/${name}; nothing was deleted`);
     return name;
-  }
+  }); }
 
   /** The forms that were removed and can be brought back, newest first. */
   async removed(): Promise<Array<{ name: string; id: string; removedAt: string }>> {
-    const aside = join(this.dataDir, "removed");
-    if (!existsSync(aside)) return [];
-    return (await readdir(aside)).filter((n) => n.includes("--")).sort().reverse().map((name) => ({ name, id: name.split("--")[0], removedAt: name.split("--")[1] }));
+    return (await this.files.list("removed")).map((e) => e.name).filter((n) => n.includes("--")).sort().reverse().map((name) => ({ name, id: name.split("--")[0], removedAt: name.split("--")[1] }));
   }
 
   /** Bring a removed form back, as it was. Refused when a form of that id is on file again. */
-  async restore(name: string): Promise<Form> {
+  restore(name: string): Promise<Form> { return this.inTurn(async () => {
     if (!/^[a-z0-9][a-z0-9-]*--[0-9TZ-]+$/.test(name)) throw new Error(`"${name}" is not the name of a removed form.`);
-    const from = join(this.dataDir, "removed", name);
+    const from = `removed/${name}`;
     const id = name.split("--")[0];
-    if (!existsSync(from)) throw new Error(`There is no removed form "${name}".`);
-    if (existsSync(this.dir(id))) throw new Error(`A form "${id}" is on file again. Remove or rename it before bringing the old one back.`);
-    await rename(from, this.dir(id));
+    if (!(await this.files.has(from))) throw new Error(`There is no removed form "${name}".`);
+    if (await this.files.has(this.dir(id))) throw new Error(`A form "${id}" is on file again. Remove or rename it before bringing the old one back.`);
+    await this.files.move(from, this.dir(id));
     const form = await this.get(id);
     await this.note("form.restored", form, `brought back from removed/${name}`);
     return form;
-  }
+  }); }
 
   /**
    * Remove filled files and reports older than a number of days, for every form. The forms, their maps
@@ -227,37 +257,28 @@ export class Store {
     if (!(olderThanDays >= 1)) throw new Error("Give a whole number of days, one or more.");
     let removed = 0;
     for (const form of await this.list()) {
-      const out = join(this.dir(form.id), "out");
-      if (!existsSync(out)) continue;
+      const out = `${this.dir(form.id)}/out`;
       let here = 0;
-      for (const name of await readdir(out)) {
-        const path = join(out, name);
-        const info = await stat(path);
-        if (info.isFile() && now - info.mtimeMs > olderThanDays * 86_400_000) { await rm(path); here++; }
-      }
+      for (const f of await this.files.list(out)) if (!f.folder && now - f.at > olderThanDays * 86_400_000) { await this.files.remove(`${out}/${f.name}`); here++; }
       if (here) await this.log.add({ who: this.who, what: "files.swept", form: form.id, detail: `${here} filled files and reports older than ${olderThanDays} days removed`, ...(this.request ? { request: this.request } : {}) });
       removed += here;
     }
     return removed;
   }
 
-  /** Keep a made file under the form's out folder and return its path. The name is made safe. */
+  /** Keep a made file under the form's out folder and say where it is. The name is made safe. */
   async keep(id: string, name: string, bytes: Buffer | string): Promise<string> {
-    const out = join(this.dir(id), "out");
-    await mkdir(out, { recursive: true });
-    const path = join(out, name.replace(/[^\w.-]+/g, "-").replace(/^\.+/, ""));
-    await writeFile(path, bytes);
-    return path;
+    const path = `${this.dir(id)}/out/${name.replace(/[^\w.-]+/g, "-").replace(/^\.+/, "")}`;
+    await this.files.write(path, bytes);
+    return this.files.where(path);
   }
 
-  outPath(id: string, name: string): string {
+  /** A made file, by its name. Null when there is none. */
+  async made(id: string, name: string): Promise<Buffer | null> {
     if (!/^[\w.-]+$/.test(name) || name.startsWith(".")) throw new Error("Not a file name.");
-    return join(this.dir(id), "out", name);
+    return this.files.read(`${this.dir(id)}/out/${name}`);
   }
 }
-
-
-const LINK_KINDS = ["record", "tick", "image", "join", "sum", "dateplus", "today", "fixed", "by_hand", "signing", "ignore"];
 
 /**
  * A form read back from disk is checked before anything uses it: the file may have been edited by hand,

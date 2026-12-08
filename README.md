@@ -263,7 +263,7 @@ Filling never calls a model, with or without a key.
 
 ## PDF
 
-A PDF is made by a Word engine, so the form keeps its layout. Install [LibreOffice](https://www.libreoffice.org/), or point `GOTENBERG_URL` at a [Gotenberg](https://gotenberg.dev/) service, then add `--pdf` to `fill` or tick the box on the web screen. With neither set up, FormFill says so and makes no PDF.
+A PDF is made by a Word engine, so the form keeps its layout. Install [LibreOffice](https://www.libreoffice.org/), or point `GOTENBERG_URL` at a [Gotenberg](https://gotenberg.dev/) service, then add `--pdf` to `fill` or tick the box on the web screen. With neither set up, FormFill says so and makes no PDF. Use `--pdfa` instead of `--pdf` for a PDF/A-2b file, the kind made for keeping.
 
 ## Use cases
 
@@ -272,11 +272,11 @@ A PDF is made by a Word engine, so the form keeps its layout. Install [LibreOffi
 - **Applications and intake forms.** A form with a table of labelled cells, filled from what you already hold.
 - **Anything you must be able to stand behind.** The report shows a reviewer where every value came from before the form goes out.
 
-Twenty made-up forms across seven kinds of work, each shown before and after: [docs/PACKS.md](docs/PACKS.md). Worked examples for letters, contracts and applications: [docs/USE-CASES.md](docs/USE-CASES.md). How blanks are found, style by style: [docs/HOW-BLANKS-ARE-FOUND.md](docs/HOW-BLANKS-ARE-FOUND.md).
+Priced quotes from your own rate card, every price traced to its row: [docs/QUOTE.md](docs/QUOTE.md). Twenty made-up forms across seven kinds of work, each shown before and after: [docs/PACKS.md](docs/PACKS.md). Worked examples for letters, contracts and applications: [docs/USE-CASES.md](docs/USE-CASES.md). How blanks are found, style by style: [docs/HOW-BLANKS-ARE-FOUND.md](docs/HOW-BLANKS-ARE-FOUND.md).
 
 ## For builders
 
-More, with a runnable example: [docs/FOR-BUILDERS.md](docs/FOR-BUILDERS.md).
+More, with a runnable example: [docs/FOR-BUILDERS.md](docs/FOR-BUILDERS.md). Just the two calls a program needs, with coded refusals and a JSON command for any language: [docs/DEVELOPERS.md](docs/DEVELOPERS.md).
 
 
 - A TypeScript library with four runtime dependencies: one for Word files, two for PDFs, and the model SDK, which is loaded only if you ask a model for a proposal.
@@ -319,7 +319,7 @@ After `npm run build` the same command is `node dist/cli.js`, or `formfill` when
 npm test
 ```
 
-No key and no outside service needed. See [MANUAL_TEST.md](MANUAL_TEST.md) for a hand test, and [QUALITY-AUDIT.md](QUALITY-AUDIT.md) for what each test proves.
+No key and no outside service needed. On 2026-12-04: 303 tests pass and 1 is skipped (a real PDF conversion, which needs LibreOffice), and the code broken on purpose in 47 places turns a named test red each time (`npm run break-check`). Every measured result is in [METRICS.md](METRICS.md). See [MANUAL_TEST.md](MANUAL_TEST.md) for a hand test, and [QUALITY-AUDIT.md](QUALITY-AUDIT.md) for what each test proves.
 
 ## Limits and known issues
 
@@ -337,6 +337,15 @@ FormFill moves one version at a time, and each must pass a written gate before t
 | V4 (`1.0`) | September to November 2027 | Industry packs, scale, a stability promise | Waits for V3 |
 
 Some later code exists already. It does not count as done until it is re-verified at its version. The month-by-month plan is kept private.
+
+## What will not change within 1.x
+
+From version 1.0 (not before), and until a 2.0:
+
+- A data folder written by any 1.x version is read by every later one. Stored forms, maps and the log only gain things.
+- A form, a map and a record that gave a filled file go on giving the same words in the same blanks, unless that was a fault; the changelog then says so.
+- The names in [docs/LIBRARY.md](docs/LIBRARY.md), the commands, the server's routes and the refusal codes keep working. The wording of messages may change.
+- The rules stay: a person confirms the map, a fill asks no model, an empty value stays visible, and nothing is submitted or sent without a person's yes.
 
 ## Contributing and security
 

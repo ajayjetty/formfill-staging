@@ -57,6 +57,8 @@ export type Link =
   | { fill: "sum"; fields: string[]; currency?: string }
   /** A date from the record plus a number of days: a due date, an end date. */
   | { fill: "dateplus"; field: string; days: number; style?: "long" | "short" | "iso" }
+  /** Part of one field, counted from its start or its end: the first word of a full name, the last 4 letters of a reference. */
+  | { fill: "part"; field: string; take: "first" | "last"; count: number; of: "words" | "letters" }
   /** The date of the fill. */
   | { fill: "today" }
   /** The same text every time. */

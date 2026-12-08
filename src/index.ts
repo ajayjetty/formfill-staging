@@ -2,11 +2,13 @@
 export type { Blank, FieldMap, Form, Link, RecordRow, RecordSet } from "./model.js";
 export { readBlanks, checkFile, clauseTexts, zipTooBig, UNPACK_LIMITS, newForm, setLinks, setRules, mapProblems, confirmMap, fillForm, fitValue, asLink, type FillInput, type Filled } from "./form.js";
 export { proposeMap, proposeWith, type Proposer, proposeStandIn, proposeWithAnthropic, proposalRequest, readProposal, type Proposal } from "./propose.js";
-export { fromCsvText, fromCsvFile, fromJsonValue, fromJsonFile, fromApi, fromQuery, fromSqlite, fromSqliteTable, csvWithValues, jsonWithValues, joinRecordSets, fromXlsxFile, fromFhirBundle, pickRecord, parseCsv, type ApiSource } from "./records.js";
+export { fromCsvText, fromCsvFile, eachCsvRecord, fromJsonValue, fromJsonFile, fromApi, fromQuery, fromSqlite, fromSqliteTable, csvWithValues, jsonWithValues, joinRecordSets, fromXlsxFile, fromFhirBundle, pickRecord, parseCsv, type ApiSource } from "./records.js";
 export { decideClauses, evaluateCondition, type ClauseRule, type ClauseCondition, type ClauseDecision } from "./clauses.js";
 export { buildReport, reportMarkdown, type FillReport, type ReportRow, type ClauseRow, type RowState } from "./report.js";
 export { docxToPdf, docxPdfEngine, PdfFailed } from "./pdf.js";
 export { Store, StaleForm } from "./store.js";
+export { folderStorage, sqliteStorage, type Storage } from "./storage.js";
+export { FormFillClient, ServerRefused, type FormAnswer, type FillAnswer } from "./client.js";
 export { config, type Config } from "./config.js";
 /** The lower-level Word engine, for builders who want to work on the file directly. */
 export * as docx from "./docx.js";
@@ -28,3 +30,5 @@ export { AuditLog, mapHashOf, verifyFilled, type LogEntry } from "./audit.js";
 export { Accounts, ApiKeys, may, ROLES, type Role, type Account } from "./auth.js";
 export { sendForSignature, sendByEmail, saveToFolder, saveWith, mergePdfs, signersOf, approve, destination, memoryLedger, NotApproved, AlreadySent, type Approval, type Ledger, type SigningService, type Signer, type SignatureRequest, type SignatureAnswer, type Sent, type Mail } from "./handoff.js";
 export { fileHashOf } from "./hash.js";
+export { priceQuote, quoteRecord, jobFacts, type Quote, type QuoteLine, type QuoteLineAsked } from "./quote.js";
+export { inspect, fillWith, fillMany, answerJson, type ManyAnswer, FormFillError, type FormFillErrorCode, type Inspected, type FillRequest } from "./tool.js";

@@ -353,7 +353,7 @@ As typed in Word:
 {respondent}
 Date: {notice_date}
 We act for {client_name} in the matter of: {matter}.
-Unless we hear from you within {deadline_days} days, that is by ____, our client will start proceedings without further notice.
+Unless we hear from you within 14 days, that is by ____, our client will start proceedings without further notice.
 {responsible_lawyer}
 ```
 
@@ -437,7 +437,7 @@ Filled from the pack's record:
 
 ```text
 Dear Ada Example,
-We have changed the email address on your account to ada@example.com, as you asked on January 4, 2027.
+We have changed the email address on your account to ada@example.com, as you asked on December 29, 2026.
 If you did not ask for this, tell us at once, quoting C-10042.
 ```
 

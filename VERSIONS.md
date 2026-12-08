@@ -17,8 +17,8 @@ A lot of code for later versions was written early, in hours, before this order.
 |---|---|---|---|---|---|---|
 | **V1** (December 2026) | 1 to 20 | 17 of 20 | yes | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | **NOT PASSED: this is the version being worked on** |
 | **V2** (January to March 2027) | 21 to 71 | 50 of 51 | no: early, re-verify at this version | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V3** (April to August 2027) | 72 to 153 | 67 of 82 | no: early, re-verify at this version | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
-| **V4** (September to November 2027) | 154 to 200 | 27 of 47 | no: early, re-verify at this version | 3 | 50 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V3** (April to August 2027) | 72 to 153 | 74 of 82 | no: early, re-verify at this version | 2 | 47 of 59 (7 set aside as not applying, owner to agree) | not started: waits for the version before it |
+| **V4** (September to November 2027) | 154 to 200 | 39 of 47 | no: early, re-verify at this version | 3 | 50 of 74 (10 set aside as not applying, owner to agree) | not started: waits for the version before it |
 <!-- progress:end -->
 
 The table and the gate status below are written by `npm run versions -- --write` from the task list (kept in the private plan) and [quality/EVIDENCE.md](quality/EVIDENCE.md). CI fails when they are out of date.
@@ -68,6 +68,7 @@ Quality checks that wait for the owner, or for the first release:
 | A4 | 1 | part | agree a written exception for the web never-fill rules |
 | A7 | 2 | part | agree that a data folder on disk is by design, or ask for a database |
 | C5 | 2 | part | a word list kept outside the repo (with H4) |
+| D7 | 2 | part | read the model's notes in the broad run |
 | H1 | 2 | part | a yes to install and run `gitleaks` |
 | H4 | 2 | fails | the word list and the sweep |
 | J3 | 2 | part | a price to record |
@@ -81,7 +82,7 @@ Quality checks that wait for a key to a real model (task 12):
 
 | Check | Level | Stands | What it waits for |
 |---|---|---|---|
-| D7 | 2 | part | a further approved run that keeps the model's notes |
+| none | | | |
 <!-- gate:end -->
 
 ## V2: the forms people are actually sent

@@ -52,8 +52,9 @@ test("A6: one way to do each thing. One place calls the model, one writes a form
   const having = (re: RegExp) => Object.keys(all).filter((f) => re.test(all[f]));
   assert.deepEqual(having(/@anthropic-ai\/sdk/), ["propose.ts"], "the model SDK is imported in one file");
   assert.deepEqual(having(/messages\.create\(/), ["propose.ts"], "the model is called in one place");
-  assert.deepEqual(having(/"form\.json"/), ["store.ts"], "a form is written to disk in one file");
-  assert.deepEqual(having(/appendFile\(/), ["audit.ts"], "the log is added to in one place");
+  assert.deepEqual(having(/\/form\.json`/), ["store.ts"], "a form is written to disk in one file");
+  assert.deepEqual(having(/files\.append\(/), ["audit.ts"], "the log is added to in one place");
+  assert.deepEqual(having(/appendFile\(/), ["storage.ts"], "and only the storage writes to the disk for it");
   // A7: named settings are read from the environment in config.ts only. The two exceptions read a name the person chose.
   const envReaders = having(/process\.env/).filter((f) => f !== "config.ts");
   assert.deepEqual(envReaders, ["cli.ts"]);

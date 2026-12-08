@@ -21,6 +21,9 @@ export function xmlForms(token: string): string[] {
   return Array.from(new Set([escapeXml(token), three, token]));
 }
 
+/** Characters a Word file may not hold at all (line breaks and tabs are fine). */
+export const UNPRINTABLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 /** Text made safe for XML, so an ampersand in a value cannot corrupt the file. */
 export function escapeXml(s: string): string {
   return String(s ?? "")
@@ -202,17 +205,18 @@ type Placeholder = {
   rowLabel: string;
 };
 
-const NOT_A_SIGN = new RegExp("[\\p{L}\\p{N}(\\[{\"'“‘:]", "u");
+const NOT_A_SIGN = new RegExp("[\\p{L}\\p{N}(\\[{\"'“‘:（［「：、。]", "u");
 
 /** The sign straight against a blank on its left ("$") and the words after it to the end of their phrase. */
 function aroundBlank(before: string, after: string): { leadingMark?: string; trailingWords?: string } {
   const run = before.match(/(\S+)$/)?.[1] ?? "";
   const mark = run && !NOT_A_SIGN.test(run) ? run : "";
-  const phrase = after.split(/[.;:()\[\]]/)[0].trim().split(/\s+/).filter(Boolean).slice(0, 8).join(" ");
+  const phrase = after.split(/[.;:()\[\]。；：（）［］]/)[0].trim().split(/\s+/).filter(Boolean).slice(0, 8).join(" ");
   return { ...(mark ? { leadingMark: mark } : {}), ...(phrase ? { trailingWords: phrase } : {}) };
 }
 
-const PRINTED_BLANK = /<<[^<>\n]{1,60}>>|<[^<>\s][^<>\n]{0,59}>|\{\{[^{}\n]{1,60}\}\}|\{[^{}\n]{1,60}\}|\[[ _\u00a0]+\]|\([ _\u00a0]{3,}\)|_{3,}/g;
+/** How a blank is printed. The wide marks (＿, ［　］, （　　）) are the same ones as Chinese, Japanese and Korean forms print them. */
+export const PRINTED_BLANK = /<<[^<>\n]{1,60}>>|<[^<>\s][^<>\n]{0,59}>|\{\{[^{}\n]{1,60}\}\}|\{[^{}\n]{1,60}\}|\[[ _\u00a0\u3000]+\]|\([ _\u00a0]{3,}\)|［[ _＿\u00a0\u3000]+］|（[ _＿\u00a0\u3000]{2,}）|[_＿]{3,}/g;
 
 /** What an empty value cell is written as before a form is read (formBytes). */
 export const EMPTY_CELL_LINE = "____________";
@@ -225,10 +229,10 @@ export function formBytes(buffer: Buffer): Buffer {
   const xml = part.asText();
   const cellText = (cell: string) => Array.from(cell.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g) as Iterable<RegExpMatchArray>).map((m) => m[1]).join("").trim();
   let changed = false;
-  const out = xml.replace(/<w:tr\b[\s\S]*?<\/w:tr>/g, (row) => {
+  const out = xml.replace(/<w:tr\b(?:[^>]*[^/>])?>[\s\S]*?<\/w:tr>/g, (row) => {
     // Only the cell straight after a cell with text is a value cell: a second empty cell in a row is a spacer.
     let afterText = false;
-    return row.replace(/<w:tc\b[\s\S]*?<\/w:tc>/g, (cell) => {
+    return row.replace(/<w:tc\b(?:[^>]*[^/>])?>[\s\S]*?<\/w:tc>/g, (cell) => {
       if (cellText(cell)) { afterText = true; return cell; }
       const valueCell = afterText;
       afterText = false;
@@ -255,9 +259,11 @@ export function printedBlanks(text: string): Array<{ token: string; part: string
   const once = (t: string) => placesInText(text, t).length === 1;
   const hasWords = (t: string) => NOT_A_SIGN.test(t.replace(PRINTED_BLANK, ""));
   const out: Array<{ token: string; part: string; rowLabel: string }> = [];
-  lines.forEach((line, n) => {
+  let lastWords = ""; // the nearest line above that says anything
+  lines.forEach((line) => {
     const runs = Array.from(line.matchAll(PRINTED_BLANK) as Iterable<RegExpMatchArray>).map((m) => ({ at: m.index!, run: m[0] }));
-    const above = lines.slice(0, n).reverse().find((l) => l.trim()) ?? "";
+    const above = lastWords;
+    if (line.trim()) lastWords = line;
     runs.forEach((r, k) => {
       const from = k ? runs[k - 1].at + runs[k - 1].run.length : 0;
       const to = k + 1 < runs.length ? runs[k + 1].at : line.length;
@@ -268,8 +274,8 @@ export function printedBlanks(text: string): Array<{ token: string; part: string
         ...(above ? [`${above}\n${line.slice(0, r.at + r.run.length)}`] : []),
       ];
       const token = candidates.find((c) => once(c) && !out.some((o) => o.token === c)) ?? candidates[0] ?? r.run;
-      const onLine = line.slice(0, r.at).trim().replace(/[:\-\u2013\u2014\s]+$/, "").trim();
-      const caption = after.trim().match(/^\(([^()]+)\)/)?.[1]?.trim() ?? "";
+      const onLine = line.slice(0, r.at).trim().replace(/[:：\-\u2013\u2014\s]+$/, "").trim();
+      const caption = after.trim().match(/^[(（]([^()（）]+)[)）]/)?.[1]?.trim() ?? "";
       out.push({ token, part: r.run, rowLabel: (hasWords(onLine) ? onLine : caption || above.trim()).slice(-80) });
     });
   });
@@ -306,7 +312,7 @@ export function blanksIn(text: string, tokens: string[], parts?: Record<string, 
     const partAt = part ? token.slice(lead.length).indexOf(part) : -1;
     const blank = part && partAt >= 0 ? part : token.slice(lead.length);
     const at = first.at + Math.max(0, partAt);
-    const before = first.line.slice(0, at).trim().replace(/[:\-\u2013\u2014\s]+$/, "").trim();
+    const before = first.line.slice(0, at).trim().replace(/[:：\-\u2013\u2014\s]+$/, "").trim();
     const after = first.line.slice(at + blank.length).trim();
     out.push({
       token, label: blank.replace(/^[(*#$]+|[)*:]+$/g, "").trim() || "blank", count,

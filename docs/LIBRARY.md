@@ -54,6 +54,7 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 |---|---|---|
 | `fromCsvText` | function | Records from CSV text. |
 | `fromCsvFile` | function | Records from a CSV file. |
+| `eachCsvRecord` | function | The records of a CSV file one at a time, each with its row number, for a file too large to hold. |
 | `fromJsonValue` | function | Records from a parsed JSON value. |
 | `fromJsonFile` | function | Records from a JSON file. |
 | `fromApi` | function | Records from an API call that answers with JSON. |
@@ -66,7 +67,7 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 | `fromXlsxFile` | function | Records from an Excel workbook (.xlsx). |
 | `fromFhirBundle` | function | One record from a FHIR R4 Bundle that holds a Patient and, optionally, a Coverage. |
 | `pickRecord` | function | The one record a fill is for. |
-| `parseCsv` | function | RFC 4180 CSV. |
+| `parseCsv` | function | RFC 4180 CSV as plain rows of cells. |
 | `ApiSource` | type | An API call that answers with JSON. |
 
 ## src/clauses.ts
@@ -102,8 +103,25 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 
 | Name | Kind | What it is |
 |---|---|---|
-| `Store` | class | Forms on file as plain files in one folder, with the log, the accounts and the keys beside them. |
+| `Store` | class | Forms on file, in one folder or another storage, with the log, the accounts and the keys beside them. |
 | `StaleForm` | class | Thrown when a form is saved from a copy that is older than the one on file. |
+
+## src/storage.ts
+
+| Name | Kind | What it is |
+|---|---|---|
+| `folderStorage` | function | Plain files in one folder. |
+| `sqliteStorage` | function | One SQLite file, through Node's built-in driver. |
+| `Storage` | type | Something that keeps named files. |
+
+## src/client.ts
+
+| Name | Kind | What it is |
+|---|---|---|
+| `FormFillClient` | class | A FormFill server, reached over HTTP. |
+| `ServerRefused` | class | The server refused a request. |
+| `FormAnswer` | type | What the server answers about a form after a change. |
+| `FillAnswer` | type | What the server answers to a fill. |
 
 ## src/config.ts
 
@@ -277,4 +295,29 @@ Start with `docs/FOR-BUILDERS.md` for how the pieces fit. The lower-level Word e
 | Name | Kind | What it is |
 |---|---|---|
 | `fileHashOf` | function | SHA-256 of a form file's bytes. |
+
+## src/quote.ts
+
+| Name | Kind | What it is |
+|---|---|---|
+| `priceQuote` | function | Price the lines of a job from a rate card. |
+| `quoteRecord` | function | A priced quote as one record to fill a quote form from. |
+| `jobFacts` | function | A job's facts with its customer's own details from the business's records, found by `customer_id` (or another key). |
+| `Quote` | type | A priced quote. |
+| `QuoteLine` | type | One priced line. |
+| `QuoteLineAsked` | type | One line asked for. |
+
+## src/tool.ts
+
+| Name | Kind | What it is |
+|---|---|---|
+| `inspect` | function | Read a form (Word .docx or a PDF) and say what it holds. |
+| `fillWith` | function | Fill a form from one record with your map. |
+| `fillMany` | function | Fill one form for many records with the same map. |
+| `answerJson` | function | The JSON protocol behind `formfill json`. |
+| `ManyAnswer` | type | One answer per record of `fillMany`. |
+| `FormFillError` | class | A refusal with a code a program can act on, and words a person can read. |
+| `FormFillErrorCode` | type | Why a call was refused. |
+| `Inspected` | type | What a form holds, for showing to a person or for building a map in code. |
+| `FillRequest` | type | What a fill needs. |
 

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
 import { printedBlanks } from "../src/docx.js";
 import { readBlanks } from "../src/form.js";
 import { docx, p } from "../examples/make-forms.js";
@@ -59,4 +61,12 @@ test("the library reference lists every exported name, each with a sentence, and
   const listed = Array.from(page.matchAll(/^\| `([^`]+)` \| (function|class|value) \|/gm), (m) => m[1]);
   for (const name of listed) assert.ok(name in lib, `${name} is on the page and must be exported`);
   assert.ok(listed.length > 60);
+});
+
+test("the docs build as a website, and every link inside them leads somewhere", () => {
+  const said = execFileSync("node", ["scripts/site.mjs"], { encoding: "utf8" });
+  assert.match(said, /every link inside them leads somewhere/);
+  const page = new JSDOM(readFileSync("site/records.html", "utf8")).window.document;
+  assert.ok(page.querySelector("table td code"), "tables and code are drawn");
+  assert.ok([...page.querySelectorAll("a")].every((a) => /^(https?:|mailto:|#)/.test(a.getAttribute("href")!) || existsSync(`site/${a.getAttribute("href")!.split("#")[0]}`)));
 });

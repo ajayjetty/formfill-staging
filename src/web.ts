@@ -10,10 +10,11 @@
  * Limit: this reads HTML as it is sent. A form that a page builds with scripts after loading is not
  * in that HTML and cannot be read here.
  */
+import { comments, elements, without } from "./markup.js";
 import { mapHashOf } from "./audit.js";
 import { createHash } from "node:crypto";
 import { formatSaid, formatValue } from "./format.js";
-import { valueOf } from "./values.js";
+import { valueOf, ticked } from "./values.js";
 import type { Blank, Form, RecordRow } from "./model.js";
 import { buildReport, type FillReport, type ReportRow } from "./report.js";
 
@@ -77,7 +78,7 @@ const hiddenByStyle = (a: Record<string, string>): boolean =>
 
 /** Why a field is never filled, read from its own markup. Null when it may be. */
 export function neverFill(f: Pick<WebField, "tag" | "type" | "name" | "id" | "label" | "autocomplete">, hidden: boolean): string | null {
-  const hay = `${f.name} ${f.id} ${f.label}`.toLowerCase().replace(/[_-]+/g, " ");
+  const hay = `${f.name} ${f.id} ${f.label}`.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/[_-]+/g, " ");
   const ac = f.autocomplete.toLowerCase();
   if (f.type === "password" || /\b(?:current|new)-password\b/.test(ac) || /\bpass ?word\b|\bpasscode\b|\bpwd\b/.test(hay)) return "a password is never filled";
   if (ac.includes("one-time-code") || /\botp\b|one ?time (?:code|pass)|verification code|\b2fa\b|authenticat\w* code|security code sent/.test(hay)) return "a one-time code is never filled";
@@ -90,38 +91,40 @@ export function neverFill(f: Pick<WebField, "tag" | "type" | "name" | "id" | "la
 }
 
 const SKIP_TYPES = new Set(["submit", "button", "reset", "image"]);
-const CAPTCHA = [/g-recaptcha|grecaptcha|recaptcha\/api/i, /h-captcha|hcaptcha\.com/i, /cf-turnstile|challenges\.cloudflare\.com/i, /<img[^>]*captcha/i, /name=["']?captcha/i, /i(?:'|&#39;|’)?m not a robot/i];
+const CAPTCHA = [/g-recaptcha|grecaptcha|recaptcha\/api/i, /h-captcha|hcaptcha\.com/i, /cf-turnstile|challenges\.cloudflare\.com/i, /<img[^<>]*captcha/i, /name=["']?captcha/i, /i(?:'|&#39;|’)?m not a robot/i];
 
 /** Read a page's forms from its HTML. Pure: no network, no browser. */
 export function readWebPage(html: string, url: string): WebPage {
   const captchaHit = CAPTCHA.find((re) => re.test(html));
-  const body = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, "");
+  // Nothing after the last ">" is markup.
+  const bare = without(html, comments(html)), said = bare.slice(0, bare.lastIndexOf(">") + 1);
+  const body = without(said, elements(said, ["script", "style", "noscript", "template"]));
   const frames = Array.from(body.matchAll(/<i?frame\b([^>]*)>/gi), (m) => attrs(m[1]).src ?? "").filter(Boolean).filter((src) => !/recaptcha|hcaptcha|turnstile|challenges\.cloudflare/i.test(src));
 
   // Labels that point at a field by id, wherever they stand.
   const labelFor = new Map<string, string>();
-  for (const m of body.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/gi)) { const f = attrs(m[1]).for; if (f) labelFor.set(f, clean(m[2])); }
+  for (const l of elements(body, ["label"])) { const f = attrs(l.attrs).for; if (f) labelFor.set(f, clean(l.inner)); }
 
   const forms: WebForm[] = [];
-  for (const fm of body.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
-    const fa = attrs(fm[1]);
-    const inner = fm[2];
+  for (const fm of elements(body, ["form"])) {
+    const fa = attrs(fm.attrs);
+    const inner = fm.inner;
     const fields: WebField[] = [];
     const radios = new Map<string, WebField>();
     // A label that wraps its field: the words inside it, with the field's own tags taken out.
-    const wrapped: Array<{ from: number; to: number; text: string }> = Array.from(inner.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/gi), (m) => ({ from: m.index!, to: m.index! + m[0].length, text: clean(m[1].replace(/<select\b[\s\S]*?<\/select>|<textarea\b[\s\S]*?<\/textarea>/gi, " ")) }));
-    const legends: Array<{ at: number; text: string }> = Array.from(inner.matchAll(/<legend\b[^>]*>([\s\S]*?)<\/legend>/gi), (m) => ({ at: m.index!, text: clean(m[1]) }));
+    const wrapped: Array<{ from: number; to: number; text: string }> = elements(inner, ["label"]).map((l) => ({ from: l.at, to: l.end, text: clean(without(l.inner, elements(l.inner, ["select", "textarea"]), " ")) }));
+    const legends: Array<{ at: number; text: string }> = elements(inner, ["legend"]).map((l) => ({ at: l.at, text: clean(l.inner) }));
     const fieldsetEnds = Array.from(inner.matchAll(/<\/fieldset>/gi), (m) => m.index!);
 
-    for (const m of inner.matchAll(/<(input|select|textarea)\b([^>]*)>(?:([\s\S]*?)<\/\1>)?/gi)) {
-      const tag = m[1].toLowerCase();
-      const a = attrs(m[2]);
+    for (const m of elements(inner, ["input", "select", "textarea"], ["input", "select", "textarea"])) {
+      const tag = m.tag;
+      const a = attrs(m.attrs);
       const type = tag === "input" ? (a.type ?? "text").toLowerCase() : tag;
       if (SKIP_TYPES.has(type) || "disabled" in a || "readonly" in a) continue;
-      const at = m.index!;
+      const at = m.at;
       const legend = [...legends].reverse().find((l) => l.at < at && !fieldsetEnds.some((e) => e > l.at && e < at))?.text ?? "";
       const own = (a.id && labelFor.get(a.id)) || wrapped.find((w) => at > w.from && at < w.to)?.text || a["aria-label"] || a.placeholder || a.title || "";
-      const options = tag === "select" ? Array.from((m[3] ?? "").matchAll(/<option\b([^>]*)>([\s\S]*?)(?=<\/option>|<option\b|$)/gi), (o) => ({ a: attrs(o[1]), text: clean(o[2]) })).filter((o) => o.text && !("disabled" in o.a) && (o.a.value ?? o.text) !== "") : [];
+      const options = tag === "select" ? Array.from(m.inner.matchAll(/<option\b([^>]*)>([\s\S]*?)(?=<\/option>|<option\b|$)/gi), (o) => ({ a: attrs(o[1]), text: clean(o[2]) })).filter((o) => o.text && !("disabled" in o.a) && (o.a.value ?? o.text) !== "") : [];
       const key = a.name || a.id || `field${fields.length + 1}`;
 
       if (type === "radio") {
@@ -148,7 +151,7 @@ export function readWebPage(html: string, url: string): WebPage {
     }
     if (!fields.length) continue;
     const visible = fields.filter((f) => f.type !== "hidden");
-    const title = clean(/<h[1-4]\b[^>]*>([\s\S]*?)<\/h[1-4]>/i.exec(inner)?.[1] ?? "") || legends[0]?.text || fa["aria-label"] || fa.name || fa.id || "";
+    const title = clean(elements(inner, ["h1", "h2", "h3", "h4"])[0]?.inner ?? "") || legends[0]?.text || fa["aria-label"] || fa.name || fa.id || "";
     forms.push({
       index: forms.length + 1, action: fa.action ?? "", method: (fa.method ?? "get").toLowerCase(), title, fields,
       signIn: visible.some((f) => f.type === "password") && visible.filter((f) => f.type !== "checkbox").length <= 3,
@@ -232,9 +235,6 @@ export type WebPlan = {
   page: { url: string; formIndex: number; fieldKeys: string[] };
 };
 
-const YES = ["yes", "y", "true", "x", "1", "on"];
-const NO = ["no", "n", "false", "0", "off"];
-
 /**
  * A dry run: what would go into each field of a web form for one record, with the report. The page
  * as it is now must be passed in, and must be the page the map was confirmed on.
@@ -264,12 +264,11 @@ export function planWebFill(input: { form: Form; page: WebPage; record: RecordRo
     const got = valueOf(link, record, { recordFrom: input.recordFrom, today: new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(today), locale, typed: input.typed, typedBy: input.typedBy, typedAt: input.today });
     const from = got.from;
     // A date box on a page takes a date as year-month-day, whatever style a person reads.
-    const raw = (link.fill === "today" && field.type === "date" ? today.toISOString().slice(0, 10) : got.raw).trim();
+    const raw = (link.fill === "today" && field.type === "date" ? `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}` : got.raw).trim();
 
     if (b.kind === "checkbox") {
       if (!raw) { put({ state: "missing", value: null, source: `${from} is empty, so the box could not be decided.${needed}`, problem: true }); continue; }
-      const low = raw.toLowerCase();
-      const yes = link.fill === "tick" && link.equals ? low === link.equals.toLowerCase() : YES.includes(low) ? true : NO.includes(low) || link.fill === "tick" ? false : null;
+      const yes = ticked(link, raw);
       if (yes === null) { refuse(from, `"${raw}" is not a yes or a no. Link the box with a tick rule that names the value.`); continue; }
       actions.push({ do: yes ? "tick" : "untick", field: b.token });
       put(yes ? { state: "filled", value: "ticked", source: `${from} is "${raw}"`, problem: false } : { state: "left", value: null, source: `${from} is "${raw}". Left unticked.`, problem: false });

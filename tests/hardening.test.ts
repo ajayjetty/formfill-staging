@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import PizZip from "pizzip";
+import { AlreadySent, approve, destination, sendByEmail } from "../src/handoff.js";
+import { startServer } from "../src/server.js";
+import { StaleForm, Store } from "../src/store.js";
 import { checkFile, confirmMap, fillForm, newForm, notADocx, setLinks, zipTooBig } from "../src/form.js";
 import { newPdfForm } from "../src/pdfform.js";
 import { consentForm } from "../src/pdfexamples.js";
@@ -106,4 +112,61 @@ test("property: whatever is filled, every paragraph that holds no blank comes ba
     for (const para of paras.filter((x) => !x.blank)) assert.ok(out.includes(para.xml), `round ${round}: an untouched paragraph changed`);
     assert.equal(form.blanks.length, paras.filter((x) => x.blank).length);
   }
+});
+
+test("two people saving one form at the same moment: one change is kept and the other is refused, never lost; two forms of one name both stay", async () => {
+  const store = new Store(mkdtempSync(join(tmpdir(), "formfill-race-")));
+  const form = await store.add(docx(p("A: ____") + p("B: ____")), "Card");
+  const saves = await Promise.allSettled([store.as("Ada").save(setLinks(form, { b1: { fill: "by_hand" } }).form), store.as("Ben").save(setLinks(form, { b2: { fill: "by_hand" } }).form)]);
+  assert.deepEqual(saves.map((s) => s.status), ["fulfilled", "rejected"]);
+  assert.ok((saves[1] as PromiseRejectedResult).reason instanceof StaleForm);
+  assert.deepEqual(Object.keys((await store.get(form.id)).map), ["b1"]);
+  const two = await Promise.all([store.add(docx(p("One: ____")), "Same"), store.add(docx(p("Two: ____")), "Same")]);
+  assert.deepEqual(two.map((f) => f.id), ["same", "same-2"]);
+  assert.notDeepEqual(await store.file("same"), await store.file("same-2"), "neither wrote over the other");
+});
+
+test("a file sent twice at the same moment goes once, and a send that failed can be tried again", async () => {
+  const file = Buffer.from("a filled form"), to = ["ada@example.com"], store = new Store(mkdtempSync(join(tmpdir(), "formfill-race-")));
+  let sent = 0, broken = true;
+  const go = () => sendByEmail(async () => { await new Promise((r) => setTimeout(r, 20)); if (broken) throw new Error("mail is down"); sent++; }, { to, subject: "s", text: "t", file, fileName: "a.docx", approval: approve("Ben", file, destination.email(to)), ledger: store.ledger() });
+  await assert.rejects(go(), /mail is down/);
+  broken = false;
+  const both = await Promise.allSettled([go(), go()]);
+  assert.deepEqual(both.map((b) => b.status), ["fulfilled", "rejected"]);
+  // The log line is written by the program after the send; a second send before that is refused too.
+  await assert.rejects(go(), AlreadySent);
+  assert.equal(sent, 1);
+});
+
+test("files and pages built to hold the reader are refused or read in moments, whatever is left unclosed", () => {
+  const quick = (what: string, read: () => unknown) => { const at = performance.now(); try { read(); } catch (e) { assert.match(String(e), /damaged|No blanks|clause/i, what); } const ms = performance.now() - at; assert.ok(ms < 3000, `${what} took ${ms.toFixed(0)} ms`); };
+  const many = 150_000;
+  for (const tag of ["w:tr", "w:p", "w:del", "w:sdt", "w:r"]) {
+    quick(`unclosed ${tag}`, () => newForm(docx(`<${tag}>`.repeat(many)), "x"));
+    quick(`closing before opening ${tag}`, () => newForm(docx(`</${tag}>`.repeat(many) + `<${tag}>`.repeat(many)), "x"));
+    quick(`empty ${tag}`, () => newForm(docx(`<${tag}/>`.repeat(many) + p("Name: ____")), "x"));
+  }
+  for (const piece of ["<form>", "<select>", "<label>", "<!--", "<script>", "<input>", "<input ", "<textarea>", "<iframe ", "<img ", "<h1>", "<legend>"]) {
+    quick(piece, () => readWebPage(piece.repeat(many), "http://example.com/"));
+    quick(`${piece} in a form`, () => readWebPage(`<form>${piece.repeat(many)}</form>`, "http://example.com/"));
+  }
+  assert.equal(notADocx(docx("<w:p><w:r><w:t>Name: ____</w:t></w:r>"))?.slice(0, 25), "That Word file is damaged");
+  assert.equal(notADocx(docx(p("5 &gt; 4: ____") + '<w:p w:rsid="a>b"/><!-- <w:p> --><?x <w:p> ?>')), null, "whole XML of every kind is read");
+});
+
+test("a server other machines can reach answers nobody once its last account is gone, and an unreadable address is refused in words", async () => {
+  const store = new Store(mkdtempSync(join(tmpdir(), "formfill-open-"))), port = 41903;
+  await store.accounts.add("Ada", "a made-up pass phrase", ["admin"]);
+  // This machine's own address written another way: not one of the names that mean "this machine only".
+  const server = await startServer({ port, store, host: "::ffff:127.0.0.1" });
+  const ask = (path: string) => fetch(`http://127.0.0.1:${port}${path}`);
+  try {
+    assert.equal((await ask("/api/forms")).status, 401, "with an account: sign in first");
+    const bad = await ask("/api/forms/%E0%A4%A");
+    assert.deepEqual([bad.status, (await bad.json() as { error: string }).error], [400, "That address cannot be read."]);
+    await store.accounts.remove("Ada");
+    assert.equal((await ask("/api/forms")).status, 403);
+    assert.equal((await ask("/")).status, 403);
+  } finally { server.close(); server.closeAllConnections(); }
 });

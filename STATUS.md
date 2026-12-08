@@ -24,27 +24,22 @@ Working on **V1** only. Its gate is not passed: 3 of its tasks are open (16, 19,
 - [HAND-TEST.md](HAND-TEST.md): five cases, about 15 minutes, each with its exact expected result as produced on this repository.
 - `npm run eval:broad`: the broadest real-model test, about 44 requests, for the desk to run with a key in `.env`. Checked with `--dry` (no key, no network); not yet run on a real model.
 
-## Resume here (updated 2026-12-04)
+## Resume here (updated 2026-12-08)
 
-Everything is committed and pushed to the private repo `ajayjetty/formfill-staging`. Nothing is running. No branch is merged into `main`; that waits for the owner.
+Everything is committed and pushed to the private repo `ajayjetty/formfill-staging`. On 2026-12-08, on the owner's yes, branch `next` was merged into `main`. `main` now holds everything below, including the five serious fixes; it is the build to hand-test.
 
-| Branch | Commit | What it holds | Proven on the laptop |
-|---|---|---|---|
-| `main` | this commit | The hand-test build, unchanged since 2026-11-27 apart from `STATUS.md` | 239 tests pass, 1 skipped (2026-11-27) |
-| `main-fixes` | `b23fd87` | 23 fixed defects (the 5 from `v2`'s V4 re-check joined on 2026-12-04), each red on `main`'s code before its fix; the broad real-model run recorded (127 of 131 blanks) with its misses traced | 268 pass, 1 skipped; 35 of 35 breaks (2026-12-04) |
-| `quote` | `45e60f8` | Build 16: Quote, on `main-fixes`. The customer comes from the business's own records; every price from its rate card, never made up (a 300-case property test). `docs/QUOTE.md` | 276 pass, 1 skipped; 37 of 37 breaks (2026-12-04) |
-| `devtool` | `6e9d3a4` | Build 18: the form filler toolkit for developers, on `quote` (Quote's latest merged in). `inspect`, `fillWith`, `fillMany`, coded refusals, `formfill json`. `docs/DEVELOPERS.md` | 284 pass, 1 skipped; 40 of 40 breaks (2026-12-04) |
-| `next` | `b25a046` | Everything on `devtool`, plus 18 free tasks of V3 and V4 and a security self-review (`docs/SECURITY-REVIEW.md`). **Five serious faults are fixed here and only here**: two saves at the same moment losing one, two forms of one name overwriting each other, a file sent twice, small damaged files holding the server, a network server open once its last account is gone | 303 pass, 1 skipped; 47 of 47 breaks (2026-12-04) |
-| `v2` | `461f3a7` | The same first 16 fixes plus 5 from the V4 re-check (encodings, Excel dates, values Word cannot hold). All are now on `main-fixes`, `quote` and `devtool`; nothing here is missing from them | 265 pass, 1 skipped; 34 of 34 breaks |
-| `status-wip` | `a749e97` | A backup of a `STATUS.md` change; can be deleted | |
+| Branch | What it holds | Proven on the laptop |
+|---|---|---|
+| `main` | The hand-test build: `main-fixes` (23 fixed defects), Quote, the developer toolkit, and the work of `next`: part of a field, SQLite storage, JavaScript and Python clients, recipes, PDF/A, right-to-left, Chinese, Japanese and Korean forms, the screen in Spanish, phone width, large CSV files, the security self-review and its five serious fixes | 303 pass, 1 skipped; 47 of 47 breaks (2026-12-08, on the merge) |
+| `next`, `devtool`, `quote`, `main-fixes`, `v2` | Each now contained in `main` (`v2`'s five fixes came in through `main-fixes`); kept as they are, nothing deleted | |
 
 The one skipped test needs LibreOffice for PDF output.
 
 **Done and proven:** V1's build work and quality pass (see below and `QUALITY-AUDIT.md`); two real-model runs (8 cases, then the broad 44-request run); a ship review; re-checks of the V2, V3 and V4 code; builds 16 and 18.
 
-**Open:** V1's gate (the owner list below); the merges into `main`, which wait for the owner.
+**Open:** V1's gate (the owner list below).
 
-**Next, proposed:** merge `next`, which holds `main-fixes`, `quote` and `devtool` whole; or only `main-fixes`, if the hand test should stay small; let a model suggest rate codes for a quote (prices stay code, needs a paid run); publish the developer tool once FormFill is public.
+**Next:** the owner's hand test of `main`, with `HAND-TEST.md`.
 
 **To resume on another account:**
 

@@ -15,10 +15,8 @@
  * hash of it, in memory, for eight hours.
  */
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
-import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import { promisify } from "node:util";
+import type { Storage } from "./storage.js";
 
 const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number, options: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer>;
 const SCRYPT = { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 };
@@ -38,11 +36,10 @@ const FAIL_WINDOW_MS = 10 * 60 * 1000;
 export class Accounts {
   private sessions = new Map<string, { name: string; until: number }>();
   private fails = new Map<string, number[]>();
-  constructor(private readonly path: string) {}
+  constructor(private readonly files: Storage, private readonly file = "accounts.json") {}
 
   async list(): Promise<Account[]> {
-    if (!existsSync(this.path)) return [];
-    return JSON.parse(await readFile(this.path, "utf8")) as Account[];
+    return JSON.parse((await this.files.read(this.file))?.toString("utf8") ?? "[]") as Account[];
   }
 
   /** Sign-in is on as soon as one account exists. */
@@ -59,15 +56,14 @@ export class Accounts {
     const hash = await scrypt(password, salt, 32, SCRYPT);
     const all = (await this.list()).filter((a) => a.name.toLowerCase() !== clean.toLowerCase());
     all.push({ name: clean, roles: wanted, salt: salt.toString("hex"), hash: hash.toString("hex"), createdAt: new Date().toISOString() });
-    await mkdir(dirname(this.path), { recursive: true });
-    await writeFile(this.path, `${JSON.stringify(all, null, 2)}\n`, { mode: 0o600 });
+    await this.files.write(this.file, `${JSON.stringify(all, null, 2)}\n`, { secret: true });
   }
 
   async remove(name: string): Promise<boolean> {
     const all = await this.list();
     const kept = all.filter((a) => a.name.toLowerCase() !== name.trim().toLowerCase());
     if (kept.length === all.length) return false;
-    await writeFile(this.path, `${JSON.stringify(kept, null, 2)}\n`, { mode: 0o600 });
+    await this.files.write(this.file, `${JSON.stringify(kept, null, 2)}\n`, { secret: true });
     for (const [key, s] of this.sessions) if (s.name.toLowerCase() === name.trim().toLowerCase()) this.sessions.delete(key);
     return true;
   }
@@ -118,8 +114,8 @@ type ApiKey = { name: string; roles: Role[]; hash: string; createdAt: string };
  * `Authorization: Bearer <key>`. Keys are long random strings, so no slow hash is needed to guard them.
  */
 export class ApiKeys {
-  constructor(private readonly path: string) {}
-  async list(): Promise<ApiKey[]> { return existsSync(this.path) ? (JSON.parse(await readFile(this.path, "utf8")) as ApiKey[]) : []; }
+  constructor(private readonly files: Storage, private readonly file = "keys.json") {}
+  async list(): Promise<ApiKey[]> { return JSON.parse((await this.files.read(this.file))?.toString("utf8") ?? "[]") as ApiKey[]; }
   async on(): Promise<boolean> { return (await this.list()).length > 0; }
 
   /** Make a key. The returned text is the only time the key itself exists outside the caller's hands. */
@@ -132,8 +128,7 @@ export class ApiKeys {
     if (all.some((k) => k.name.toLowerCase() === clean.toLowerCase())) throw new Error(`There is already a key named "${clean}". Remove it first, or use another name.`);
     const key = `ffk_${randomBytes(32).toString("base64url")}`;
     all.push({ name: clean, roles: wanted, hash: createHash("sha256").update(key).digest("hex"), createdAt: new Date().toISOString() });
-    await mkdir(dirname(this.path), { recursive: true });
-    await writeFile(this.path, `${JSON.stringify(all, null, 2)}\n`, { mode: 0o600 });
+    await this.files.write(this.file, `${JSON.stringify(all, null, 2)}\n`, { secret: true });
     return key;
   }
 
@@ -141,7 +136,7 @@ export class ApiKeys {
     const all = await this.list();
     const kept = all.filter((k) => k.name.toLowerCase() !== name.trim().toLowerCase());
     if (kept.length === all.length) return false;
-    await writeFile(this.path, `${JSON.stringify(kept, null, 2)}\n`, { mode: 0o600 });
+    await this.files.write(this.file, `${JSON.stringify(kept, null, 2)}\n`, { secret: true });
     return true;
   }
 

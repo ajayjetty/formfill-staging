@@ -8,6 +8,7 @@ Where no rule was written before a run, the row says so, and the result is a mea
 
 | Date | What | Run on | Rule written before | Result |
 |---|---|---|---|---|
+| 2026-12-08 | `npm test` and `npm run break-check` on `main` after merging `next` | Made-up forms and records only | Every test passes; every break caught | **Pass:** 303 of 304, 1 skipped (no LibreOffice here); 47 of 47 caught |
 | 2026-12-04 | `npm test`, branch `next` (`b25a046`) | Made-up forms and records only | Every test passes | **Pass:** 303 of 304; 1 skipped (a real PDF conversion: no LibreOffice on this laptop; CI runs it) |
 | 2026-12-04 | `npm run break-check`, branch `next` | The code broken on purpose in 47 places | A named test goes red for each | **Pass:** 47 of 47 caught |
 | 2026-12-04 | `npm test`, branches `main-fixes`, `quote`, `devtool` | Same | Every test passes | **Pass:** 268, 276 and 284; 1 skipped on each |

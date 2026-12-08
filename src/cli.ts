@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { jobFacts, priceQuote, quoteRecord, type QuoteLineAsked } from "./quote.js";
+import { answerJson } from "./tool.js";
 /** FormFill as a command. Run `formfill help`. */
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { actingUser, config, newPasswordSetting, serverSettings, modelPrices } from "./config.js";
-import { checkFile, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
+import { asLink, checkFile, confirmMap, mapProblems, setLinks, setRules } from "./form.js";
 import { fill } from "./any.js";
 import { isPdf, readPdfBlanks } from "./pdfform.js";
 import { fetchWebPage, newWebForm, planWebFill, planWebFills, readWebPage, type WebPage } from "./web.js";
@@ -19,7 +21,7 @@ import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
 import { verifyFilled } from "./audit.js";
 import type { Role } from "./auth.js";
-import { missingFields } from "./values.js";
+import { missingFields, partSaid } from "./values.js";
 import { reportMarkdown } from "./report.js";
 import { formatSaid, parseFormat } from "./format.js";
 import { Store } from "./store.js";
@@ -38,12 +40,13 @@ const HELP = `formfill: fill your own Word forms from your own records.
                                                 For a tick box: <field> --tick Monthly (ticked when the field is Monthly)
                                                 For a picture: <field> --picture 40 (width in mm); give fill --pictures <folder>
                                                 Joined fields: --join "first,last" [--with " "]. A sum: --sum "a,b" [--currency USD]. A date later: <field> --plus-days 14
+                                                Part of a field: <field> --take "first word" (or "last 4 letters")
   formfill rule <form> <clause> <field> <op> [value] [--why "text"]
                                                 Include an optional clause when the rule holds.
                                                 op: equals, notEquals, greaterThan, lessThan, exists, missing, includes (a list field holds the value)
   formfill rule <form> <clause> --clear         Remove the rules for a clause
   formfill confirm <form> [<records>]           Say yes to the map as shown. Needed once before filling
-  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf] [--preview] [--date-locale en-GB] [--pictures folder] [--flatten]
+  formfill fill <form> <records> [--row N | --where field=value | --all] [--out dir] [--pdf | --pdfa] [--preview] [--date-locale en-GB] [--pictures folder] [--flatten]
                                                 [--answers file.json | --ask] [--typed-by "Name"] [--save-answers]
                                                 with --all: [--only "field op value"] [--resume] [--zip batch.zip]
                                                 Fill the form. No model is called
@@ -58,6 +61,9 @@ const HELP = `formfill: fill your own Word forms from your own records.
   formfill sweep --days N                       Remove filled files and reports older than N days (forms and the log stay)
   formfill key add <name> --roles filler | key list | key remove <name>
                                                 Keys for programs that call the web server (see docs/API.md)
+  formfill json < request.json                  For programs in any language: inspect or fill, JSON in and out (docs/DEVELOPERS.md)
+  formfill quote <job.json> --rates <rates.csv> [--customers customers.csv] [--save quote.json] [--form <form id>]
+                                                Price a job from your own rate card, and fill a quote form with it
   formfill calls [--last N]                     Each model call: size, time, and cost when a price is set
   formfill log [--last N] [--verify]            What was done, by whom and when; --verify checks no line was changed
   formfill verify <filled file> <report.json> [--form <form>]
@@ -74,7 +80,7 @@ const HELP = `formfill: fill your own Word forms from your own records.
 Add --by "Name" to any command to say who is acting (default: your user name). Settings and your model key live in .env (see .env.example). With no key the stand-in proposer is used.`;
 
 type Args = { _: string[]; flags: Record<string, string | true> };
-const VALUE_FLAGS = new Set(["proposer", "name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
+const VALUE_FLAGS = new Set(["customers", "rates", "save", "proposer", "name", "row", "where", "out", "port", "path", "sqlite", "sql", "table", "key", "date-locale", "as", "tick", "picture", "pictures", "url", "form", "html", "join", "with", "sum", "currency", "plus-days", "take", "answers", "typed-by", "only", "zip", "sheet", "join-with", "on", "by", "last", "roles", "days", "api", "auth-env", "why"]);
 function parse(argv: string[]): Args {
   const out: Args = { _: [], flags: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -129,9 +135,18 @@ async function loadOne(file: string | undefined, f: Args["flags"]): Promise<Reco
   throw new Error(`Do not know how to read "${file}". Use a .csv, .json or .xlsx file, --sqlite, or --api.`);
 }
 
+/** `--take "last 4 letters"` as a link. */
+function takeLink(link: Link, text: string): Link {
+  const [take, ...rest] = text.trim().split(/\s+/);
+  const [count, of] = rest.length === 1 ? ["1", rest[0]] : rest;
+  const made = asLink({ fill: "part", field: link.fill === "record" ? link.field : "", take, count, of: of === "word" ? "words" : of === "letter" ? "letters" : of });
+  if (!made || rest.length > 2) throw new Error('--take goes with a field and reads "first word", "last word", "first 2 words" or "last 4 letters".');
+  return made;
+}
+
 const placeSaid = (where: string[]): string => (where.some((w) => w.includes("header")) ? "header" : where.some((w) => w.includes("footer")) ? "footer" : where.some((w) => w.includes("footnotes")) ? "footnotes" : "endnotes");
 const linkSaid = (l: Link | undefined): string =>
-  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "join" ? `fields ${l.fields.join(" + ")} joined${l.with !== undefined ? ` with "${l.with}"` : ""}` : l.fill === "sum" ? `the sum of ${l.fields.join(" + ")}${l.currency ? ` in ${l.currency}` : ""}` : l.fill === "dateplus" ? `"${l.field}" plus ${l.days} days` : l.fill === "image" ? `a picture named in "${l.field}", ${l.widthMm ?? 40} mm wide` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : l.fill === "signing" && l.signer ? `left for signing by ${l.signer}` : "left for signing";
+  !l ? "NOT LINKED" : l.fill === "record" ? `field "${l.field}"${l.format ? `, written ${formatSaid(l.format)}` : ""}` : l.fill === "join" ? `fields ${l.fields.join(" + ")} joined${l.with !== undefined ? ` with "${l.with}"` : ""}` : l.fill === "sum" ? `the sum of ${l.fields.join(" + ")}${l.currency ? ` in ${l.currency}` : ""}` : l.fill === "dateplus" ? `"${l.field}" plus ${l.days} days` : l.fill === "part" ? `${partSaid(l)} of "${l.field}"` : l.fill === "image" ? `a picture named in "${l.field}", ${l.widthMm ?? 40} mm wide` : l.fill === "tick" ? `ticked when "${l.field}" ${l.equals ? `is "${l.equals}"` : "says yes"}` : l.fill === "today" ? "the date of the fill" : l.fill === "fixed" ? `fixed text "${l.value}"` : l.fill === "by_hand" ? "left to write in by hand" : l.fill === "ignore" ? "not a blank, left as it is" : l.fill === "signing" && l.signer ? `left for signing by ${l.signer}` : "left for signing";
 
 function show(form: Form): string {
   const lines = [
@@ -168,10 +183,10 @@ async function main(): Promise<void> {
   store.request = randomUUID();
 
   if (cmd === "web") {
-    const { startServer } = await import("./server.js");
+    const { isLocal, startServer } = await import("./server.js");
     const port = Number(str(a.flags.port)) || c.port;
     const host = serverSettings().host;
-    const local = host === "127.0.0.1" || host === "localhost" || host === "::1";
+    const local = isLocal(host);
     // Listening beyond this machine with no sign-in would hand every form and filled file to anyone who can reach it.
     if (!local && !(await store.accounts.on()) && !(await store.keys.on())) throw new Error(`FORMFILL_HOST is ${host}, which other machines can reach, and there is no account and no key. Add one first: formfill user add <name> --roles admin`);
     await startServer({ port, store, host });
@@ -244,6 +259,48 @@ async function main(): Promise<void> {
     if (!check.ok) { console.log(`\nThe log is BROKEN at line ${check.brokenAt}: ${check.why}.`); process.exitCode = 2; }
     return;
   }
+  if (cmd === "json") {
+    // One JSON request on standard input, one JSON answer on standard output. Nothing else is printed.
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+    let request: unknown;
+    try { request = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { request = null; }
+    const answer = request === null ? { ok: false, code: "bad_request", error: "Standard input is not one JSON object.", details: [] } : await answerJson(request);
+    process.stdout.write(`${JSON.stringify(answer)}\n`);
+    if (answer.ok !== true) process.exitCode = 2;
+    return;
+  }
+  if (cmd === "quote") {
+    const jobPath = a._[0], ratesPath = str(a.flags.rates);
+    if (!jobPath || !ratesPath) throw new Error("formfill quote <job.json> --rates <rates.csv> [--save quote.json] [--form <form id>] [--out dir]");
+    const job = JSON.parse(await readFile(resolve(jobPath), "utf8")) as Record<string, unknown>;
+    if (!Array.isArray(job.lines)) throw new Error(`${basename(jobPath)} has no "lines": a list of { "code", "quantity" }.`);
+    const rates = await loadRecords(ratesPath, {});
+    const q = priceQuote({ lines: job.lines as QuoteLineAsked[], rates, currency: String(job.currency ?? "USD"), taxPercent: job.tax_percent === undefined ? undefined : String(job.tax_percent), discountPercent: job.discount_percent === undefined ? undefined : String(job.discount_percent) });
+    if (q.problems.length) { console.log(`Not priced. Nothing was filled.\n- ${q.problems.join("\n- ")}`); process.exitCode = 2; return; }
+    for (const l of q.lines) console.log(`${l.code.padEnd(8)} ${l.quantity.padStart(6)} x ${(l.unitCents / 100).toFixed(2).padStart(9)} = ${(l.amountCents / 100).toFixed(2).padStart(10)}   ${l.description}  (${l.from})`);
+    console.log(q.working);
+    const { lines: _asked, ...given } = job;
+    const customersPath = str(a.flags.customers);
+    const facts = jobFacts(Object.fromEntries(Object.entries(given).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)])), customersPath ? await loadRecords(customersPath, {}) : undefined);
+    if (customersPath) console.log(`Customer: ${facts.customer ?? facts.customer_id} (${facts.customer_from})`);
+    const record = quoteRecord(q, facts, { ...(str(a.flags["date-locale"]) ? { locale: str(a.flags["date-locale"])! } : {}) });
+    const save = str(a.flags.save);
+    if (save) { await mkdir(dirname(resolve(save)), { recursive: true }); await writeFile(resolve(save), `${JSON.stringify([record], null, 2)}\n`); console.log(`\nThe priced quote is saved as a record in ${save}: propose and confirm a quote form's map against it.`); }
+    const formId = str(a.flags.form);
+    if (!formId) { console.log("\nPriced. To fill a quote form with it: --form <form id> (a form on file, its map confirmed)."); return; }
+    const form = await store.get(formId);
+    const out = await fill({ form, file: await store.file(formId), record, recordFrom: `${basename(jobPath)} priced from ${rates.source}`, ...(str(a.flags["date-locale"]) ? { dateLocale: str(a.flags["date-locale"])! } : {}) });
+    const name = `${form.id}-${String(job.quote_number ?? "quote").replace(/[^\w-]+/g, "-")}`;
+    const dir = resolve(str(a.flags.out) ?? join(c.dataDir, "forms", form.id, "out"));
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, `${name}.${out.ext}`), out.file);
+    await writeFile(join(dir, `${name}.report.md`), `${reportMarkdown(out.report)}\n## How the total was worked out\n\n${q.lines.map((l) => `- ${l.code}: ${l.quantity} x ${(l.unitCents / 100).toFixed(2)} = ${(l.amountCents / 100).toFixed(2)} (${l.from})`).join("\n")}\n- ${q.working}\n`);
+    await store.filled(form, `${basename(jobPath)} priced from ${rates.source}`, out.report);
+    console.log(`\n${out.report.headline}\nWritten: ${join(dir, `${name}.${out.ext}`)} and its report.`);
+    if (out.report.problems) process.exitCode = 2;
+    return;
+  }
   if (cmd === "calls") {
     const calls = (await store.log.read()).filter((e) => e.what === "model.called").slice(-(Number(str(a.flags.last)) || 20));
     if (!calls.length) { console.log("No model has been called from this data folder."); return; }
@@ -266,6 +323,7 @@ async function main(): Promise<void> {
   }
   if (cmd === "forms") {
     const forms = await store.list();
+    for (const u of await store.unreadable()) { console.log(`CANNOT BE READ  ${u.id}: ${u.why}`); process.exitCode = 2; }
     console.log(forms.length ? forms.map((f) => `${f.id.padEnd(30)} ${f.blanks.length} blanks  ${f.confirmedAt ? "confirmed" : "not confirmed"}  ${f.name}`).join("\n") : "No forms on file yet. Add one: formfill add <form.docx>");
     return;
   }
@@ -383,6 +441,7 @@ async function main(): Promise<void> {
       str(a.flags.join) ? { fill: "join", fields: str(a.flags.join)!.split(",").map((f) => f.trim()).filter(Boolean), ...(typeof a.flags.with === "string" ? { with: a.flags.with } : {}) }
       : str(a.flags.sum) ? { fill: "sum", fields: str(a.flags.sum)!.split(",").map((f) => f.trim()).filter(Boolean), ...(str(a.flags.currency) ? { currency: str(a.flags.currency)! } : {}) }
       : str(a.flags["plus-days"]) && link.fill === "record" ? { fill: "dateplus", field: link.field, days: Number(str(a.flags["plus-days"])) }
+      : str(a.flags.take) ? takeLink(link, str(a.flags.take)!)
       : null;
     if (special) {
       const done = setLinks(form, { [blank]: special });
@@ -494,11 +553,11 @@ async function main(): Promise<void> {
       await writeFile(`${base}.report.json`, `${JSON.stringify(report, null, 2)}\n`);
       await store.filled(form, `${set.source}, ${set.where(i)}`, report);
       let pdfSaid = "";
-      if (a.flags.pdf && ext === "docx") {
+      if ((a.flags.pdf || a.flags.pdfa) && ext === "docx") {
         try {
-          const pdf = await docxToPdf(made, `${basename(base)}.docx`);
+          const pdf = await docxToPdf(made, `${basename(base)}.docx`, { archive: !!a.flags.pdfa });
           if (pdf) await writeFile(`${base}.pdf`, pdf);
-          pdfSaid = pdf ? "  + PDF" : "  (no PDF: no converter is set up, see README)";
+          pdfSaid = pdf ? (a.flags.pdfa ? "  + PDF/A" : "  + PDF") : "  (no PDF: no converter is set up, see README)";
         } catch (e) { if (!(e instanceof PdfFailed)) throw e; pdfSaid = `  (${e.message})`; }
       }
       const stillMissing = missingFields(form, set.records[i]).filter((m) => !typed[m.field]?.trim());

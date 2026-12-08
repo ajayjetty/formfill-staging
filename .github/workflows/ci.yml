@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, main-fixes]
   pull_request:
 permissions:
   contents: read
@@ -39,6 +39,9 @@ jobs:
       - run: npm run check:words
         if: matrix.node == 22
         continue-on-error: true
+      # The docs build as a website, and every link inside them leads somewhere.
+      - run: npm run site
+        if: matrix.node == 22
       # No unused source file or export.
       - run: npm run check:unused
         if: matrix.node == 22

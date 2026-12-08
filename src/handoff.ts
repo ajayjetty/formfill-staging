@@ -66,7 +66,7 @@ export function memoryLedger(): Ledger {
  * not sent before. The only yes it takes is an `approval` made with `approve`, which is checked against
  * the file and the destination. A bare name is not a yes.
  */
-async function gate(input: Gate, what: string, file: Buffer, to: string, how: string): Promise<{ by: string; key: string; record: () => Promise<void> }> {
+async function gate<T>(input: Gate, what: string, file: Buffer, to: string, how: string, send: () => Promise<T>): Promise<{ by: string; key: string; at: string; result: T }> {
   const fileHash = createHash("sha256").update(file).digest("hex");
   if (!input.approval) throw new NotApproved(what);
   if (input.approval.fileHash !== fileHash) throw new NotApproved(`${what} (the yes on record was for a different file)`);
@@ -76,9 +76,19 @@ async function gate(input: Gate, what: string, file: Buffer, to: string, how: st
   const key = createHash("sha256").update(`${how}\n${fileHash}\n${to}`).digest("hex").slice(0, 24);
   const ledger = input.ledger;
   if (!ledger) throw new Error(`${what} needs a ledger, so the same file cannot go to the same place twice. Pass store.ledger(), or memoryLedger() in a script that runs once.`);
-  if (!input.again && (await ledger.has(key))) throw new AlreadySent(what, to);
-  return { by, key, record: async () => { await ledger.add(key); } };
+  // Claimed before anything is waited for: two asked for at the same moment cannot both find the ledger empty.
+  if (underWay.has(key)) throw new AlreadySent(what, to);
+  underWay.add(key);
+  try {
+    if (!input.again && (await ledger.has(key))) throw new AlreadySent(what, to);
+    const result = await send();
+    await ledger.add(key);
+    return { by, key, at: new Date().toISOString(), result };
+  } finally { underWay.delete(key); }
 }
+
+/** Hand-offs being sent at this moment, by their key. */
+const underWay = new Set<string>();
 
 /** Who signs a form, from its map: each signing place names its signer, and places with the same signer are one person's. */
 export function signersOf(form: Form, emails: Record<string, string> = {}): { signers: Signer[]; unnamed: string[] } {
@@ -118,12 +128,12 @@ const safeName = (fileName: string): string => basename(fileName).replace(/[^\w.
 export async function sendForSignature(service: SigningService, input: { form: Form; file: Buffer; fileName: string; emails?: Record<string, string>; note?: string } & Gate): Promise<Sent & { answer: SignatureAnswer }> {
   const { signers, unnamed } = signersOf(input.form, input.emails);
   const to = destination.signature(service, input.form, input.emails);
-  const ok = await gate(input, "Sending a form for signature", input.file, to, "signature");
-  if (unnamed.length) throw new Error(`These signing places do not say who signs: ${unnamed.join(", ")}. Name a signer on each in the map.`);
-  if (!signers.length) throw new Error("This form has no signing places, so there is nobody to send it to.");
-  const answer = await service.send({ file: input.file, fileName: input.fileName, signers, ...(input.note ? { note: input.note } : {}) });
-  await ok.record();
-  return { how: `sent for signature with ${service.name}`, where: answer.url ?? answer.id, by: ok.by, at: new Date().toISOString(), key: ok.key, answer };
+  const ok = await gate(input, "Sending a form for signature", input.file, to, "signature", async () => {
+    if (unnamed.length) throw new Error(`These signing places do not say who signs: ${unnamed.join(", ")}. Name a signer on each in the map.`);
+    if (!signers.length) throw new Error("This form has no signing places, so there is nobody to send it to.");
+    return service.send({ file: input.file, fileName: input.fileName, signers, ...(input.note ? { note: input.note } : {}) });
+  });
+  return { how: `sent for signature with ${service.name}`, where: ok.result.url ?? ok.result.id, by: ok.by, at: ok.at, key: ok.key, answer: ok.result };
 }
 
 /** An email as FormFill hands it to your own mail function: who to, the subject, the words, the files. */
@@ -132,33 +142,33 @@ export type Mail = { to: string[]; subject: string; text: string; attachments: A
 /** Email a filled form through your own mail function. Refused without an approver or a recipient. FormFill has no mail system of its own. */
 export async function sendByEmail(send: (mail: Mail) => Promise<unknown>, input: { to: string[]; subject: string; text: string; file: Buffer; fileName: string; report?: string } & Gate): Promise<Sent> {
   const to = input.to.map((t) => t.trim()).filter(Boolean);
-  const ok = await gate(input, "Emailing a form", input.file, destination.email(to), "email");
-  if (!to.length) throw new Error("There is nobody to send it to.");
-  const bad = to.find((t) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t));
-  if (bad) throw new Error(`"${bad}" is not an email address.`);
-  await send({ to, subject: input.subject, text: input.text, attachments: [{ name: input.fileName, bytes: input.file }, ...(input.report ? [{ name: `${input.fileName}.report.md`, bytes: Buffer.from(input.report) }] : [])] });
-  await ok.record();
-  return { how: "emailed", where: to.join(", "), by: ok.by, at: new Date().toISOString(), key: ok.key };
+  const ok = await gate(input, "Emailing a form", input.file, destination.email(to), "email", async () => {
+    if (!to.length) throw new Error("There is nobody to send it to.");
+    const bad = to.find((t) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t));
+    if (bad) throw new Error(`"${bad}" is not an email address.`);
+    await send({ to, subject: input.subject, text: input.text, attachments: [{ name: input.fileName, bytes: input.file }, ...(input.report ? [{ name: `${input.fileName}.report.md`, bytes: Buffer.from(input.report) }] : [])] });
+  });
+  return { how: "emailed", where: to.join(", "), by: ok.by, at: ok.at, key: ok.key };
 }
 
 /** Save a filled form into a folder of yours. The name is made safe and never leaves the folder. */
 export async function saveToFolder(dir: string, input: { file: Buffer; fileName: string; report?: string } & Gate): Promise<Sent> {
   const name = safeName(input.fileName);
-  const ok = await gate(input, "Saving a form to a shared folder", input.file, join(dir, name), "folder");
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, name), input.file);
-  if (input.report) await writeFile(join(dir, `${name}.report.md`), input.report);
-  await ok.record();
-  return { how: "saved to a folder", where: join(dir, name), by: ok.by, at: new Date().toISOString(), key: ok.key };
+  const ok = await gate(input, "Saving a form to a shared folder", input.file, join(dir, name), "folder", async () => {
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, name), input.file);
+    if (input.report) await writeFile(join(dir, `${name}.report.md`), input.report);
+  });
+  return { how: "saved to a folder", where: join(dir, name), by: ok.by, at: ok.at, key: ok.key };
 }
 
 /** Save through your own storage function (object storage, a document system). You hold its key; FormFill never sees it. */
 export async function saveWith(put: (name: string, bytes: Buffer) => Promise<string>, input: { file: Buffer; fileName: string; destination?: string } & Gate): Promise<Sent> {
   const name = basename(input.fileName).replace(/[^\w.-]+/g, "-");
-  const ok = await gate(input, "Saving a form to storage", input.file, input.destination ?? destination.storage(input.fileName), "storage");
-  const where = await put(name, input.file);
-  await ok.record();
-  return { how: "saved to storage", where, by: ok.by, at: new Date().toISOString(), key: ok.key };
+  const ok = await gate(input, "Saving a form to storage", input.file, input.destination ?? destination.storage(input.fileName), "storage", async () => {
+    return put(name, input.file);
+  });
+  return { how: "saved to storage", where: ok.result, by: ok.by, at: ok.at, key: ok.key };
 }
 
 /** Several filled PDFs as one, in the order given: a pack to print or send. Word files must be made into PDFs first. */

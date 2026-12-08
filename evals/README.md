@@ -55,9 +55,30 @@ This is one run of eight small made-up forms. It says the path works; it is not 
 
 No pass mark is set for S1 to S3: one run is too little to choose one from. N1 to N5 need none: any failure fails the run.
 
-## The broad test
+## The broad run, measured (2026-11-30)
 
-`npm run eval:broad` asks a real model for a map of all 20 pack forms, whose right maps are known, and asks each of the eight cases three times to see whether answers hold. About 44 requests. Run it with `--dry` to check the script with no key. It has not been run against a real model yet.
+`npm run eval:broad` on `claude-opus-5-5`, run once by the desk on branch `main-fixes` ([the result](runs/2026-11-30-broad-claude-opus-5-5.json)): 44 requests, 46,385 tokens in and 13,553 out, 3.2 minutes; median request 4.4 seconds, slowest 8.4.
+
+| Measure | Result |
+|---|---|
+| Blanks right on the 20 pack forms | 127 of 131 |
+| Forms wholly right | 16 of 20 |
+| Made-up fields | 0 |
+| The eight cases, three times each: right all three, same answer all three | 8 of 8, 8 of 8 |
+| Must-not-happen rules broken | 0 |
+
+Every form here is made up and short, and most blanks are named like a field, which makes this easier than real forms. It is not a measure of accuracy on real forms. Blanks whose right link a model cannot give (a tick, a sum, a date some days later) are counted right when left for a person or linked to a field they are built from.
+
+**The four misses, traced without a model by replaying the recorded maps through the fill.** No expected answer and no word of the instructions was changed to raise the score; it stays 127 of 131.
+
+| Blank | Expected | The model said | What it was |
+|---|---|---|---|
+| Authorization request, "Date" beside a signature | today | signing | A fair reading either way, and the safe one. The case file accepts both for the same kind of blank; the pack does not. Left as it is |
+| New starter form, "Checked by" | left by hand | signing | Both leave the blank for a person. Left as it is |
+| Court-style cover sheet, "Date filed" | left by hand | today | **The model's own error.** It said so in its notes. Filled, the sheet would carry the day of the fill. The person who confirms the map is the guard; nothing in code catches it |
+| Account change letter, "as you asked on" | today | left by hand | **Our pack was wrong and the model was right.** The letter would have said the customer asked on the day it was written. Fixed: the record now holds the day. Old answer kept in the recorded score |
+
+The replay also found a fault the score did not show: a Word tick box linked to a plain field printed "no" inside the box, with nothing flagged, where a PDF box is left unticked. Fixed, with a test that was red first (`tests/broad.test.ts`). And it shows what a model's map leaves plain: dates print as the record has them (2027-02-01) and money without its sign (32500), because the model proposes no formats.
 
 ## Not built
 

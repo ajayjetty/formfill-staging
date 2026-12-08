@@ -21,8 +21,9 @@ Runnable examples for the last two, with stand-ins so they need no database and 
 **Notes on each**
 
 - **CSV:** quoted cells, commas and line breaks inside quotes, and doubled quotes are read. A column name used twice, or left empty, is refused.
+- **A very large CSV:** a program can take its records one at a time with `for await (const { record, where } of eachCsvRecord(path))`, which never holds more than the piece being read.
 - **JSON:** nested objects become dotted fields (`address.city`). A list of plain values is joined with commas. A list of objects stays as it is, for repeating rows.
-- **Excel:** the first row is the field names. A cell Excel *shows* as a date is stored as a day count and is read as that number: keep dates as text in the sheet, or use CSV, when a form needs them.
+- **Excel:** the first row is the field names. A cell shown as a date is read as a day, 2027-01-15.
 - **API:** one request, with the headers you give. A key in the query string is never repeated in a report or an error.
 - **Databases:** SQLite is opened read-only. For others, use an account that can only read.
 
@@ -68,7 +69,10 @@ Set on a link, shown in the report with their working:
 | A format | `link <form> <blank> start --as date:long` | written as a long date; the record has "2027-01-15" |
 | Fields joined | `link <form> <blank> --join "first,last"` | fields "first" + "last" joined |
 | A sum | `link <form> <blank> --sum "fee,deposit" --currency USD` | worked out: fee 40 + deposit 25.5 = 65.5 |
+| Part of a field | `link <form> <blank> full_name --take "first word"` (or `"last 4 letters"`) | field "full_name", the first word |
 | A date later | `link <form> <blank> start --plus-days 14` | worked out: "start" (2027-01-25) plus 14 days |
+
+A part is counted, never understood: the first word of "Dr Ada Example" is "Dr". A value too short to take a part from (a one-word name, say) leaves the blank standing, and the report says why.
 
 ## When a record has nothing
 

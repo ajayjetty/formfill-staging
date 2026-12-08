@@ -86,15 +86,15 @@ export const PACKS: Pack[] = [
     enterprise: "Engagement letters and notices are built from approved paragraphs. Marking each optional paragraph in the Word file and writing its rule keeps the lawyer in charge of the wording and makes the choice repeatable.",
     consumer: "Someone sending a formal notice to a builder who has not finished the job.",
     caution: "Nothing here is legal advice, and no form here is a court's own form.",
-    record: { client_name: "Fish & Chips Sample Ltd", matter: "Dispute about a late delivery", fee_basis: "fixed", fixed_fee: "1800", hourly_rate: "", responsible_lawyer: "G. Example", court_name: "Example County Court", case_number: "EX-2027-0042", respondent: "Sample Haulage Ltd", deadline_days: "14", notice_date: "2027-01-10" },
+    record: { client_name: "Fish & Chips Sample Ltd", matter: "Dispute about a late delivery", fee_basis: "fixed", fixed_fee: "1800", hourly_rate: "", responsible_lawyer: "G. Example", court_name: "Example County Court", case_number: "EX-2027-0042", respondent: "Sample Haulage Ltd", notice_date: "2027-01-10" },
     forms: [
       { name: "Engagement letter", lines: ["Date: ____", "Dear {client_name},", "Thank you for instructing us in the matter of: {matter}.", "[[clause:fixed]]Our fee for this work is a fixed fee of {fixed_fee}.[[/clause]]", "[[clause:hourly]]Our fee is charged at {hourly_rate} an hour.[[/clause]]", "The lawyer responsible is {responsible_lawyer}.", "Signed: ______________    Agreed by the client: ______________"],
         links: { Date: { fill: "today" }, "fixed fee": { fill: "record", field: "fixed_fee", format: { kind: "money", currency: "USD" } }, Signed: sign("the firm"), "Agreed by the client": sign("the client") },
         rules: [{ clauseId: "fixed", describedAs: "the fee is fixed", when: [{ field: "fee_basis", op: "equals", value: "fixed" }] }, { clauseId: "hourly", describedAs: "the fee is hourly", when: [{ field: "fee_basis", op: "equals", value: "hourly" }] }] },
       { name: "Court-style cover sheet", lines: ["# IN THE {court_name}", "Case number: {case_number}", "Between {client_name} (Claimant) and {respondent} (Respondent)", "Filed by: {responsible_lawyer}", "Date filed: ____"],
         links: { "Date filed": { fill: "by_hand" }, "court name": { fill: "record", field: "court_name", format: { kind: "upper" } } } },
-      { name: "Notice before action", lines: ["{respondent}", "Date: {notice_date}", "We act for {client_name} in the matter of: {matter}.", "Unless we hear from you within {deadline_days} days, that is by ____, our client will start proceedings without further notice.", "{responsible_lawyer}"],
-        links: { "notice date": { fill: "record", field: "notice_date", format: { kind: "date", style: "long" } }, "days, that is by": { fill: "dateplus", field: "notice_date", days: 14 } } },
+      { name: "Notice before action", lines: ["{respondent}", "Date: {notice_date}", "We act for {client_name} in the matter of: {matter}.", "Unless we hear from you within 14 days, that is by ____, our client will start proceedings without further notice.", "{responsible_lawyer}"],
+        links: { "notice date": { fill: "record", field: "notice_date", format: { kind: "date", style: "long" } }, "Unless we hear from you": { fill: "dateplus", field: "notice_date", days: 14 } } },
     ],
   },
   {
@@ -102,7 +102,7 @@ export const PACKS: Pack[] = [
     who: "A support team answering from a case record.",
     enterprise: "Replies that carry money or a decision should use approved wording and the case's own facts. A filled letter with a report lets a reviewer approve a batch from one page.",
     consumer: "A sole trader sending the same polite refund letter with the right order number.",
-    record: { customer_name: "Ada Example", case_number: "C-10042", order_number: "ORD-7781", item: "Cordless drill", issue: "arrived with a cracked casing", refund_amount: "89.99", refund_method: "the card you paid with", goodwill: "yes", goodwill_amount: "10", agent_name: "Ben Sample", new_email: "ada@example.com" },
+    record: { customer_name: "Ada Example", case_number: "C-10042", order_number: "ORD-7781", item: "Cordless drill", issue: "arrived with a cracked casing", refund_amount: "89.99", refund_method: "the card you paid with", goodwill: "yes", goodwill_amount: "10", agent_name: "Ben Sample", requested_on: "2026-12-29", new_email: "ada@example.com" },
     forms: [
       { name: "Complaint reply", lines: ["Date: ____", "Dear {customer_name},", "Thank you for telling us that your {item} {issue}. We are sorry.", "Your case number is {case_number}.", "[[clause:goodwill]]As an apology we have added a credit of {goodwill_amount} to your account.[[/clause]]", "Yours sincerely,", "{agent_name}"],
         links: { Date: { fill: "today" }, "goodwill amount": { fill: "record", field: "goodwill_amount", format: { kind: "money", currency: "USD" } } },
@@ -110,7 +110,7 @@ export const PACKS: Pack[] = [
       { name: "Refund confirmation", lines: ["Dear {customer_name},", "We have refunded {refund_amount} for order {order_number} to {refund_method}.", "It can take up to five working days to show.", "{agent_name}"],
         links: { "refund amount": { fill: "record", field: "refund_amount", format: { kind: "money", currency: "USD" } } } },
       { name: "Account change letter", lines: ["Dear {customer_name},", "We have changed the email address on your account to {new_email}, as you asked on ____.", "If you did not ask for this, tell us at once, quoting {case_number}."],
-        links: { "as you asked on": { fill: "today" } } },
+        links: { "as you asked on": { fill: "record", field: "requested_on", format: { kind: "date", style: "long" } } } },
     ],
   },
   {

@@ -53,7 +53,15 @@ Content-Type: application/json
 { "records": { "kind": "csv", "name": "members.csv", "text": "full_name,...\nAda Example,..." }, "index": 0 }
 ```
 
-The answer holds the report (every blank, its value, its source) and the names of the files made; fetch them from `/api/forms/loan-agreement/out/<name>`. Records are sent as CSV or JSON text with the request. The server never fetches a URL or opens a database because a request asked it to.
+The answer holds the report (every blank, its value, its source) and the names of the files made; fetch them from `/api/forms/loan-agreement/out/<name>`. Records are sent as CSV or JSON text with the request, or as plain JSON: `"records": { "name": "new sign-ups", "rows": [{ "full_name": "Ada Example" }] }`. The server never fetches a URL or opens a database because a request asked it to.
+
+## Clients
+
+- **JavaScript:** `FormFillClient`, exported by the package: `await new FormFillClient(server, key).fill("loan-agreement", record)`.
+- **Python:** one file with nothing to install, [clients/formfill.py](../clients/formfill.py).
+- **Zapier, Make, n8n:** [RECIPES.md](RECIPES.md).
+
+Each tries a request once and passes on the server's own words when it is refused. Both clients are tested against a running server.
 
 ## Being told when something happens
 

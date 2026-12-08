@@ -4,6 +4,7 @@
  *
  * Every source says where each record sits ("row 3"), so the report can point back at it.
  */
+import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import type { RecordRow, RecordSet } from "./model.js";
@@ -22,33 +23,56 @@ import type { RecordRow, RecordSet } from "./model.js";
  * and a report sent the person to a different record. Only a break outside quotes counts as a row;
  * a blank line still counts, because a spreadsheet shows it as an empty row.
  */
-export function parseCsvRows(text: string): { cells: string[]; line: number }[] {
-  const rows: { cells: string[]; line: number }[] = [];
-  let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-  let line = 1;
-  let start = 1;
-  const src = text.replace(/^\uFEFF/, "");
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (quoted) {
-      if (ch === '"' && src[i + 1] === '"') { cell += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else {
-        cell += ch;
+export function parseCsvRows(text: string): CsvRow[] {
+  const rows: CsvRow[] = [];
+  const reader = csvReader((row) => rows.push(row));
+  reader.push(text);
+  reader.end();
+  return rows;
+}
+
+type CsvRow = { cells: string[]; line: number };
+
+/** Reads CSV handed over in pieces of any size, and gives each row as soon as it is whole. Every CSV is read by this, in one piece or many. */
+function csvReader(give: (row: CsvRow) => void): { push(text: string): void; end(): void } {
+  let row: string[] = [], cell = "", quoted = false, line = 1, first = true;
+  // What the last letter was, when the next one decides what it meant: a quote inside quotes, or a carriage return.
+  let afterQuote = false, afterReturn = false;
+  const endRow = () => {
+    row.push(cell); cell = "";
+    if (row.some((c) => c.trim() !== "")) give({ cells: row, line });
+    row = []; line++;
+  };
+  return {
+    push(text) {
+      const src = first ? text.replace(/^\uFEFF/, "") : text;
+      if (text) first = false;
+      // Text that was saved in another encoding arrives with lost letters in it. Filled on, they would be printed on a form.
+      if (/[\uFFFD\u0000]/.test(src)) throw new Error("This CSV is not saved as UTF-8, so some of its letters are lost. In Excel, save it as \"CSV UTF-8\".");
+      for (let i = 0; i < src.length; i++) {
+        const ch = src[i]!;
+        if (afterReturn) { afterReturn = false; if (ch === "\n") continue; }
+        if (afterQuote) { afterQuote = false; if (ch === '"') { cell += '"'; continue; } quoted = false; }
+        if (quoted && ch === '"') afterQuote = true;
+        else if (!quoted && ch === '"' && cell === "") quoted = true;
+        else if (!quoted && ch === ",") { row.push(cell); cell = ""; }
+        else if (!quoted && (ch === "\n" || ch === "\r")) { afterReturn = ch === "\r"; endRow(); }
+        else {
+          // Ordinary letters are taken as one run, up to the next letter that could mean something.
+          const next = quoted ? /"/g : /[",\r\n]/g;
+          next.lastIndex = i + 1;
+          const stop = next.exec(src)?.index ?? src.length;
+          cell += src.slice(i, stop);
+          i = stop - 1;
+        }
       }
-    } else if (ch === '"' && cell === "") quoted = true;
-    else if (ch === ",") { row.push(cell); cell = ""; }
-    else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && src[i + 1] === "\n") i++;
-      row.push(cell); cell = "";
-      rows.push({ cells: row, line: start }); row = [];
-      line++; start = line;
-    } else cell += ch;
-  }
-  if (cell !== "" || row.length) { row.push(cell); rows.push({ cells: row, line: start }); }
-  return rows.filter((r) => r.cells.some((c) => c.trim() !== ""));
+    },
+    end() {
+      // A quote that never closes swallows every row after it into one cell.
+      if (quoted && !afterQuote) throw new Error(`Row ${line} of this CSV opens a quote (") that never closes, so the rows after it cannot be told apart.`);
+      if (cell !== "" || row.length) endRow();
+    },
+  };
 }
 
 /** RFC 4180 CSV as plain rows of cells. Blank rows are dropped. */
@@ -58,27 +82,68 @@ export function parseCsv(text: string): string[][] {
 
 const fieldsOf = (records: RecordRow[]): string[] => Array.from(new Set(records.flatMap((r) => Object.keys(r))));
 
-/** Records from CSV text. The first row is the field names. Row numbers count rows as a spreadsheet shows them (the header is row 1): a blank row counts, and a cell spanning lines is still one row. A row with more cells than columns is refused. */
-export function fromCsvText(text: string, source = "CSV"): RecordSet {
-  const [first, ...body] = parseCsvRows(text);
-  const header = first?.cells;
-  if (!header) throw new Error(`${source} has no rows.`);
-  const names = header.map((h) => h.trim());
+/** The columns the first row names, checked. */
+function columnsOf(header: CsvRow, source: string): string[] {
+  const names = header.cells.map((h) => h.trim());
+  if (names.length === 1 && /[;\t]/.test(names[0]!)) throw new Error(`${source}: the columns are separated by ${names[0]!.includes("\t") ? "tabs" : "semicolons"}. Save the file with commas between columns.`);
   const empty = names.findIndex((n) => !n);
   if (empty >= 0) throw new Error(`${source}: column ${empty + 1} has no name in the first row.`);
   const dup = names.find((n, i) => names.indexOf(n) !== i);
   if (dup) throw new Error(`${source}: the column name "${dup}" is used twice.`);
-  // A row with more cells than columns used to lose the extra cells without a word. There is no
-  // column to put them under, so the file is refused and the line is named, like a missing name.
-  const long = body.find((r) => r.cells.length > names.length && r.cells.slice(names.length).some((c) => c.trim() !== ""));
-  if (long) throw new Error(`${source}: row ${long.line} has ${long.cells.length} cells but the first row names only ${names.length} columns.`);
-  const records = body.map((r) => Object.fromEntries(names.map((n, i) => [n, (r.cells[i] ?? "").trim()])));
-  return { source, fields: names, records, where: (i) => `row ${body[i]?.line ?? i + 2}` };
+  return names;
 }
 
-/** Records from a CSV file. The first row is the field names. */
+/** One row as a record. A row with more cells than columns has nowhere to put them: the file is refused and the row is named. */
+function recordOf(names: string[], row: CsvRow, source: string): RecordRow {
+  if (row.cells.length > names.length && row.cells.slice(names.length).some((c) => c.trim() !== "")) throw new Error(`${source}: row ${row.line} has ${row.cells.length} cells but the first row names only ${names.length} columns.`);
+  return Object.fromEntries(names.map((n, i) => [n, (row.cells[i] ?? "").trim()]));
+}
+
+/** Records from CSV text. The first row is the field names. Row numbers count rows as a spreadsheet shows them (the header is row 1): a blank row counts, and a cell spanning lines is still one row. A row with more cells than columns is refused. */
+export function fromCsvText(text: string, source = "CSV"): RecordSet {
+  const [first, ...body] = parseCsvRows(text);
+  if (!first) throw new Error(`${source} has no rows.`);
+  const names = columnsOf(first, source);
+  return { source, fields: names, records: body.map((r) => recordOf(names, r, source)), where: (i) => `row ${body[i]?.line ?? i + 2}` };
+}
+
+/** The rows of a CSV file, read a piece at a time. */
+async function* csvRows(path: string): AsyncGenerator<CsvRow> {
+  const ready: CsvRow[] = [];
+  const reader = csvReader((row) => ready.push(row));
+  let decoder: TextDecoder | undefined;
+  for await (const chunk of createReadStream(path, { highWaterMark: 1 << 20 }) as AsyncIterable<Buffer>) {
+    // Excel's "Unicode text" is UTF-16 and says so in its first two bytes.
+    decoder ??= new TextDecoder(chunk[0] === 0xff && chunk[1] === 0xfe ? "utf-16le" : chunk[0] === 0xfe && chunk[1] === 0xff ? "utf-16be" : "utf-8");
+    reader.push(decoder.decode(chunk, { stream: true }));
+    yield* ready.splice(0);
+  }
+  reader.push(decoder?.decode() ?? "");
+  reader.end();
+  yield* ready;
+}
+
+/** The records of a CSV file one at a time, each with its row number, for a file too large to hold. Nothing but the piece being read is kept. */
+export async function* eachCsvRecord(path: string): AsyncGenerator<{ record: RecordRow; where: string }> {
+  const source = basename(path);
+  let names: string[] | undefined;
+  for await (const row of csvRows(path)) {
+    if (names) yield { record: recordOf(names, row, source), where: `row ${row.line}` };
+    else names = columnsOf(row, source);
+  }
+  if (!names) throw new Error(`${source} has no rows.`);
+}
+
+/** Records from a CSV file. The first row is the field names. The file is read a piece at a time; its records are all held. */
 export async function fromCsvFile(path: string): Promise<RecordSet> {
-  return fromCsvText(await readFile(path, "utf8"), basename(path));
+  const source = basename(path), records: RecordRow[] = [], lines: number[] = [];
+  let names: string[] | undefined;
+  for await (const row of csvRows(path)) {
+    if (names) { records.push(recordOf(names, row, source)); lines.push(row.line); }
+    else names = columnsOf(row, source);
+  }
+  if (!names) throw new Error(`${source} has no rows.`);
+  return { source, fields: names, records, where: (i) => `row ${lines[i] ?? i + 2}` };
 }
 
 /** Follow "data.items" into a value. An empty path is the value itself. */
@@ -186,7 +251,8 @@ const csvCell = (v: string): string => (/[",\n\r]/.test(v) || v !== v.trim() ? `
  * has no column for is refused. `index` counts records from 0 (the header is not a record).
  */
 export function csvWithValues(text: string, index: number, values: Record<string, string>): { text: string; written: string[]; kept: string[] } {
-  const rows = parseCsv(text);
+  const read = parseCsvRows(text);
+  const rows = read.map((r) => r.cells);
   const header = rows[0]?.map((h) => h.trim()) ?? [];
   const row = rows[index + 1];
   if (!row) throw new Error(`There is no record ${index + 1} in this CSV.`);
@@ -199,7 +265,10 @@ export function csvWithValues(text: string, index: number, values: Record<string
     row[col] = value;
     written.push(field);
   }
-  return { text: `${rows.map((r) => r.map(csvCell).join(",")).join("\n")}\n`, written, kept };
+  // Blank rows are written back where they were, so every record keeps the row number its earlier reports name.
+  const lines: string[] = [];
+  for (const r of read) { while (lines.length < r.line - 1) lines.push(""); lines.push(r.cells.map(csvCell).join(",")); }
+  return { text: `${lines.join("\n")}\n`, written, kept };
 }
 
 /** The same for a JSON list of records (at `path` when the list sits inside an object). Only empty or absent fields are written. */
@@ -240,15 +309,15 @@ export function joinRecordSets(a: RecordSet, b: RecordSet, key: string): RecordS
 
 /**
  * Records from an Excel workbook (.xlsx): the first sheet, or the one named. The first row is the
- * field names. Cells are read as Excel stores them: text as text, numbers as numbers. A cell that
- * Excel SHOWS as a date is stored as a day count, and is read as that number; keep dates as text in
- * the sheet, or use a CSV, when a form needs them.
+ * field names. Text is read as text, numbers as numbers (to the fifteen digits Excel keeps). A cell
+ * Excel shows as a date is read as a day, 2027-01-15. A time of day, and how a number is shown (its
+ * currency, its leading zeros), are not read. A cell holding an error is read as empty.
  */
 export async function fromXlsxFile(path: string, opts: { sheet?: string } = {}): Promise<RecordSet> {
   const { default: PizZip } = await import("pizzip");
   const zip = new PizZip(await readFile(path));
   const text = (name: string): string => zip.file(name)?.asText() ?? "";
-  const un = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  const un = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (m, h: string, d: string) => { const n = h ? parseInt(h, 16) : Number(d); return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m; }).replace(/&amp;/g, "&");
   const book = text("xl/workbook.xml");
   if (!book) throw new Error(`${basename(path)} is not an Excel .xlsx workbook.`);
   const sheets = Array.from(book.matchAll(/<sheet\b[^>]*\bname="([^"]*)"[^>]*\br:id="([^"]*)"/g), (m) => ({ name: un(m[1]), rid: m[2] }));
@@ -256,27 +325,41 @@ export async function fromXlsxFile(path: string, opts: { sheet?: string } = {}):
   if (!want) throw new Error(opts.sheet ? `${basename(path)} has no sheet "${opts.sheet}". It has: ${sheets.map((s) => s.name).join(", ")}.` : `${basename(path)} has no sheets.`);
   const target = new RegExp(`<Relationship\\b[^>]*\\bId="${want.rid}"[^>]*\\bTarget="([^"]*)"|<Relationship\\b[^>]*\\bTarget="([^"]*)"[^>]*\\bId="${want.rid}"`).exec(text("xl/_rels/workbook.xml.rels"));
   const sheetXml = text(`xl/${(target?.[1] ?? target?.[2] ?? "worksheets/sheet1.xml").replace(/^\/?xl\//, "").replace(/^\//, "")}`);
-  const shared = Array.from(text("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g), (m) => un(Array.from(m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g), (t) => t[1]).join("")));
+  const shared = Array.from(text("xl/sharedStrings.xml").matchAll(/<si\s*\/>|<si\b[^>]*>([\s\S]*?)<\/si>/g), (m) => un(Array.from((m[1] ?? "").replace(/<rPh\b[\s\S]*?<\/rPh>/g, "").matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g), (t) => t[1]).join("")));
   const col = (ref: string): number => ref.replace(/\d+/g, "").split("").reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
-  const rows: string[][] = [];
-  for (const r of sheetXml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  // Which cell styles show a date: Excel's own date formats, and custom ones that name a day or a year.
+  const styles = text("xl/styles.xml");
+  const custom = new Map(Array.from(styles.matchAll(/<numFmt\b[^>]*\bnumFmtId="(\d+)"[^>]*\bformatCode="([^"]*)"/g), (m) => [Number(m[1]), un(m[2]!)]));
+  const isDate = (id: number): boolean => (id >= 14 && id <= 17) || id === 22 || (id >= 27 && id <= 36) || (id >= 50 && id <= 58) || /[dy]/i.test((custom.get(id) ?? "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, ""));
+  const dateStyle = Array.from((/<cellXfs\b[\s\S]*?<\/cellXfs>/.exec(styles)?.[0] ?? "").matchAll(/<xf\b[^>]*?\bnumFmtId="(\d+)"/g), (m) => isDate(Number(m[1])));
+  const from1904 = /<workbookPr\b[^>]*\bdate1904="(?:1|true)"/.test(book);
+  const number = (v: string, style: number): string => {
+    const n = Number(v);
+    if (!v.trim() || !Number.isFinite(n)) return v;
+    // Excel counts a 29 February 1900 that never was, so days before March 1900 are one off and are left as numbers.
+    if (dateStyle[style] && n >= (from1904 ? 1 : 61) && n < 2958466) return new Date(Date.UTC(from1904 ? 1904 : 1899, from1904 ? 0 : 11, from1904 ? 1 : 30) + Math.floor(n) * 86_400_000).toISOString().slice(0, 10);
+    const plain = Number(n.toPrecision(15));
+    return Math.abs(plain) >= 1e21 || (plain !== 0 && Math.abs(plain) < 1e-6) ? plain.toFixed(Math.abs(plain) < 1 ? 15 : 0).replace(/(\.\d*?)0+$/, "$1") : String(plain);
+  };
+  const rows: Array<{ cells: string[]; line: number }> = [];
+  for (const r of sheetXml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const row: string[] = [];
-    for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    for (const c of (r[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const ref = /\br="([A-Z]+)\d+"/.exec(c[1])?.[1];
       const type = /\bt="([^"]*)"/.exec(c[1])?.[1];
       const v = /<v>([\s\S]*?)<\/v>/.exec(c[2] ?? "")?.[1] ?? "";
-      const value = type === "s" ? shared[Number(v)] ?? "" : type === "inlineStr" ? un(Array.from((c[2] ?? "").matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g), (t) => t[1]).join("")) : type === "b" ? (v === "1" ? "yes" : "no") : un(v);
+      const value = type === "s" ? shared[Number(v)] ?? "" : type === "inlineStr" ? un(Array.from((c[2] ?? "").matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g), (t) => t[1]).join("")) : type === "b" ? (v === "1" ? "yes" : "no") : type === "e" ? "" : type === "str" || type === "d" ? un(v) : number(un(v), Number(/\bs="(\d+)"/.exec(c[1]!)?.[1] ?? -1));
       row[ref ? col(ref) : row.length] = value;
     }
-    rows.push(Array.from(row, (x) => x ?? ""));
+    rows.push({ cells: Array.from(row, (x) => x ?? ""), line: Number(/\br="(\d+)"/.exec(r[1]!)?.[1]) || (rows.at(-1)?.line ?? 0) + 1 });
   }
-  const filled = rows.filter((r) => r.some((x) => x.trim()));
+  const filled = rows.filter((r) => r.cells.some((x) => x.trim()));
   if (!filled.length) throw new Error(`The sheet "${want.name}" of ${basename(path)} is empty.`);
-  const names = filled[0].map((h) => h.trim());
+  const names = filled[0]!.cells.map((h) => h.trim());
   const dup = names.find((n, i) => n && names.indexOf(n) !== i);
   if (dup) throw new Error(`${basename(path)}: the column name "${dup}" is used twice.`);
-  const records = filled.slice(1).map((r) => Object.fromEntries(names.map((n, i) => [n, (r[i] ?? "").trim()]).filter(([n]) => n)));
-  return { source: `${basename(path)}, sheet ${want.name}`, fields: names.filter(Boolean), records, where: (i) => `row ${i + 2}` };
+  const records = filled.slice(1).map((r) => Object.fromEntries(names.map((n, i) => [n, (r.cells[i] ?? "").trim()]).filter(([n]) => n)));
+  return { source: `${basename(path)}, sheet ${want.name}`, fields: names.filter(Boolean), records, where: (i) => `row ${filled[i + 1]?.line ?? i + 2}` };
 }
 
 /**

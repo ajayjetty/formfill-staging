@@ -12,6 +12,32 @@ First cut of FormFill as a tool of its own.
 - A model answer that is not readable JSON gives a plain error, not a raw parse error.
 - A model that answers the same blank twice: the first answer is kept and a note says so. The second used to replace the first silently.
 
+**Added (2026-12-03, branch `devtool`)**
+- The form filler tool for developers: `inspect` and `fillWith`, refusals with stable codes, and `formfill json` for any language. See `docs/DEVELOPERS.md`.
+
+**Added (2026-12-03, branch `quote`)**
+- Quote: `formfill quote` and `priceQuote` price a job from your own rate card, in whole cents, and fill a quote form with it. Every price names its rate card row; anything that cannot be priced stops the quote. See `docs/QUOTE.md`.
+
+**Fixed (2026-11-29, branch `main-fixes`)**
+- Numbers and dates are read only when the whole value is one; sums and clause rules read them the same way.
+- A tick box is ticked or left only on a yes or a no. A named content control around a part of a form keeps its words. A struck table row goes. A text box is read once. A repeated item's value is never read as a placeholder.
+- A flat PDF with blanks printed sideways is refused. One bad record no longer stops a batch, and colliding names get files of their own.
+- Replacing a form keeps the old file. One damaged form no longer hides the others. Blank rows survive a save to CSV.
+- Never-fill rules see `userPassword` and agree between the reader and the typing code. A date box linked to today gets the local day.
+- A CSV in another encoding, or split by semicolons or tabs, is refused in words. Excel dates are dates, and an empty text no longer shifts the ones after it. A value Word cannot hold is flagged, not written.
+
+**Added (2026-12-04, merged into `main` on 2026-12-08)**
+- A blank can take part of a field: the first or last words or letters.
+- Forms can be kept in one SQLite file, or in a storage of your own.
+- Clients for JavaScript and Python, and recipes for Zapier, Make and n8n. The server takes records as plain JSON.
+- PDF/A output. Right-to-left, Chinese, Japanese and Korean forms. The web screen in Spanish. Large CSV files read a piece at a time.
+
+**Fixed (2026-12-04, merged into `main` on 2026-12-08)**
+- Changes to a form take turns: two saves at the same moment no longer lose one, and two forms of one name no longer overwrite each other.
+- A hand-off asked for twice at the same moment goes once.
+- A damaged Word file is refused, and a page or form built to hold the reader no longer does.
+- A server others can reach answers nobody once its last account is gone. It can listen on any address.
+
 **Docs (2026-11-23)**
 - README rebuilt so anyone can start from it: who it is for, a screenshot, configuration, how it works, limits, roadmap. Issue form for feature ideas added.
 

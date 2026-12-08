@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtempSync } from "node:fs";
+import { closeSync, mkdtempSync, openSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { csvWithValues, jsonWithValues, fromApi, fromCsvText, fromJsonValue, fromQuery, fromSqlite, fromSqliteTable, parseCsv, pickRecord } from "../src/records.js";
+import { csvWithValues, jsonWithValues, fromApi, eachCsvRecord, fromCsvFile, fromCsvText, fromJsonValue, fromQuery, fromSqlite, fromSqliteTable, parseCsv, pickRecord } from "../src/records.js";
 
 test("CSV: quotes, commas, doubled quotes and line breaks inside a field", () => {
   assert.deepEqual(parseCsv('a,b\r\n"x, y","he said ""hi"""\n"two\nlines",z\n\n'), [["a", "b"], ["x, y", 'he said "hi"'], ["two\nlines", "z"]]);
@@ -107,4 +109,37 @@ test("a row with more cells than columns is refused and its line is named", () =
   assert.throws(() => fromCsvText("name,town\nAda,X\n\nDi,V,extra\n", "t.csv"), /t\.csv: row 4 has 3 cells but the first row names only 2 columns\./);
   // A trailing empty cell (a stray comma) holds nothing and is not refused.
   assert.deepEqual(fromCsvText("name,town\nAda,X,\n").records, [{ name: "Ada", town: "X" }]);
+});
+
+test("a CSV file read in pieces gives the same rows wherever a piece ends: in a quote, a line break, or the middle of a letter", async () => {
+  const body = '"Zoë ""Z"" Example","two\r\nlines"\r\n\r\n"",x\rBen,"a, b"\n"last","" ';
+  const whole = fromCsvText(`name,note\n${body}`, "cut.csv");
+  assert.deepEqual(whole.records.map((r) => r.name), ['Zoë "Z" Example', "", "Ben", "last"]);
+  const path = join(mkdtempSync(join(tmpdir(), "formfill-")), "cut.csv");
+  // The reader takes 1 MB at a time, so a first record of the right length puts the cut at each byte in turn.
+  for (let cut = 0; cut <= Buffer.byteLength(body); cut++) {
+    writeFileSync(path, `name,note\n${"p".repeat((1 << 20) - 11 - cut)}\n${body}`);
+    const read = await fromCsvFile(path);
+    assert.deepEqual(read.records.slice(1), whole.records, `cut ${cut} bytes in`);
+    assert.deepEqual([1, 2, 3, 4].map(read.where), ["row 3", "row 5", "row 6", "row 7"]);
+  }
+});
+
+test("a large CSV is read one record at a time, without holding the file", async () => {
+  const path = join(mkdtempSync(join(tmpdir(), "formfill-")), "large.csv");
+  const out = openSync(path, "w"), filler = "x".repeat(200);
+  writeSync(out, "id,name,note\n");
+  for (let n = 0; n < 400; n++) writeSync(out, Array.from({ length: 1000 }, (_, i) => `${n * 1000 + i},"Person, ${i}",${filler}\n`).join(""));
+  closeSync(out);
+  const megabytes = statSync(path).size / 1e6;
+  assert.ok(megabytes > 80, `${megabytes} MB`);
+  setFlagsFromString("--expose-gc");
+  const held = () => { (runInNewContext("gc") as () => void)(); return process.memoryUsage().heapUsed / 1e6; };
+  const before = held();
+  let count = 0, most = 0, last = "";
+  for await (const { record, where } of eachCsvRecord(path)) { count++; last = `${record.id} ${record.name} at ${where}`; if (count % 50_000 === 0) most = Math.max(most, held() - before); }
+  rmSync(path);
+  assert.equal(count, 400_000);
+  assert.equal(last, "399999 Person, 999 at row 400001");
+  assert.ok(most < 15, `held ${most.toFixed(0)} MB while reading ${megabytes.toFixed(0)} MB`);
 });
