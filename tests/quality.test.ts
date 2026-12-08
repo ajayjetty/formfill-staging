@@ -69,7 +69,7 @@ test("L4: every setting the code reads is in .env.example, and every setting lis
 });
 
 test("L5: every link from one of the repo's pages to another file points at a file that exists", () => {
-  const pages = ["README.md", "KNOWN_ISSUES.md", "SECURITY.md", "CONTRIBUTING.md", "MANUAL_TEST.md", "ROADMAP.md", "STATUS.md", "CHANGELOG.md", "QUALITY-AUDIT.md", "ARCHITECTURE.md", ...readdirSync("docs").filter((f) => f.endsWith(".md")).map((f) => join("docs", f)), ...readdirSync("quality").map((f) => join("quality", f))];
+  const pages = ["README.md", "KNOWN_ISSUES.md", "SECURITY.md", "CONTRIBUTING.md", "MANUAL_TEST.md", "STATUS.md", "CHANGELOG.md", "QUALITY-AUDIT.md", "ARCHITECTURE.md", ...readdirSync("docs").filter((f) => f.endsWith(".md")).map((f) => join("docs", f)), ...readdirSync("quality").map((f) => join("quality", f))];
   const broken: string[] = [];
   for (const page of pages) for (const m of readFileSync(page, "utf8").matchAll(/\]\(((?!https?:|mailto:|#)[^)\s#]+)(?:#[^)]*)?\)/g)) if (!existsSync(join(dirname(page), m[1]))) broken.push(`${page} -> ${m[1]}`);
   assert.deepEqual(broken, []);

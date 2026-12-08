@@ -1,7 +1,9 @@
-// Progress by version, worked out from TASKS.md and quality/EVIDENCE.md. Nothing here is typed by hand.
+// Progress by version, worked out from the task list (in the private plan, scripts/plan.mjs) and quality/EVIDENCE.md.
+// Nothing here is typed by hand. Where the plan is not on this machine, the blocks are left as they are.
 //   node scripts/versions.mjs           print it, and fail if the blocks in VERSIONS.md and STATUS.md are out of date
 //   node scripts/versions.mjs --write   rewrite those blocks
 import { readFileSync, writeFileSync } from "node:fs";
+import { planFile } from "./plan.mjs";
 
 export const VERSIONS = [
   { v: "V1", tag: "v0.1.0", months: "December 2026", from: 1, to: 20, level: 2 },
@@ -17,7 +19,9 @@ const NEEDS = {
   K2: "passes at the first release: there is no release to upgrade from", K5: "passes at the first release: there is no release to roll back", L5: "owner: or anyone, opening the 9 links a script could not tell", M1: "owner: a yes to install and run an accessibility checker", N3: "owner: read KNOWN_ISSUES.md",
 };
 
-const tasks = [...readFileSync("TASKS.md", "utf8").matchAll(/^- \[(x| )\] \*\*(\d+)\.\*\* (.*)$/gm)].map((m) => ({ n: Number(m[2]), done: m[1] === "x", text: m[3] }));
+const plan = planFile("TASKS.md");
+if (!plan) { console.log("The task list is in the private plan, not on this machine, so progress by version was not worked out. VERSIONS.md and STATUS.md are left as they are."); process.exit(0); }
+const tasks = [...readFileSync(plan, "utf8").matchAll(/^- \[(x| )\] \*\*(\d+)\.\*\* (.*)$/gm)].map((m) => ({ n: Number(m[2]), done: m[1] === "x", text: m[3] }));
 const checks = [...readFileSync("quality/EVIDENCE.md", "utf8").matchAll(/^\| ([A-N]\d) \| (\d) \| (PASS|PART|FAIL|N\/A) \|/gm)].map((m) => ({ id: m[1], level: Number(m[2]), status: m[3] }));
 const level = (n) => { const c = checks.filter((x) => x.level <= n); return { all: c.length, pass: c.filter((x) => x.status === "PASS").length, na: c.filter((x) => x.status === "N/A").length, open: c.filter((x) => x.status === "PART" || x.status === "FAIL") }; };
 
