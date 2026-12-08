@@ -25,7 +25,9 @@ What it does not do: choose which codes a job needs (the business does), track r
 | AI or real-data test | None. The pricing uses no model. A real-data test needs a business's real rate card and quote form |
 | Hand test | Not done |
 | Merged | No. `quote` is not merged into FormFill `main` |
-| Open | Rerun free checks in this worktree when the Mac is under its limit |
+| Pass rules | Written 2026-12-07 in `METRICS.md`, before any run: one for the free checks, one for the real-model check |
+| Real-model check | Command, model (`claude-opus-5-5`, one request) and estimate (under $0.03, from 52 measured earlier calls) in `METRICS.md`; not run, waits for the controller |
+| Open | Free-check rerun held: memory at 59% used on 12-07, over the 30 to 40% cap. Packages are linked from the FormFill checkout (same lock file), so the rerun needs no download |
 
 ## How to run the tests
 
