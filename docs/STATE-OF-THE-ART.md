@@ -107,4 +107,4 @@ What others have and FormFill lacks:
 
 ## 8. Not checked in this pass
 
-The documentation of browser-use, Stagehand and Skyvern in depth. PDFBox's licence at its repository. PDFtk. Word content controls (no first-hand page found). Password-manager autofill. Healthcare referrals. Customer-service letters. Prices of any paid tool. Google Workspace merge add-ons from the marketplace. Each is a task in `TASKS.md`.
+The documentation of browser-use, Stagehand and Skyvern in depth. PDFBox's licence at its repository. PDFtk. Word content controls (no first-hand page found). Password-manager autofill. Healthcare referrals. Customer-service letters. Prices of any paid tool. Google Workspace merge add-ons from the marketplace. Each is on the private roadmap.
