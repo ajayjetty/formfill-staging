@@ -1,6 +1,6 @@
 # Good first things to work on
 
-Each is small, has a clear finish line, and is listed in `KNOWN_ISSUES.md` or `TASKS.md`.
+Each is small, has a clear finish line, and is listed in `KNOWN_ISSUES.md`.
 
 | What | Where to look | Done when |
 |---|---|---|

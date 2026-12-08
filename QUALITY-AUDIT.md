@@ -29,7 +29,7 @@ What stands between today and level 1: **A4 only.** The proposer no longer match
 
 ## How the audit was done
 
-1. Every ticked task in `TASKS.md` was re-checked. A tick now needs evidence that a script can resolve: a named test, a file, or a CI job (`npm run evidence`, run in CI). Four ticks had none and were unticked.
+1. Every ticked task in the task list (now kept in the private plan) was re-checked. A tick now needs evidence that a script can resolve: a named test, a file, or a CI job (`npm run evidence`, run in CI). Four ticks had none and were unticked.
 2. Every sentence of the README that makes a claim was either turned into a test, corrected, or removed.
 3. Tests that only mirrored the code were replaced by tests of the outcome.
 4. The code was broken on purpose in ten places to see whether a test goes red (`npm run break-check`, run in CI).
