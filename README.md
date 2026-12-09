@@ -360,3 +360,17 @@ FormFill is the form-filling part of the OpenJetty engine, cut out to stand alon
 MIT. See [LICENSE](LICENSE).
 
 Runtime dependencies and their licences, as listed by `npm sbom` (18 packages): `pizzip` (MIT or GPL-3.0 at your choice; used here under MIT), `pdf-lib` (MIT), `pdfjs-dist` (Apache-2.0), `@anthropic-ai/sdk` (Apache-2.0), and what they bring in, under MIT, Apache-2.0, Zlib, 0BSD and the Unlicense. None is copyleft-only. CI keeps the full list with each run as a download named `sbom`.
+
+## Learn more
+
+On openjetty.ai, by Ajay Jetty:
+
+- [How FormFill works: architecture, example flow and results](https://www.openjetty.ai/products/formfill)
+- [Quote: a priced quote from your records (branch build/b16-quote)](https://www.openjetty.ai/products/quote)
+- [Form filler toolkit: FormFill for developers (branch build/b18-formfill-kit)](https://www.openjetty.ai/products/form-filler-toolkit)
+
+Blog posts:
+
+- [How FormFill is built: your own form is the template](https://www.openjetty.ai/blog/how-formfill-is-built)
+- [FormFill: your forms, filled from your own records](https://www.openjetty.ai/blog/formfill-your-forms-from-your-records)
+
